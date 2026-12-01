@@ -120,6 +120,11 @@ both editions.
   `.github/workflows/factorpos-release.yml` on `v*` tags (stable `vX.Y.Z`,
   pilot `vX.Y.Z-beta.N`). Upstream's `release.yml` is left as is and listens
   only for tags starting with a digit.
+- The release builds the installers alongside the tests and publishes only
+  when both pass. It doesn't re-run the core test suite when `CI` on `main`
+  already passed it for the tagged commit
+  (`scripts/factorpos-release/ci-evidence.cjs`); otherwise it runs the suite
+  in four shards. Pinned in `tests/factorpos-customizations.test.ts`.
 - Installing an update first takes a database backup and cancels the install
   if the backup fails (`backupBeforeInstall` in `main/updater-shutdown.ts`).
 - Steps and rollout: `docs/FACTORPOS_RELEASES.md`.

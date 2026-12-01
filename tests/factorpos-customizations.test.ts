@@ -358,6 +358,106 @@ test('editions: KOT by default; the ZATCA installer has its own identity and fee
   );
 });
 
+test('release: installers build alongside the tests and publish waits for both', () => {
+  const yaml = require('js-yaml') as { load: (text: string) => any };
+  const text = read('.github/workflows/factorpos-release.yml');
+  const { jobs, permissions } = yaml.load(text);
+
+  assert.deepEqual(permissions, { contents: 'read' }, 'read-only by default');
+  for (const [id, job] of Object.entries<any>(jobs)) {
+    const expected =
+      id === 'publish'
+        ? { contents: 'write' }
+        : id === 'ci-evidence'
+          ? { actions: 'read', contents: 'read' }
+          : undefined;
+    assert.deepEqual(job.permissions, expected, `${id} permissions`);
+  }
+  for (const [, ref] of text.matchAll(/uses: (\S+)/g)) {
+    assert.match(ref, /@[0-9a-f]{40}$/, `${ref} must be pinned to a commit SHA`);
+  }
+
+  assert.equal(jobs['build-windows'].needs, 'metadata', 'builds do not wait for the tests');
+  assert.deepEqual(jobs.publish.needs, ['metadata', 'test-gate', 'build-windows']);
+  for (const need of ['metadata', 'test-gate', 'build-windows']) {
+    assert.match(jobs.publish.if, new RegExp(`needs\\.${need}\\.result == 'success'`));
+  }
+
+  const runs = (job: any) => job.steps.map((step: any) => step.run || '').join('\n');
+  assert.match(runs(jobs.checks), /npm run lint/, 'lint always runs');
+  assert.match(runs(jobs.checks), /npm run build:frontend\n\s*npm run build/, 'build always runs');
+  assert.match(runs(jobs.checks), /npm run pretest/, "npm test's pretest always runs");
+  assert.match(runs(jobs['ci-evidence']), /scripts\/factorpos-release\/ci-evidence\.cjs/);
+  assert.equal(jobs['test-shards'].if, "needs.ci-evidence.outputs.covered != 'true'");
+  assert.match(runs(jobs['test-shards']), /SHARD_TOTAL=4 SHARD_INDEX=\$\{\{ matrix\.shard \}\}/);
+  assert.equal(jobs['test-shards'].strategy.matrix.include.length, 4);
+  assert.deepEqual(jobs['test-gate'].needs, ['metadata', 'checks', 'ci-evidence', 'test-shards']);
+  assert.equal(jobs['test-gate'].if, '${{ !cancelled() }}');
+
+  // The CI lookup recognises ci.yml's shard jobs; keep the two in step.
+  const ci = yaml.load(read('.github/workflows/ci.yml')).jobs['linux-tests'];
+  const { evaluateShardJobs } = require('../scripts/factorpos-release/ci-evidence.cjs');
+  const ciShards = ci.strategy.matrix.include.map((entry: any) => ({
+    name: ci.name.replace('${{ matrix.shard_number }}', String(entry.shard_number)),
+    status: 'completed',
+    conclusion: 'success',
+  }));
+  assert.equal(ciShards.length, 4, 'ci.yml and the release fallback both use 4 shards');
+  assert.equal(evaluateShardJobs(ciShards).ok, true, "the lookup reads ci.yml's job names");
+
+  // Only the channel's update file goes to the ZATCA feed (not builder-debug.yml).
+  assert.match(text, /gh release upload zatca-updates "release-zatca\/\$CHANNEL\.yml"/);
+  assert.doesNotMatch(text, /release-zatca\/\*\.yml/);
+});
+
+test('release: CI on main stands in for the core suite only when it really passed', () => {
+  const { evaluateRun, combineVerdicts } = require('../scripts/factorpos-release/ci-evidence.cjs');
+  const sha = 'a'.repeat(40);
+  const run = {
+    id: 1,
+    html_url: 'https://example.test/run/1',
+    head_sha: sha,
+    event: 'push',
+    head_branch: 'main',
+    status: 'completed',
+    conclusion: 'success',
+  };
+  const shard = (n: number, conclusion = 'success') => ({
+    name: `Core Test Suite (Shard ${n}/4)`,
+    status: 'completed',
+    conclusion,
+  });
+  const allShards = [1, 2, 3, 4].map((n) => shard(n));
+
+  assert.equal(evaluateRun(run, allShards, sha).state, 'pass');
+  assert.equal(evaluateRun({ ...run, status: 'in_progress' }, [], sha).state, 'pending');
+  assert.equal(evaluateRun({ ...run, conclusion: 'failure' }, allShards, sha).state, 'fail');
+  assert.equal(evaluateRun({ ...run, conclusion: 'cancelled' }, allShards, sha).state, 'fail');
+  assert.equal(evaluateRun(run, allShards, 'b'.repeat(40)).state, 'fail', 'other commit');
+  assert.equal(evaluateRun({ ...run, head_branch: 'feat/x' }, allShards, sha).state, 'fail');
+  assert.equal(evaluateRun({ ...run, event: 'pull_request' }, allShards, sha).state, 'fail');
+  // Path filtering can skip the shards and still leave the run green.
+  assert.equal(
+    evaluateRun(
+      run,
+      [1, 2, 3, 4].map((n) => shard(n, 'skipped')),
+      sha,
+    ).state,
+    'fail',
+  );
+  assert.equal(evaluateRun(run, allShards.slice(0, 3), sha).state, 'fail', 'missing shard');
+  assert.equal(evaluateRun(run, [...allShards, shard(4)], sha).state, 'fail', 'duplicate shard');
+  assert.equal(evaluateRun(run, [], sha).state, 'fail', 'no shards at all');
+
+  const pass = { state: 'pass', reason: '' };
+  const pending = { state: 'pending', reason: '' };
+  const fail = { state: 'fail', reason: '' };
+  assert.equal(combineVerdicts([fail, pass]).state, 'pass', 'a later successful re-run counts');
+  assert.equal(combineVerdicts([fail, pending]).state, 'pending', 'wait for a run still going');
+  assert.equal(combineVerdicts([fail]).state, 'fail');
+  assert.equal(combineVerdicts([]).state, 'none');
+});
+
 test('orders carry the day token and setup preselects Saudi Arabia', () => {
   const orders = read('main/routes/orders.ts');
   assert.match(

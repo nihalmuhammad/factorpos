@@ -4,7 +4,8 @@
 # Push a tag `vX.Y.Z` (all shops) or `vX.Y.Z-beta.N` (pilot PC with the beta
 # channel switched on) whose version matches package.json. The workflow runs
 # the full test suite, builds the unsigned NSIS installer of each edition
-# (shared/edition.ts), smoke-tests an install of each on Windows, and publishes:
+# (shared/edition.ts), smoke-tests an install of each on Windows, and publishes
+# only when the tests and both builds passed:
 #   - KOT edition ("FactorPOS"): the versioned GitHub Release, which its in-app
 #     updater reads (latest.yml for stable, beta.yml for beta);
 #   - ZATCA edition ("FactorPOS ZATCA"): its installer is attached to the same
@@ -17,6 +18,13 @@
 #
 # Installers are unsigned for now (owner decision, 2026-11-09). The updater
 # still checks each download against the SHA-512 in latest.yml over HTTPS.
+#
+# Speed (docs/FACTORPOS_RELEASES.md): the Windows builds start right after the
+# tag check, alongside the tests. Lint, build and the `npm test` pretest checks
+# always run here. The core suites of `npm test` are not re-run when `CI`
+# (ci.yml) already passed them, sharded, on the push to main of this exact
+# commit (scripts/factorpos-release/ci-evidence.cjs, which waits for that run
+# while it is still going); otherwise they run here in the same four shards.
 
 name: FactorPOS Release
 
@@ -68,11 +76,11 @@ jobs:
           echo "prerelease=$PRERELEASE" >> "$GITHUB_OUTPUT"
           echo "Releasing $VERSION on the '$CHANNEL' update channel"
 
-  test:
-    name: Full test suite (Linux)
+  checks:
+    name: Lint, build and pretest checks (Linux)
     needs: metadata
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -105,12 +113,118 @@ jobs:
         env:
           NEXT_TELEMETRY_DISABLED: 1
 
-      - name: Run full test suite
-        run: xvfb-run -a --server-args='-screen 0 1280x800x24' npm test
+      # `npm test`'s pretest hook, run on every release: CI covers most of it, but
+      # not all (test:unified-split-check-ux), and it takes about 30 seconds.
+      - name: Run the npm test pretest checks
+        run: xvfb-run -a --server-args='-screen 0 1280x800x24' npm run pretest
+
+  ci-evidence:
+    name: Look up CI results for this commit
+    needs: metadata
+    runs-on: ubuntu-24.04
+    # Waits for a CI run on main that is still going (up to 35 minutes).
+    timeout-minutes: 45
+    permissions:
+      actions: read # read-only: the CI runs and jobs of this commit
+      contents: read
+    outputs:
+      covered: ${{ steps.lookup.outputs.covered }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Did CI on main already pass the core test suite for this commit?
+        id: lookup
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/factorpos-release/ci-evidence.cjs
+
+  test-shards:
+    name: Core test suite (shard ${{ matrix.shard_number }}/4)
+    needs: [metadata, ci-evidence]
+    if: needs.ci-evidence.outputs.covered != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      # Same split as ci.yml. Shards MUST be separate runners: several auth
+      # suites interfere when run concurrently on one machine.
+      fail-fast: false
+      matrix:
+        include:
+          - shard: 0
+            shard_number: 1
+          - shard: 1
+            shard_number: 2
+          - shard: 2
+            shard_number: 3
+          - shard: 3
+            shard_number: 4
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            frontend/package-lock.json
+
+      - name: Install system packages
+        run: sudo apt-get update -qq && sudo apt-get install -y xvfb
+
+      - name: Install dependencies
+        run: |
+          npm ci
+          npm --prefix frontend ci
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+
+      - name: Rebuild native modules
+        run: npx @electron/rebuild -f -w better-sqlite3
+
+      - name: Core test suite (shard ${{ matrix.shard_number }}/4)
+        # The suite list comes from package.json's "test" script at run time.
+        run: xvfb-run -a --server-args='-screen 0 1280x800x24' env SHARD_TOTAL=4 SHARD_INDEX=${{ matrix.shard }} node scripts/ci/run-test-shard.cjs
+
+  test-gate:
+    name: Test gate
+    needs: [metadata, checks, ci-evidence, test-shards]
+    # Runs when test-shards is skipped (CI already passed them) so publish has
+    # one job to wait for; it decides from the results below and fails closed.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Lint, build, pretest and the core test suite all passed
+        env:
+          METADATA: ${{ needs.metadata.result }}
+          CHECKS: ${{ needs.checks.result }}
+          EVIDENCE: ${{ needs.ci-evidence.result }}
+          COVERED: ${{ needs.ci-evidence.outputs.covered }}
+          SHARDS: ${{ needs.test-shards.result }}
+        run: |
+          if [ "$METADATA" != "success" ]; then
+            echo "::error::Tag check did not succeed ($METADATA)."; exit 1
+          fi
+          if [ "$CHECKS" != "success" ]; then
+            echo "::error::Lint, build and pretest checks did not succeed ($CHECKS)."; exit 1
+          fi
+          if [ "$EVIDENCE" != "success" ]; then
+            echo "::error::CI lookup did not succeed ($EVIDENCE), so the core test suite has no result."; exit 1
+          fi
+          if [ "$COVERED" = "true" ]; then
+            echo "Core test suite: passed in CI on main for this commit (see the CI lookup job)."
+          elif [ "$SHARDS" = "success" ]; then
+            echo "Core test suite: passed in this workflow's shards."
+          else
+            echo "::error::Core test suite did not pass here ($SHARDS) and CI on main did not cover it."; exit 1
+          fi
 
   build-windows:
     name: Build and smoke-test Windows installer (${{ matrix.edition }})
-    needs: [metadata, test]
+    # Builds alongside the tests; publish waits for both.
+    needs: metadata
     runs-on: windows-latest
     timeout-minutes: 40
     strategy:
@@ -267,7 +381,14 @@ jobs:
 
   publish:
     name: Publish GitHub Release
-    needs: [metadata, build-windows]
+    needs: [metadata, test-gate, build-windows]
+    # Explicit results: test-gate runs after a skipped job (test-shards), and a
+    # skip anywhere upstream would otherwise skip this job even when all passed.
+    if: >-
+      ${{ !cancelled()
+      && needs.metadata.result == 'success'
+      && needs.test-gate.result == 'success'
+      && needs.build-windows.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -319,6 +440,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.metadata.outputs.version }}
+          CHANNEL: ${{ needs.metadata.outputs.channel }}
         run: |
           # A fixed prerelease whose tag is not a version, so the KOT edition's updater
           # never picks it; ZATCA tills read latest.yml / beta.yml from it.
@@ -335,4 +457,6 @@ jobs:
             "release-zatca/factorpos-zatca-$VERSION-win-x64.exe" \
             "release-zatca/factorpos-zatca-$VERSION-win-x64.exe.blockmap" \
             --repo "$GITHUB_REPOSITORY" --clobber
-          gh release upload zatca-updates release-zatca/*.yml --repo "$GITHUB_REPOSITORY" --clobber
+          # Only the channel's update file (latest.yml or beta.yml); electron-builder's
+          # builder-debug.yml is in the build output too and does not belong in the feed.
+          gh release upload zatca-updates "release-zatca/$CHANNEL.yml" --repo "$GITHUB_REPOSITORY" --clobber

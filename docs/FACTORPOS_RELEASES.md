@@ -67,15 +67,42 @@ The tag starts the **FactorPOS Release** workflow
 (`.github/workflows/factorpos-release.yml`). It:
 
 1. checks that the tag matches `package.json`;
-2. runs lint and the full test suite on Linux;
-3. builds the unsigned Windows installer, checks the update file
-   (`latest.yml` or `beta.yml`) and its SHA-512 checksum, installs the build
-   on a Windows runner and waits for the app to report healthy;
-4. publishes a GitHub Release with the installer, blockmap, update file and
-   `SHA256SUMS.txt`.
+2. at the same time, on separate runners:
+   - runs lint, the build and the `npm test` pretest checks on Linux;
+   - makes sure the core test suite (the rest of `npm test`) passed for this
+     exact commit (see below);
+   - builds the unsigned Windows installer of each edition, checks the update
+     file (`latest.yml` or `beta.yml`) and its SHA-512 checksum, installs the
+     build on a Windows runner and waits for the app to report healthy;
+3. once all of that has passed, publishes a GitHub Release with the
+   installers, blockmap, update file and `SHA256SUMS.txt` /
+   `SHA256SUMS-zatca.txt`, and refreshes the ZATCA edition's `zatca-updates`
+   feed (its installer, blockmap and `latest.yml` / `beta.yml` only).
 
 If any step fails, nothing is published. A release that already exists is
 never overwritten: bump the version and tag again.
+
+### How the core test suite is checked
+
+`CI` (`.github/workflows/ci.yml`) runs the core test suite in four shards on
+every push to `main`. If the tagged commit is on `main`, the release workflow
+waits for that commit's `CI` run (job "Look up CI results for this commit",
+`scripts/factorpos-release/ci-evidence.cjs`) and accepts it only when the run
+succeeded and all four "Core Test Suite" shards actually ran and passed. It
+only reads the results; it never re-runs or changes anything.
+
+Otherwise (the tag is not on `main`, `CI` failed or was cancelled, path
+filtering skipped the shards, or the lookup fails), the release runs the same
+four shards itself. The "Test gate" job then needs lint, build, pretest and
+either result before publishing.
+
+Expected time from tag to published release:
+
+| Case | Before | Now |
+| --- | --- | --- |
+| Tag pushed with the merge to `main` (CI still running) | ~30 min | ~9–10 min: waits for `CI` (~8 min), installers build meanwhile |
+| Tag on a commit whose `CI` already passed | ~30 min | ~6–7 min: installer builds (~5 min) plus publish |
+| No usable `CI` result | ~30 min | ~9–10 min: four test shards (longest ~8 min) alongside the builds |
 
 Tags must start with `v`. Upstream FloCafe's `release.yml` listens for tags
 that start with a digit and builds platforms FactorPOS doesn't ship.
