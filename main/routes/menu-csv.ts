@@ -1231,6 +1231,13 @@ router.post(
       const activePack = getActiveCountryPack(country);
       const taxCategoriesConfigured = hasConfiguredTaxCategories(activePack, businessType);
       const taxCategoryIds = new Set(activePack.categories.map((category) => category.id));
+      // New products with a blank tax_category get the store default, matching the
+      // product form; a NULL category is never taxed, so leaving it blank silently
+      // drops VAT from every imported item.
+      const defaultProductTaxCategoryId =
+        taxCategoriesConfigured && taxCategoryIds.has(activePack.defaultCategories.product)
+          ? activePack.defaultCategories.product
+          : null;
       const regionalSnapshot = currentRegionalSnapshot();
 
       let created = 0,
@@ -1602,7 +1609,7 @@ router.post(
             cost,
             'none',
             0,
-            taxCategoryId,
+            taxCategoryId ?? defaultProductTaxCategoryId,
             taxBehavior || 'country_default',
             cbPercent,
             tagsJson,

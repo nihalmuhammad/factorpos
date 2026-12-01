@@ -751,6 +751,37 @@ async function main() {
       'product without a tax category has no order tax snapshot',
     );
 
+    const newBlankTaxCsvRes = await api(baseUrl, '/api/menu-csv/import/products', {
+      method: 'POST',
+      body: {
+        csv: [
+          'name,category,price,tax_category,tax_behavior,is_active',
+          'CSV Default Tax Meal,Tax Test Menu,115,,,yes',
+          'CSV Explicit Tax Meal,Tax Test Menu,115,standard,inclusive,yes',
+        ].join('\n'),
+      },
+      headers: authHeader,
+    });
+    assertEqual(newBlankTaxCsvRes.status, 200, 'new products import with blank tax fields');
+    assertEqual(
+      (
+        db
+          .prepare("SELECT tax_category_id FROM products WHERE name = 'CSV Default Tax Meal'")
+          .get() as any
+      ).tax_category_id,
+      'standard',
+      'new CSV product with blank tax_category gets the store default category',
+    );
+    assertEqual(
+      (
+        db
+          .prepare("SELECT tax_category_id FROM products WHERE name = 'CSV Explicit Tax Meal'")
+          .get() as any
+      ).tax_category_id,
+      'standard',
+      'new CSV product keeps an explicit tax_category',
+    );
+
     // ── Step 11: payable preview, bill settlement, and payment stay reconciled ──
     console.log('\n11. Tax preview and bill settlement use the same active-pack payable rounding');
     db.prepare("UPDATE settings SET value = 'TH' WHERE key = 'country'").run();
