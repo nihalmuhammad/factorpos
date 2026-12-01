@@ -45,6 +45,9 @@ const { saveSigningCredential } = require('../main/services/zatca/credentials');
 const { FIRST_PREVIOUS_INVOICE_HASH, invoiceHash } = require('../main/services/zatca/signing');
 const { makeTestCredential } = require('./helpers/zatca-test-credential');
 const { execFileSync } = require('child_process');
+const crypto = require('crypto');
+const { serializeOperationFailure } = require('../main/lib/operation-failure');
+const { classifyOrderRequestFailure } = require('../frontend/src/lib/order-attempt');
 const {
   assertBillNotFiscallyIssued,
   recordPaidBillInvoice,
@@ -191,11 +194,56 @@ async function main() {
     setSetting(db, 'zatca_environment', 'simulation');
     {
       const bill = await billFor([{ product_id: 'prod-tea', quantity: 1 }]);
-      const noCredential = await pay(bill);
+      const operationId = crypto.randomUUID();
+      const noCredential = await api(baseUrl, `/api/bills/${bill.id}/payment`, {
+        method: 'POST',
+        body: { method: 'cash', amount: Number(bill.total) },
+        headers: { ...ownerAuth, 'x-operation-id': operationId },
+      });
       assertEqualOrThrow(noCredential.status, 409, 'payment refused without a ZATCA certificate');
       assertOrThrow(
         /signing certificate/.test(String(noCredential.data?.error ?? '')),
         'refusal explains the missing certificate',
+      );
+      // The till must read a ZATCA refusal as "not recorded", with the reason, not "unknown".
+      assertEqualOrThrow(
+        noCredential.data?.display_code,
+        'zatca_invoice_refused',
+        'a ZATCA refusal carries its own display code',
+      );
+      assertEqualOrThrow(
+        noCredential.data?.outcome,
+        'not_applied',
+        'the refusal says nothing was saved',
+      );
+      const classified = classifyOrderRequestFailure(
+        { response: { status: noCredential.status, data: noCredential.data } },
+        { operation: 'payment.create', correlationId: operationId },
+      );
+      assertOrThrow(classified.trusted, 'the till trusts the structured ZATCA refusal');
+      assertEqualOrThrow(
+        classified.outcome,
+        'not_applied',
+        'the till knows the payment was not recorded',
+      );
+      assertEqualOrThrow(
+        classified.displayCode,
+        'zatca_invoice_refused',
+        'the till sees the ZATCA code',
+      );
+      assertOrThrow(
+        /signing certificate/.test(String(classified.serverError ?? '')),
+        'the till receives the reason to show the cashier',
+      );
+      const diagnostic = serializeOperationFailure({
+        capture_point: 'fc.backend.payment.create.validation',
+        outcome: 'not_applied',
+        facts: { display_code: 'zatca_invoice_refused' },
+      });
+      assertEqualOrThrow(
+        diagnostic?.facts?.display_code,
+        'payment_input_invalid',
+        'the uploaded diagnostic keeps the upstream schema',
       );
       const unpaid = db
         .prepare('SELECT payment_status FROM bills WHERE id = ?')
