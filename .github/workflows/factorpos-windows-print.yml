@@ -1,0 +1,44 @@
+# FactorPOS: runs the real Windows raw-print helper (PowerShell + winspool) on a Windows
+# machine, because it cannot run on Linux or macOS. It proves the compiled helper is saved
+# once and reused, and that a missing or damaged saved helper falls back safely.
+name: FactorPOS Windows print helper
+
+on:
+  pull_request:
+    paths:
+      - 'main/printers/windows-raw-print-helper.ts'
+      - 'main/printers/thermal.ts'
+      - 'tests/factorpos-windows-print-helper.test.ts'
+      - '.github/workflows/factorpos-windows-print.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'main/printers/windows-raw-print-helper.ts'
+      - 'main/printers/thermal.ts'
+      - 'tests/factorpos-windows-print-helper.test.ts'
+      - '.github/workflows/factorpos-windows-print.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-print-helper:
+    name: Windows print helper
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      # Only tsx is needed; skipping install scripts avoids building the Electron app.
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Run the Windows print helper test
+        run: npm run test:factorpos-windows-print-helper

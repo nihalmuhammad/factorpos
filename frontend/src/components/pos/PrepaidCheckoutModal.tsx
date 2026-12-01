@@ -112,6 +112,12 @@ interface Props {
   onRegisterDismissHandler?: (handler?: () => boolean) => void;
   onPrintBill?: (bill: Bill, reservedWindow?: Window | null) => Promise<void> | void;
   reservePrintWindow?: () => Window | null | undefined;
+  /**
+   * FactorPOS: close straight after a recorded payment when the completion screen has
+   * nothing to add (no change to hand back, no customer to share the receipt with); the
+   * receipt prints by itself.
+   */
+  closeWhenNothingToShow?: boolean;
   onClose: () => void;
   onConfirm: (
     payments: PrepaidPayment[],
@@ -164,6 +170,7 @@ export default function PrepaidCheckoutModal({
   onRegisterDismissHandler,
   onPrintBill,
   reservePrintWindow,
+  closeWhenNothingToShow = false,
   onClose,
   onConfirm,
 }: Props) {
@@ -844,7 +851,7 @@ export default function PrepaidCheckoutModal({
       });
   };
 
-  const recordSettledSuccess = (result: PrepaidSuccess) => {
+  const settledChangeFor = (result: PrepaidSuccess): number => {
     const serverDetails = Array.isArray(result.bill.payment_details)
       ? result.bill.payment_details
       : null;
@@ -860,9 +867,7 @@ export default function PrepaidCheckoutModal({
           (sum, detail) => sum + toMinorUnits(Number(detail?.change_amount) || 0),
           0,
         ) / minorFactor;
-      setSettledChangeAmount(serverChange > 0 ? serverChange : 0);
-      setSuccess(result);
-      return;
+      return serverChange > 0 ? serverChange : 0;
     }
     const submitted = lastSubmissionRef.current;
     if (submitted) {
@@ -878,10 +883,23 @@ export default function PrepaidCheckoutModal({
         cashSubmittedMinor > 0 && totalSubmittedMinor > billTotalMinor
           ? (totalSubmittedMinor - billTotalMinor) / minorFactor
           : 0;
-      setSettledChangeAmount(computedChange);
-    } else {
-      setSettledChangeAmount(change > 0 ? change : 0);
+      return computedChange;
     }
+    return change > 0 ? change : 0;
+  };
+
+  const recordSettledSuccess = (result: PrepaidSuccess) => {
+    const settledChange = settledChangeFor(result);
+    if (
+      closeWhenNothingToShow &&
+      settledChange <= 0 &&
+      !result.customer?.phone &&
+      !(result.pointsEarned > 0)
+    ) {
+      onClose();
+      return;
+    }
+    setSettledChangeAmount(settledChange);
     setSuccess(result);
   };
 

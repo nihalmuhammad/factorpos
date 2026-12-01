@@ -43,6 +43,15 @@ import { findDbProfile, findDbProfileById } from './capability-db';
 import { withNetworkPortLock } from './network-port-lock';
 import { DLE_EOT } from './escpos-status';
 import { withWindowsQueueBypass } from './windows-queue-bypass';
+import { currentEdition } from '../edition';
+import { editionFeatures } from '../../shared/edition';
+import {
+  WINSPOOL_HELPER_SCRIPT,
+  windowsPowerShellCommandArgs,
+  windowsPrintHelperDllPath,
+} from './windows-raw-print-helper';
+
+export { WINSPOOL_HELPER_SOURCE } from './windows-raw-print-helper';
 import {
   cupsQueuePort,
   printFailureFacts,
@@ -706,38 +715,6 @@ async function isMacOSDefaultPrinter(name: string, signal?: AbortSignal): Promis
   } catch {
     return false;
   }
-}
-
-// Windows PowerShell 5.1 encodes redirected stdout/stderr with the console/OEM
-// code page, so decoding those bytes as UTF-8 turns accented diagnostics into
-// replacement characters. Every helper therefore switches its .NET writers to
-// UTF-8 explicitly, and the console code page too where a console exists. The
-// module-loading progress record is silenced because it is framing, not a
-// device reason. Best-effort on purpose: this must never be able to break
-// printing, so a failure here leaves the default streams in place.
-const POWERSHELL_UTF8_PRELUDE = `
-$ProgressPreference = 'SilentlyContinue'
-try {
-  $floUtf8 = New-Object -TypeName System.Text.UTF8Encoding -ArgumentList $false
-  $floOut = New-Object -TypeName System.IO.StreamWriter -ArgumentList ([Console]::OpenStandardOutput()), $floUtf8
-  $floErr = New-Object -TypeName System.IO.StreamWriter -ArgumentList ([Console]::OpenStandardError()), $floUtf8
-  $floOut.AutoFlush = $true
-  $floErr.AutoFlush = $true
-  [Console]::SetOut($floOut)
-  [Console]::SetError($floErr)
-  [Console]::OutputEncoding = $floUtf8
-} catch { }
-`;
-
-/** Command line for a Windows PowerShell helper, with the UTF-8 stream
- * contract prefixed so no helper can emit console-code-page output. */
-function windowsPowerShellCommandArgs(script: string): string[] {
-  return [
-    '-NoProfile',
-    '-NonInteractive',
-    '-EncodedCommand',
-    Buffer.from(`${POWERSHELL_UTF8_PRELUDE}${script}`, 'utf16le').toString('base64'),
-  ];
 }
 
 // Enumerate printers via Get-CimInstance (Win32_Printer) using -EncodedCommand.
@@ -5649,188 +5626,6 @@ async function printViaCups(
   }
 }
 
-// Write raw ESC/POS directly to Windows spooler via runtime-compiled C# (Add-Type).
-// NOTE: no backslash escapes, backticks, or template expressions allowed in source.
-export const WINSPOOL_HELPER_SOURCE = `
-using System;
-using System.Runtime.InteropServices;
-
-public static class FloRawPrinter {
-    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-    private class DOCINFO {
-        [MarshalAs(UnmanagedType.LPWStr)] public string pDocName;
-        [MarshalAs(UnmanagedType.LPWStr)] public string pOutputFile;
-        [MarshalAs(UnmanagedType.LPWStr)] public string pDataType;
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct PRINTER_INFO_2 {
-        public IntPtr pServerName;
-        public IntPtr pPrinterName;
-        public IntPtr pShareName;
-        public IntPtr pPortName;
-        public IntPtr pDriverName;
-        public IntPtr pComment;
-        public IntPtr pLocation;
-        public IntPtr pDevMode;
-        public IntPtr pSepFile;
-        public IntPtr pPrintProcessor;
-        public IntPtr pDatatype;
-        public IntPtr pParameters;
-        public IntPtr pSecurityDescriptor;
-        public uint Attributes;
-        public uint Priority;
-        public uint DefaultPriority;
-        public uint StartTime;
-        public uint UntilTime;
-        public uint Status;
-        public uint cJobs;
-        public uint AveragePPM;
-    }
-
-    [DllImport("winspool.drv", EntryPoint = "OpenPrinterW", SetLastError = true, CharSet = CharSet.Unicode, ExactSpelling = true)]
-    private static extern bool OpenPrinter(string pPrinterName, out IntPtr phPrinter, IntPtr pDefault);
-
-    [DllImport("winspool.drv", EntryPoint = "ClosePrinter", SetLastError = true, ExactSpelling = true)]
-    private static extern bool ClosePrinter(IntPtr hPrinter);
-
-    [DllImport("winspool.drv", EntryPoint = "GetPrinterW", SetLastError = true, CharSet = CharSet.Unicode, ExactSpelling = true)]
-    private static extern bool GetPrinter(IntPtr hPrinter, int Level, IntPtr pPrinter, uint cbBuf, out uint pcbNeeded);
-
-    [DllImport("winspool.drv", EntryPoint = "StartDocPrinterW", SetLastError = true, CharSet = CharSet.Unicode, ExactSpelling = true)]
-    private static extern uint StartDocPrinter(IntPtr hPrinter, int Level, [In] DOCINFO pDocInfo);
-
-    [DllImport("winspool.drv", EntryPoint = "EndDocPrinter", SetLastError = true, ExactSpelling = true)]
-    private static extern bool EndDocPrinter(IntPtr hPrinter);
-
-    [DllImport("winspool.drv", EntryPoint = "StartPagePrinter", SetLastError = true, ExactSpelling = true)]
-    private static extern bool StartPagePrinter(IntPtr hPrinter);
-
-    [DllImport("winspool.drv", EntryPoint = "EndPagePrinter", SetLastError = true, ExactSpelling = true)]
-    private static extern bool EndPagePrinter(IntPtr hPrinter);
-
-    [DllImport("winspool.drv", EntryPoint = "WritePrinter", SetLastError = true, ExactSpelling = true)]
-    private static extern bool WritePrinter(IntPtr hPrinter, byte[] pBytes, int dwCount, out int dwWritten);
-
-    private const uint PRINTER_ATTRIBUTE_WORK_OFFLINE = 0x00000400;
-
-    private static string DescribeBlockingState(uint status, uint attributes) {
-        // Physical faults first: an offline flag set with them must not let the TCP bypass print to a printer that cannot.
-        if ((status & 0x00000010) != 0) return "printer is out of paper";
-        if ((status & 0x00000008) != 0) return "printer has a paper jam";
-        if ((status & 0x00400000) != 0) return "printer cover is open";
-        if ((attributes & PRINTER_ATTRIBUTE_WORK_OFFLINE) != 0) return "printer is set to 'Use Printer Offline' in Windows";
-        if ((status & 0x00000080) != 0) return "printer is offline";
-        if ((status & 0x00001000) != 0) return "printer is not available";
-        if ((status & 0x00100000) != 0) return "printer needs attention";
-        if ((status & 0x00000002) != 0) return "printer reported an error";
-        return null;
-    }
-
-    // OpenPrinter succeeds against the queue even when the device is unplugged,
-    // so without this the job would silently spool and we would report success.
-    private static void EnsureReady(IntPtr hPrinter) {
-        uint needed = 0;
-        GetPrinter(hPrinter, 2, IntPtr.Zero, 0, out needed);
-        if (needed == 0) return;
-
-        IntPtr buf = Marshal.AllocHGlobal((int)needed);
-        try {
-            uint unused = 0;
-            if (!GetPrinter(hPrinter, 2, buf, needed, out unused)) return;
-            PRINTER_INFO_2 info = (PRINTER_INFO_2)Marshal.PtrToStructure(buf, typeof(PRINTER_INFO_2));
-            string problem = DescribeBlockingState(info.Status, info.Attributes);
-            if (problem != null) throw new Exception(problem);
-        } finally {
-            Marshal.FreeHGlobal(buf);
-        }
-    }
-
-    public static uint SendRaw(string printerName, byte[] bytes) {
-        IntPtr hPrinter = IntPtr.Zero;
-        if (!OpenPrinter(printerName, out hPrinter, IntPtr.Zero))
-            throw new Exception("cannot open printer '" + printerName + "' (Win32 error " + Marshal.GetLastWin32Error() + ")");
-
-        try {
-            EnsureReady(hPrinter);
-
-            DOCINFO docInfo = new DOCINFO();
-            docInfo.pDocName = "FactorPOS Receipt";
-            docInfo.pDataType = "RAW";
-
-            uint jobId = StartDocPrinter(hPrinter, 1, docInfo);
-            if (jobId == 0)
-                throw new Exception("StartDocPrinter failed (Win32 error " + Marshal.GetLastWin32Error() + ")");
-
-            try {
-                if (!StartPagePrinter(hPrinter))
-                    throw new Exception("StartPagePrinter failed (Win32 error " + Marshal.GetLastWin32Error() + ")");
-
-                int written = 0;
-                if (!WritePrinter(hPrinter, bytes, bytes.Length, out written))
-                    throw new Exception("WritePrinter failed (Win32 error " + Marshal.GetLastWin32Error() + ")");
-                if (written != bytes.Length)
-                    throw new Exception("WritePrinter accepted " + written + " of " + bytes.Length + " bytes");
-
-                EndPagePrinter(hPrinter);
-            } finally {
-                EndDocPrinter(hPrinter);
-            }
-
-            return jobId;
-        } finally {
-            ClosePrinter(hPrinter);
-        }
-    }
-}
-`;
-
-// Executed as -EncodedCommand to bypass ExecutionPolicy restrictions on script files.
-// Arguments passed via environment variables to avoid script parsing issues.
-const WINSPOOL_HELPER_SCRIPT = `
-$ErrorActionPreference = 'Stop'
-try {
-  $name = $env:FLO_PRINTER_NAME
-  $file = $env:FLO_PRINT_FILE
-  if ([string]::IsNullOrEmpty($name)) { throw 'no printer name supplied' }
-  if ([string]::IsNullOrEmpty($file)) { throw 'no payload file supplied' }
-
-  # Best-effort metadata for Tier-2 diagnostics. This is never included in the
-  # anonymous telemetry payload and must not prevent the raw print attempt.
-  try {
-    $printerInfo = Get-CimInstance -ClassName Win32_Printer -Property Name,PrinterStatus,DriverName,PortName |
-      Where-Object { $_.Name -eq $name } |
-      Select-Object -First 1 Name,PrinterStatus,DriverName,PortName
-    if ($printerInfo) {
-      Write-Output ('FLO_PRINTER_INFO=' + ($printerInfo | ConvertTo-Json -Compress))
-      # Lets a pre-spool refusal print straight to the queue's TCP/IP port.
-      try {
-        $portName = $printerInfo.PortName
-        $tcpPort = Get-CimInstance -ClassName Win32_TCPIPPrinterPort -Property Name,HostAddress,PortNumber,Protocol,SNMPEnabled |
-          Where-Object { $_.Name -eq $portName } |
-          Select-Object -First 1 HostAddress,PortNumber,Protocol,SNMPEnabled
-        if ($tcpPort) {
-          Write-Output ('FLO_PRINTER_PORT=' + ($tcpPort | ConvertTo-Json -Compress))
-        }
-      } catch { }
-    }
-  } catch { }
-
-  Add-Type -TypeDefinition @'
-${WINSPOOL_HELPER_SOURCE}
-'@
-
-  $bytes = [System.IO.File]::ReadAllBytes($file)
-  $jobId = [FloRawPrinter]::SendRaw($name, $bytes)
-  Write-Output ('FLO_JOB_ID=' + $jobId)
-  exit 0
-} catch {
-  [Console]::Error.WriteLine($_.Exception.Message)
-  [Console]::Error.Flush()
-  exit 1
-}
-`;
-
 const execFileAsync = promisify(execFile);
 
 function parseWindowsPrintOutput(
@@ -5960,6 +5755,7 @@ async function printViaUSBWindows(
       } catch {}
     }
 
+    const startedAt = Date.now();
     const { stdout } = await execFileAsync(
       'powershell',
       windowsPowerShellCommandArgs(WINSPOOL_HELPER_SCRIPT),
@@ -5968,13 +5764,21 @@ async function printViaUSBWindows(
         timeout: 20000,
         signal,
         windowsHide: true,
-        env: { ...process.env, FLO_PRINTER_NAME: printerName, FLO_PRINT_FILE: tmpFile },
+        env: {
+          ...process.env,
+          FLO_PRINTER_NAME: printerName,
+          FLO_PRINT_FILE: tmpFile,
+          // The saved helper is the ZATCA edition's for now; KOT tills compile as before.
+          ...(editionFeatures(currentEdition()).fastCheckout
+            ? { FLO_HELPER_DLL: windowsPrintHelperDllPath() }
+            : {}),
+        },
       },
     );
 
     const metadata = parseWindowsPrintOutput(stdout);
     console.log(
-      `[Printer] Windows raw print accepted for "${printerName}" (${String(stdout).trim()})`,
+      `[Printer] Windows raw print accepted for "${printerName}" in ${Date.now() - startedAt} ms (${String(stdout).replace(/\s+/g, ' ').trim()})`,
     );
     return { ok: true, ...metadata, queuePort: windowsQueuePort(stdout) };
   } catch (err: any) {

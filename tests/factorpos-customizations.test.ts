@@ -229,6 +229,60 @@ test('ZATCA fiscal records stay wired into payments and refunds, off by default'
   assert.equal(pkg.dependencies['@noble/curves'], '1.9.7');
 });
 
+test('pay-first checkout finishes before printing; failed prints keep a Reprint card', () => {
+  const page = read('frontend/src/app/(dashboard)/pos/page.tsx');
+  const prepaidStart = page.indexOf('const handlePrepaidCheckout = async (');
+  const prepaid = page.slice(prepaidStart, page.indexOf('\n  };\n', prepaidStart));
+  assert.ok(prepaidStart > 0, 'the pay-first handler exists');
+  const background =
+    /void \(async \(\) => \{\s*await printKotIfEnabled\(order, originContext\);[\s\S]*?\}\)\(\)/;
+  assert.match(prepaid, background, 'the KOT and receipt print in a background task');
+  // The KOT edition still waits for both prints before the checkout closes.
+  const kotBranch =
+    /\} else \{\s*await printKotIfEnabled\(order, originContext\);[\s\S]*?await printBillForTenant\([^;]*;/;
+  assert.match(prepaid, kotBranch, 'the KOT edition keeps printing before closing');
+  const outsideBackground = prepaid.replace(background, '').replace(kotBranch, '');
+  assert.doesNotMatch(
+    outsideBackground,
+    /await printKotIfEnabled\(/,
+    'the checkout does not wait for the KOT',
+  );
+  assert.doesNotMatch(outsideBackground, /await printBillForTenant\(/, 'nor for the receipt');
+  assert.match(page, /const isPrintFailure = entry\.operation === 'printer\.print';/);
+  assert.match(
+    page,
+    /!isPrintFailure &&\s*entry\.outcome === 'unknown'/,
+    'a print failure is not a payment',
+  );
+  assert.match(page, /reprint: \(\) => printKotIfEnabled\(order, origin, true\)/);
+  assert.match(page, /reprint: \(\) => printBillForTenant\(bill, true, undefined, origin\)/);
+  assert.match(page, /data-testid="pos-support-error-reprint"/);
+  assert.match(
+    page,
+    /closeWhenNothingToShow=\{fastCheckout\}\s*onClose=\{closePrepaidCheckoutModal\}/,
+  );
+  assert.match(page, /if \(fastCheckout\) \{/, 'background printing is the ZATCA edition only');
+});
+
+test('Windows prints reuse the compiled print helper', () => {
+  const helper = read('main/printers/windows-raw-print-helper.ts');
+  assert.match(helper, /\[System\.Reflection\.Assembly\]::LoadFrom\(\$dll\)/);
+  assert.match(
+    helper,
+    /Add-Type -TypeDefinition \$helperSource/,
+    'the in-memory compile stays as fallback',
+  );
+  assert.match(
+    read('main/printers/thermal.ts'),
+    /editionFeatures\(currentEdition\(\)\)\.fastCheckout\s*\? \{ FLO_HELPER_DLL: windowsPrintHelperDllPath\(\) \}/,
+  );
+  assert.ok(
+    helper.indexOf('Get-CimInstance -ClassName Win32_Printer') >
+      helper.indexOf('} catch {\n  $failure'),
+    'the printer lookups run only after a failed print',
+  );
+});
+
 test('ZATCA onboarding stays mounted, simulation-only, with keys in secure storage', () => {
   assert.match(read('main/routes/index.ts'), /app\.use\('\/api\/zatca', zatcaRoutes\)/);
   const routes = read('main/routes/zatca.ts');
