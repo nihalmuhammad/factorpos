@@ -6,6 +6,8 @@ import { adjustProductStock } from '../services/inventory';
 import { cloudSync } from '../services/cloud-sync';
 import { serializeOperationFailure } from '../lib/operation-failure';
 import { getActiveCountryPack, hasConfiguredTaxCategories } from '../services/tax';
+import { currentEdition } from '../edition';
+import { editionFeatures } from '../../shared/edition';
 import {
   RegionalNotConfiguredError,
   canonicalizeLocalizedAmount,
@@ -1231,6 +1233,16 @@ router.post(
       const activePack = getActiveCountryPack(country);
       const taxCategoriesConfigured = hasConfiguredTaxCategories(activePack, businessType);
       const taxCategoryIds = new Set(activePack.categories.map((category) => category.id));
+      // ZATCA edition: new products with a blank tax_category get the store default,
+      // matching the product form. A NULL category is never taxed, so a blank column
+      // would silently drop VAT from every imported item on a tax-invoice till. The KOT
+      // edition keeps blank = untaxed.
+      const defaultProductTaxCategoryId =
+        editionFeatures(currentEdition()).zatca &&
+        taxCategoriesConfigured &&
+        taxCategoryIds.has(activePack.defaultCategories.product)
+          ? activePack.defaultCategories.product
+          : null;
       const regionalSnapshot = currentRegionalSnapshot();
 
       let created = 0,
@@ -1602,7 +1614,7 @@ router.post(
             cost,
             'none',
             0,
-            taxCategoryId,
+            taxCategoryId ?? defaultProductTaxCategoryId,
             taxBehavior || 'country_default',
             cbPercent,
             tagsJson,
