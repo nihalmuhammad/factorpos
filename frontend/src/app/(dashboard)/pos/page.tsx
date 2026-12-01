@@ -49,6 +49,7 @@ import Link from 'next/link';
 import { ShiftOpenModal } from '@/components/dashboard/ShiftOpenModal';
 import { ShiftCloseModal } from '@/components/dashboard/ShiftCloseModal';
 import { useCashSession } from '@/hooks/useCashSession';
+import { useEdition } from '@/hooks/useEdition';
 import { usePosSortPreference } from '@/hooks/usePosSort';
 import { tenantCan } from '@/lib/permissions';
 import { CashDrawerMovementModal } from '@/components/dashboard/CashDrawerMovementModal';
@@ -304,6 +305,8 @@ export default function POSPage() {
   const tSupport = useTranslations('support');
   const currencyFmt = useFormatCurrency();
   const { confirm, ConfirmDialog, isConfirmOpen } = useConfirm();
+  // FactorPOS: background printing and the short completion screen (ZATCA edition).
+  const { fastCheckout } = useEdition();
   const cashDrawer = useCashDrawerMovements();
   const shift = useCashSession();
   // Shift actions follow the same owner/manager/cashier group as the
@@ -3405,15 +3408,22 @@ export default function POSPage() {
       void refreshScheduledOrders();
       if (!isSessionCurrent()) return;
 
-      // FactorPOS: the sale is saved, so the cashier moves on while the kitchen ticket and
-      // receipt print (each print can take seconds on a Windows queue). Both print helpers
-      // report their own failures on the sticky card, with a Reprint button.
       const receiptBill = { ...paidBill, order: paidBill.order ?? bill.order ?? order };
-      void (async () => {
+      if (fastCheckout) {
+        // FactorPOS (ZATCA edition): the sale is saved, so the cashier moves on while the
+        // kitchen ticket and receipt print (each print can take seconds on a Windows queue).
+        // Both print helpers report their own failures on the sticky card, with Reprint.
+        void (async () => {
+          await printKotIfEnabled(order, originContext);
+          if (!isSessionCurrent()) return;
+          await printBillForTenant(receiptBill, isPrepaidCheckout, undefined, originContext);
+        })().catch((err) => console.error('[POS] Background printing failed:', err));
+      } else {
         await printKotIfEnabled(order, originContext);
         if (!isSessionCurrent()) return;
         await printBillForTenant(receiptBill, isPrepaidCheckout, undefined, originContext);
-      })().catch((err) => console.error('[POS] Background printing failed:', err));
+        if (!isSessionCurrent()) return;
+      }
       return {
         bill: { ...paidBill, order: paidBill.order ?? bill.order ?? order },
         customer:
@@ -4861,7 +4871,7 @@ export default function POSPage() {
               setPrepaidRecovery(recovery);
             }
           }}
-          closeWhenNothingToShow
+          closeWhenNothingToShow={fastCheckout}
           onClose={closePrepaidCheckoutModal}
           onConfirm={(...args) => {
             const originContext = readLiveSupportContext();

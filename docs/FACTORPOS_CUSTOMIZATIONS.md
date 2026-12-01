@@ -91,6 +91,11 @@ Covered by `npm run test:factorpos-dashboard-performance`.
 A pay-first bill took about 17 seconds on a pilot till; about 10 of them were
 printing.
 
+ZATCA edition only for now (`fastCheckout` in `shared/edition.ts`); KOT tills
+print before closing and compile the print helper on every print, as before.
+The Reprint button and keeping print failures out of payment recovery apply to
+both editions.
+
 - Windows USB/spooler prints (`main/printers/windows-raw-print-helper.ts`)
   compile the C# winspool helper once, save it as a DLL in the per-user temp
   folder (named by a hash of its source) and only load it on later prints. A

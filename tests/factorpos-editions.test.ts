@@ -75,6 +75,12 @@ async function main() {
   );
   assertEqualOrThrow(editionFeatures('kot').showsOrderToken, true, 'KOT shows the token');
   assertEqualOrThrow(editionFeatures('zatca').showsOrderToken, false, 'ZATCA hides the token');
+  assertEqualOrThrow(editionFeatures('zatca').fastCheckout, true, 'ZATCA has the fast checkout');
+  assertEqualOrThrow(
+    editionFeatures('kot').fastCheckout,
+    false,
+    'KOT keeps printing before closing',
+  );
 
   setEditionForTests(null);
   assertEqualOrThrow(currentEdition(), 'kot', 'a build without factorposEdition is KOT');

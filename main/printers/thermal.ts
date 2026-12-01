@@ -43,6 +43,8 @@ import { findDbProfile, findDbProfileById } from './capability-db';
 import { withNetworkPortLock } from './network-port-lock';
 import { DLE_EOT } from './escpos-status';
 import { withWindowsQueueBypass } from './windows-queue-bypass';
+import { currentEdition } from '../edition';
+import { editionFeatures } from '../../shared/edition';
 import {
   WINSPOOL_HELPER_SCRIPT,
   windowsPowerShellCommandArgs,
@@ -5766,7 +5768,10 @@ async function printViaUSBWindows(
           ...process.env,
           FLO_PRINTER_NAME: printerName,
           FLO_PRINT_FILE: tmpFile,
-          FLO_HELPER_DLL: windowsPrintHelperDllPath(),
+          // The saved helper is the ZATCA edition's for now; KOT tills compile as before.
+          ...(editionFeatures(currentEdition()).fastCheckout
+            ? { FLO_HELPER_DLL: windowsPrintHelperDllPath() }
+            : {}),
         },
       },
     );

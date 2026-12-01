@@ -50,12 +50,17 @@ export interface EditionFeatures {
   showsOrderToken: boolean;
   /** ZATCA signing, reporting, settings card, review page and alerts. */
   zatca: boolean;
+  /**
+   * Pay-first checkout finishes before printing and skips an empty completion screen;
+   * Windows prints reuse the compiled print helper. ZATCA pilot first.
+   */
+  fastCheckout: boolean;
 }
 
 export function editionFeatures(edition: FactorposEdition): EditionFeatures {
   return edition === 'zatca'
-    ? { showsOrderToken: false, zatca: true }
-    : { showsOrderToken: true, zatca: false };
+    ? { showsOrderToken: false, zatca: true, fastCheckout: true }
+    : { showsOrderToken: true, zatca: false, fastCheckout: false };
 }
 
 /** Short product name for titles: "FactorPOS" or "FactorPOS ZATCA". */

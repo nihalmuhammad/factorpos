@@ -237,7 +237,11 @@ test('pay-first checkout finishes before printing; failed prints keep a Reprint 
   const background =
     /void \(async \(\) => \{\s*await printKotIfEnabled\(order, originContext\);[\s\S]*?\}\)\(\)/;
   assert.match(prepaid, background, 'the KOT and receipt print in a background task');
-  const outsideBackground = prepaid.replace(background, '');
+  // The KOT edition still waits for both prints before the checkout closes.
+  const kotBranch =
+    /\} else \{\s*await printKotIfEnabled\(order, originContext\);[\s\S]*?await printBillForTenant\([^;]*;/;
+  assert.match(prepaid, kotBranch, 'the KOT edition keeps printing before closing');
+  const outsideBackground = prepaid.replace(background, '').replace(kotBranch, '');
   assert.doesNotMatch(
     outsideBackground,
     /await printKotIfEnabled\(/,
@@ -253,7 +257,11 @@ test('pay-first checkout finishes before printing; failed prints keep a Reprint 
   assert.match(page, /reprint: \(\) => printKotIfEnabled\(order, origin, true\)/);
   assert.match(page, /reprint: \(\) => printBillForTenant\(bill, true, undefined, origin\)/);
   assert.match(page, /data-testid="pos-support-error-reprint"/);
-  assert.match(page, /closeWhenNothingToShow\s*onClose=\{closePrepaidCheckoutModal\}/);
+  assert.match(
+    page,
+    /closeWhenNothingToShow=\{fastCheckout\}\s*onClose=\{closePrepaidCheckoutModal\}/,
+  );
+  assert.match(page, /if \(fastCheckout\) \{/, 'background printing is the ZATCA edition only');
 });
 
 test('Windows prints reuse the compiled print helper', () => {
@@ -264,7 +272,10 @@ test('Windows prints reuse the compiled print helper', () => {
     /Add-Type -TypeDefinition \$helperSource/,
     'the in-memory compile stays as fallback',
   );
-  assert.match(read('main/printers/thermal.ts'), /FLO_HELPER_DLL: windowsPrintHelperDllPath\(\)/);
+  assert.match(
+    read('main/printers/thermal.ts'),
+    /editionFeatures\(currentEdition\(\)\)\.fastCheckout\s*\? \{ FLO_HELPER_DLL: windowsPrintHelperDllPath\(\) \}/,
+  );
   assert.ok(
     helper.indexOf('Get-CimInstance -ClassName Win32_Printer') >
       helper.indexOf('} catch {\n  $failure'),
