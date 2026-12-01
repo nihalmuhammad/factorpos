@@ -678,6 +678,8 @@ const PAYMENT_DISPLAY_CODES = [
   'payment_input_invalid',
   'cash_session_required',
   'card_transaction_id_required',
+  // FactorPOS: the bill's ZATCA invoice was refused, so the payment rolled back.
+  'zatca_invoice_refused',
 ] as const;
 const CHARGE_DISPLAY_CODES = [
   'charge_required',

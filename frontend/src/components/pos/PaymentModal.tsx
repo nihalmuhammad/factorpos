@@ -1892,6 +1892,8 @@ export default function PaymentModal({
         payment_method_unavailable: t('paymentMethodUnavailable'),
         payment_input_invalid: t('paymentInputInvalid'),
         cash_session_required: tExpenses('cashSessionClosed'),
+        // FactorPOS: the server's reason names what to fix (seller details, a non-15% item…).
+        zatca_invoice_refused: failure.serverError || t('paymentValidationRejected'),
       };
       // The setting may be unreadable for this role; the backend's refusal still reveals it.
       if (failure.displayCode === 'card_transaction_id_required') {

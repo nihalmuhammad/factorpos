@@ -24,6 +24,7 @@ import { buildBillZatcaQr, zatcaQrDataUrl } from '../services/zatca-qr';
 import {
   assertBillNotFiscallyIssued,
   billHasFiscalInvoice,
+  FiscalConflictError,
   fiscalStatusesForBills,
   recordPaidBillInvoice,
   zatcaFiscalStatusVisible,
@@ -187,7 +188,7 @@ function structuredBillFailure(
   }
   const responseDisplayCode =
     capturePoint === 'fc.backend.payment.create.validation' &&
-    displayCode === 'card_transaction_id_required'
+    (displayCode === 'card_transaction_id_required' || displayCode === 'zatca_invoice_refused')
       ? displayCode
       : failure.facts.display_code;
   return {
@@ -203,6 +204,16 @@ function structuredBillFailure(
       ? { facts: { failure_class: failure.facts.failure_class } }
       : {}),
   };
+}
+
+/**
+ * FactorPOS: a ZATCA refusal (the bill's invoice could not be issued, so the whole payment
+ * rolled back) gets one display code, so the till treats it as "not recorded" and shows the
+ * server's reason instead of an unknown outcome.
+ */
+function paymentRefusalDisplayCode(error: any): string | undefined {
+  if (error instanceof FiscalConflictError) return 'zatca_invoice_refused';
+  return error.displayCode || error.diagnosticCode;
 }
 
 function paymentValidationError(
@@ -3778,7 +3789,7 @@ router.post(
               ? 'fc.backend.payment.create.persistence'
               : 'fc.backend.payment.create.validation',
           statusCode >= 500 ? 'Bill payment failed' : error.message,
-          statusCode >= 500 ? undefined : error.displayCode || error.diagnosticCode,
+          statusCode >= 500 ? undefined : paymentRefusalDisplayCode(error),
           operationCommitted ? 'applied' : 'not_applied',
         ),
         ...(error.code
@@ -4044,7 +4055,7 @@ router.post(
               ? 'fc.backend.payment.create.persistence'
               : 'fc.backend.payment.create.validation',
           statusCode >= 500 ? 'Bill payment failed' : error.message,
-          statusCode >= 500 ? undefined : error.displayCode || error.diagnosticCode,
+          statusCode >= 500 ? undefined : paymentRefusalDisplayCode(error),
           operationCommitted ? 'applied' : 'not_applied',
         ),
         ...(error.code

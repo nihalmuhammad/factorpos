@@ -1627,7 +1627,7 @@ export function serializeOperationFailure(input: {
         const normalizedValue =
           definition.capture_point === 'fc.backend.payment.create.validation' &&
           key === 'display_code' &&
-          value === 'card_transaction_id_required'
+          (value === 'card_transaction_id_required' || value === 'zatca_invoice_refused')
             ? 'payment_input_invalid'
             : value;
         if (typeof normalizedValue !== 'string' || !rule.values.includes(normalizedValue))

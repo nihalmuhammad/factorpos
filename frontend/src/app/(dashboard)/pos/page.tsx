@@ -1157,6 +1157,8 @@ export default function POSPage() {
       payment_input_invalid: t('paymentInputInvalid'),
       cash_session_required: tExpenses('cashSessionClosed'),
       card_transaction_id_required: t('cardTransactionIdMissing'),
+      // FactorPOS: the server's reason names what to fix (seller details, a non-15% item…).
+      zatca_invoice_refused: failure.serverError || t('paymentValidationRejected'),
     };
     const confirmedNotApplied = failure.trusted && failure.outcome === 'not_applied';
     if (confirmedNotApplied && failure.displayCode === 'card_transaction_id_required') {
