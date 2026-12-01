@@ -86,6 +86,29 @@ sales history on every dashboard load and at launch:
 The Orders page's Unpaid tab still scans history when few orders are unpaid.
 Covered by `npm run test:factorpos-dashboard-performance`.
 
+## Checkout speed
+
+A pay-first bill took about 17 seconds on a pilot till; about 10 of them were
+printing.
+
+- Windows USB/spooler prints (`main/printers/windows-raw-print-helper.ts`)
+  compile the C# winspool helper once, save it as a DLL in the per-user temp
+  folder (named by a hash of its source) and only load it on later prints. A
+  missing or damaged DLL falls back to the in-memory `Add-Type` compile. The
+  WMI printer and port lookups run only after a failed print, since they only
+  feed diagnostics and the TCP queue bypass. The success log line records the
+  print time and whether the helper was saved, cached or compiled.
+  `.github/workflows/factorpos-windows-print.yml` runs the real helper on
+  Windows (`npm run test:factorpos-windows-print-helper`).
+- The pay-first checkout (`handlePrepaidCheckout` in the POS page) returns once
+  the payment is saved; the KOT and then the receipt print in the background.
+  A failed print keeps the red card on the POS screen, names the order and
+  offers Reprint; a validation refusal on the next sale does not replace it,
+  and a print failure never feeds payment recovery.
+- `PrepaidCheckoutModal` takes `closeWhenNothingToShow`: with no change due, no
+  customer to share with and no loyalty points, it closes straight after the
+  payment instead of waiting for Done.
+
 ## Releases and updates
 
 - Shop PCs update from this repository's GitHub Releases, built by

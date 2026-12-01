@@ -6496,6 +6496,134 @@ async function testTableCheckoutChildEscapeBusyGuards() {
   );
 }
 
+// FactorPOS: with closeWhenNothingToShow, an exact payment closes the modal straight away
+// (the receipt prints by itself); change due keeps the completion screen until Done.
+async function testPrepaidCloseWhenNothingToShow() {
+  console.log('\n--- FactorPOS: Prepaid completion screen only when it has something to show ---');
+
+  await withAliases(async () => {
+    const runCheckout = async (digits: string[]) => {
+      const harness = createStatefulHarness();
+      const hadWin = 'window' in globalThis;
+      const prevWin = (globalThis as any).window;
+      const keyListeners = new Set<(e: any) => void>();
+      (globalThis as any).window = {
+        ...(prevWin || {}),
+        addEventListener: (ev: string, fn: (e: any) => void) => {
+          if (ev === 'keydown') keyListeners.add(fn);
+        },
+        removeEventListener: (ev: string, fn: (e: any) => void) => {
+          if (ev === 'keydown') keyListeners.delete(fn);
+        },
+      };
+      try {
+        installCheckoutComponentMocks(harness, {
+          apiGet: async (url: string) => {
+            if (url === '/settings/discount') {
+              return { data: { discount_mode: 'both', discount_requires_approval: false } };
+            }
+            return { data: {} };
+          },
+          taxPreview: () => ({
+            tax: {
+              subtotal: 16.5,
+              discount_amount: 0,
+              discounted_subtotal: 16.5,
+              tax_amount: 0,
+              tax_breakdown: [],
+              packaging_charge: 0,
+              charges_breakdown: [],
+              round_off: 0,
+              total: 16.5,
+            },
+            loading: false,
+          }),
+        });
+        const ppPath = path.resolve(ROOT, 'frontend/src/components/pos/PrepaidCheckoutModal.tsx');
+        delete require.cache[ppPath];
+        const PrepaidCheckoutModal = require(ppPath).default;
+
+        let closed = 0;
+        let confirmed = 0;
+        const render = () =>
+          harness.renderAndSettle(PrepaidCheckoutModal, {
+            currency: 'USD',
+            closeWhenNothingToShow: true,
+            onClose: () => {
+              closed++;
+            },
+            onPrintBill: async () => {},
+            onConfirm: async () => {
+              confirmed++;
+              return {
+                bill: { id: 601, bill_number: 'B-601', total: 16.5, payment_status: 'paid' },
+                customer: null,
+                pointsEarned: 0,
+              };
+            },
+          });
+        const key = (init: Record<string, any>) => {
+          for (const fn of keyListeners) {
+            fn({
+              key: '',
+              code: '',
+              repeat: false,
+              ctrlKey: false,
+              metaKey: false,
+              altKey: false,
+              shiftKey: false,
+              defaultPrevented: false,
+              target: null,
+              preventDefault() {
+                this.defaultPrevented = true;
+              },
+              ...init,
+            });
+          }
+        };
+
+        let tree = render();
+        await new Promise((r) => setTimeout(r, 10));
+        tree = render();
+        for (const digit of digits) {
+          key({ key: digit, code: digit === '.' ? 'Period' : `Digit${digit}` });
+          tree = render();
+        }
+        key({ key: 'Enter', code: 'Enter' });
+        await new Promise((r) => setTimeout(r, 15));
+        tree = render();
+        const doneScreen = collectElements(
+          tree,
+          (el) => el.props?.['data-testid'] === 'completion-print-receipt-btn',
+        )[0];
+        const changeBanner = collectElements(
+          tree,
+          (el) => el.props?.['data-testid'] === 'settled-change-banner',
+        )[0];
+        return { closed, confirmed, doneScreen, changeBanner };
+      } finally {
+        harness.cleanupAll();
+        if (!hadWin) delete (globalThis as any).window;
+        else (globalThis as any).window = prevWin;
+      }
+    };
+
+    const exact = await runCheckout(['1', '6', '.', '5']);
+    assert.equal(exact.confirmed, 1, 'The exact payment is confirmed');
+    assert.equal(exact.closed, 1, 'An exact payment closes the modal without a completion screen');
+    assert.ok(!exact.doneScreen, 'No completion screen is shown for an exact payment');
+
+    const withChange = await runCheckout(['2', '0']);
+    assert.equal(withChange.confirmed, 1, 'The overpaid cash payment is confirmed');
+    assert.equal(withChange.closed, 0, 'Change due keeps the completion screen open');
+    assert.ok(withChange.changeBanner, 'The completion screen shows the change to hand back');
+  });
+
+  console.log(
+    '  ✓ Prepaid completion screen shows only when there is change, a customer or points',
+  );
+}
+
 async function run() {
   await testQuickTenderAndMinorMath();
   await testTouchNumberPadAndStationStructure();
@@ -6507,6 +6635,7 @@ async function run() {
   await testReviewFixRegressions();
   await testVisualHierarchyAndPrematurePaidGuards();
   await testPrincipalUxErgonomicsAndCompletionParity();
+  await testPrepaidCloseWhenNothingToShow();
   await testConfirmDialogAndCardReferenceSwitchGuards();
   await testGreptileReviewRegressions();
   await testPaidBillCtaDisabledAndTableCheckoutHeaderStatus();

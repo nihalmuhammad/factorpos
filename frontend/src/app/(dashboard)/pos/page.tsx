@@ -407,7 +407,12 @@ export default function POSPage() {
     context: SupportErrorContextSnapshot;
     presentation: PosFailureSupportMetadata;
     payload: Record<string, unknown>;
+    /** FactorPOS: a failed print offers to print it again from the card. */
+    reprint?: () => Promise<void> | void;
   } | null>(null);
+  // FactorPOS: read by reportOrderFailure so a smaller error cannot hide a failed print.
+  const supportErrorRef = useRef(supportError);
+  supportErrorRef.current = supportError;
   const [attachLog, setAttachLog] = useState(true);
   const supportLogSnapshotRef = useRef<{
     clientTicketId: string;
@@ -872,13 +877,18 @@ export default function POSPage() {
     extraDiagnostics?: Record<string, unknown>;
     suppressToast?: boolean;
     originContext?: SupportErrorContextSnapshot;
+    reprint?: () => Promise<void> | void;
   }) => {
     const liveContext = readLiveSupportContext();
     const originContext = entry.originContext || liveContext;
     if (!checkSessionCurrent(originContext)) {
       return;
     }
+    // A print failure never says anything about the payment (it prints in the background,
+    // possibly while the next checkout is open), so it never feeds checkout recovery.
+    const isPrintFailure = entry.operation === 'printer.print';
     if (
+      !isPrintFailure &&
       entry.outcome === 'unknown' &&
       prepaidSubmissionTokenRef.current &&
       prepaidSubmissionTokenRef.current === activeSubmissionTokenRef.current
@@ -899,6 +909,7 @@ export default function POSPage() {
       setPrepaidRecovery(recovery);
     }
     if (
+      !isPrintFailure &&
       entry.outcome === 'not_applied' &&
       prepaidSubmissionTokenRef.current &&
       prepaidSubmissionTokenRef.current === activeSubmissionTokenRef.current &&
@@ -937,6 +948,16 @@ export default function POSPage() {
       message: entry.message,
       detail: entry.detail,
     });
+    // A failed print stays on the card until the cashier handles it; a validation refusal on
+    // the next sale (already shown inline and as a toast) must not replace it.
+    if (
+      !isPrintFailure &&
+      supportErrorRef.current?.reprint &&
+      presentation.variant === 'validation'
+    ) {
+      if (!entry.suppressToast) toast.error(entry.message);
+      return;
+    }
     const subject = entry.subject || presentation.subject;
     const category = entry.category || presentation.category;
     const matchedOperationFailure =
@@ -971,6 +992,7 @@ export default function POSPage() {
         sessionEpoch: liveContext.sessionEpoch,
       },
       presentation,
+      ...(entry.reprint ? { reprint: entry.reprint } : {}),
       payload: {
         event_code: entry.code,
         message: entry.detail,
@@ -1229,7 +1251,11 @@ export default function POSPage() {
   const billingIsPrepaid = billingType === 'prepaid';
   const shouldTakePaymentNow = billingIsPrepaid;
 
-  const printKotIfEnabled = async (order: Order, originContext?: SupportErrorContextSnapshot) => {
+  const printKotIfEnabled = async (
+    order: Order,
+    originContext?: SupportErrorContextSnapshot,
+    force = false,
+  ) => {
     const origin = originContext || readLiveSupportContext();
     if (order.release_status && order.release_status !== 'released') return;
     if (!checkSessionCurrent(origin)) {
@@ -1237,7 +1263,7 @@ export default function POSPage() {
     }
     // Master kot_printing_enabled check gates both manual and automatic prints.
     if (!kotPrintingEnabled) return;
-    if (!autoPrintKot) return;
+    if (!force && !autoPrintKot) return;
 
     try {
       const printWarnings = await printKot(order, order.items ? { items: order.items } : undefined);
@@ -1259,7 +1285,9 @@ export default function POSPage() {
         : t('saleCompletePrintFailed');
       reportOrderFailure({
         code: printFailure.code,
-        title: t('printingFailed'),
+        title: order.order_number
+          ? `${t('kotPrintFailed')} · ${t('orderNumber', { number: order.order_number })}`
+          : t('kotPrintFailed'),
         message: userMessage,
         nextStep: t('saleCompleteReprintNextStep'),
         detail: printFailure.detail,
@@ -1278,6 +1306,7 @@ export default function POSPage() {
         },
         suppressToast: true,
         originContext: origin,
+        reprint: () => printKotIfEnabled(order, origin, true),
       });
       toast.error(
         formatKotErrorToast(
@@ -1381,7 +1410,9 @@ export default function POSPage() {
         : t('saleCompletePrintFailed');
       reportOrderFailure({
         code: printFailure.code,
-        title: t('printingFailed'),
+        title: bill.order?.order_number
+          ? `${t('receiptPrintFailed')} · ${t('orderNumber', { number: bill.order.order_number })}`
+          : t('receiptPrintFailed'),
         message: userMessage,
         nextStep: t('saleCompleteReprintNextStep'),
         detail: printFailure.detail,
@@ -1400,6 +1431,7 @@ export default function POSPage() {
         },
         suppressToast: true,
         originContext: origin,
+        reprint: () => printBillForTenant(bill, true, undefined, origin),
       });
       toast.error(
         formatReceiptErrorToast(
@@ -3373,16 +3405,15 @@ export default function POSPage() {
       void refreshScheduledOrders();
       if (!isSessionCurrent()) return;
 
-      await printKotIfEnabled(order, originContext);
-      if (!isSessionCurrent()) return;
-
-      await printBillForTenant(
-        { ...paidBill, order: paidBill.order ?? bill.order ?? order },
-        isPrepaidCheckout,
-        undefined,
-        originContext,
-      );
-      if (!isSessionCurrent()) return;
+      // FactorPOS: the sale is saved, so the cashier moves on while the kitchen ticket and
+      // receipt print (each print can take seconds on a Windows queue). Both print helpers
+      // report their own failures on the sticky card, with a Reprint button.
+      const receiptBill = { ...paidBill, order: paidBill.order ?? bill.order ?? order };
+      void (async () => {
+        await printKotIfEnabled(order, originContext);
+        if (!isSessionCurrent()) return;
+        await printBillForTenant(receiptBill, isPrepaidCheckout, undefined, originContext);
+      })().catch((err) => console.error('[POS] Background printing failed:', err));
       return {
         bill: { ...paidBill, order: paidBill.order ?? bill.order ?? order },
         customer:
@@ -4288,6 +4319,20 @@ export default function POSPage() {
                 </Ltr>
               </details>
               <div className="mt-3 flex flex-wrap gap-2">
+                {supportError.reprint && (
+                  <button
+                    data-testid="pos-support-error-reprint"
+                    className="rounded bg-brand px-3 py-2 text-sm font-medium text-white"
+                    onClick={() => {
+                      const reprint = supportError.reprint;
+                      // A new failure shows its own card again.
+                      clearSupportErrorState();
+                      void reprint?.();
+                    }}
+                  >
+                    {tCommon('reprint')}
+                  </button>
+                )}
                 <button
                   className="rounded bg-brand px-3 py-2 text-sm font-medium text-white"
                   disabled={
@@ -4816,6 +4861,7 @@ export default function POSPage() {
               setPrepaidRecovery(recovery);
             }
           }}
+          closeWhenNothingToShow
           onClose={closePrepaidCheckoutModal}
           onConfirm={(...args) => {
             const originContext = readLiveSupportContext();
