@@ -152,8 +152,14 @@ export function invoiceLines(
   const used = new Set<number>();
   return taxLines.map((line, index) => {
     const lineId = String(line.lineId ?? '');
-    const netMinor = minor(line.taxableBase);
     const vatMinor = minor(line.taxAmount);
+    // The tax engine rounds an inclusive line's base and its VAT separately, so for prices
+    // like 11.00 they come to 9.57 + 1.44 = 11.01. The customer paid the gross, so the
+    // invoice line's net is the gross less the (bill-matching) VAT.
+    const netMinor =
+      line.taxBehavior === 'inclusive' && line.grossAmount !== undefined
+        ? minor(line.grossAmount) - vatMinor
+        : minor(line.taxableBase);
     const components = Array.isArray(line.components) ? line.components : [];
     const rates = components.map((c: unknown) => Number((c as { rate?: unknown } | null)?.rate));
     if (netMinor <= 0 || rates.length !== 1 || rates[0] !== 15) {

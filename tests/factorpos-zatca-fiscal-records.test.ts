@@ -133,6 +133,8 @@ async function main() {
   const inclusive = { tax_category_id: 'standard', tax_behavior: 'inclusive' };
   seedProduct(db, 'prod-mandi', 'cat-fiscal', 'Mandi', 57.5, inclusive);
   seedProduct(db, 'prod-tea', 'cat-fiscal', 'Karak Tea', 1.15, inclusive);
+  // 11.00 inclusive: the engine rounds base (9.57) and VAT (1.44) separately to 11.01.
+  seedProduct(db, 'prod-avocado', 'cat-fiscal', 'Avocado Juice', 11, inclusive);
 
   const app = createApp({
     '/api/orders': orderRoutes,
@@ -542,6 +544,37 @@ async function main() {
       );
       assertBillNotFiscallyIssued(db, paidBeforeSwitch.id);
       assertOrThrow(true, 'a bill without an invoice is not locked');
+    }
+
+    console.log('\n─── Inclusive prices whose base and VAT round up still issue ───');
+    {
+      const order = await api(baseUrl, '/api/orders', {
+        method: 'POST',
+        body: {
+          type: 'takeaway',
+          items: [
+            { product_id: 'prod-avocado', quantity: 1 },
+            { product_id: 'prod-tea', quantity: 1, price_override: { price: 5, reason: 'fee' } },
+          ],
+        },
+        headers: ownerAuth,
+      });
+      assertEqualOrThrow(order.status, 201, 'order with an 11.00 item and an override created');
+      db.prepare("UPDATE order_items SET status = 'served' WHERE order_id = ?").run(
+        order.data.order.id,
+      );
+      const bill = await api(baseUrl, '/api/bills/generate', {
+        method: 'POST',
+        body: { order_id: order.data.order.id },
+        headers: ownerAuth,
+      });
+      assertEqualOrThrow(bill.status, 201, 'bill generated');
+      const paid = await pay(bill.data.bill, 'card');
+      assertEqualOrThrow(paid.status, 200, 'an 11.00 + 5.00 bill is paid, not refused');
+      assertEqualOrThrow(paid.data.fiscal?.issuanceStatus, 'signed', 'its invoice is signed');
+      const doc = documents().at(-1);
+      assertEqualOrThrow(doc.total_with_vat_minor, 1600, 'invoice total 16.00');
+      assertEqualOrThrow(doc.vat_minor, 209, 'invoice VAT 2.09 matches the bill');
     }
 
     console.log('\n─── Production stays blocked, and the payment rolls back ───');
