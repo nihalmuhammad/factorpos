@@ -22,6 +22,7 @@ import {
   signedPropertiesDigest,
 } from '../main/services/zatca/signing';
 import type { ZatcaDocumentInput } from '../main/services/zatca/xml';
+import { invoiceInput, ZatcaDocumentError } from '../main/services/zatca/document';
 import { decodeZatcaQr } from '../shared/print/zatca-qr';
 import { makeTestCredential } from './helpers/zatca-test-credential';
 import { secp256k1 } from '@noble/curves/secp256k1';
@@ -268,6 +269,157 @@ test(
         );
       }
       assert.match(output, /GLOBAL VALIDATION RESULT = PASSED/, `${label}: overall`);
+    }
+  },
+);
+
+// ─── Bill lines and the bill total (VAT-inclusive prices) ───
+// Real shapes from the pilot: the tax pack spreads VAT so the bill's VAT total rounds
+// right, but rounds each line's taxable base on its own, and a bill discount spread over
+// the lines rounds each line's gross. Both used to refuse the payment.
+
+const pilotSeller = {
+  name: 'Pilot Shop',
+  vat_number: '399999999900003',
+  crn: '1010010000',
+  street: 'Prince Naif Road',
+  building_number: '2322',
+  district: 'Al Khalidiyah',
+  city: 'Al Ahsa',
+  postal_code: '36361',
+  timezone: 'Asia/Riyadh',
+};
+
+function inclusiveBill(lines: Array<[string, string, string]>, number = 'INV-20261202-0001') {
+  return {
+    bill_number: number,
+    tax_snapshot: JSON.stringify([
+      {
+        lines: lines.map(([grossAmount, taxableBase, taxAmount], i) => ({
+          lineId: `line-${i + 1}:p-${i + 1}`,
+          taxBehavior: 'inclusive',
+          grossAmount,
+          taxableBase,
+          taxAmount,
+          components: [{ rate: '15' }],
+        })),
+      },
+    ]),
+  };
+}
+
+function pilotInvoice(
+  lines: Array<[string, string, string]>,
+  totalWithVatMinor: number,
+  vatMinor: number,
+  extra: { counter?: number; previousInvoiceHash?: string; number?: string } = {},
+) {
+  return invoiceInput({
+    snapshot: {
+      seller: pilotSeller,
+      bill: inclusiveBill(lines, extra.number),
+      order: {
+        items: lines.map((_, i) => ({
+          product_id: `p-${i + 1}`,
+          product_name: `Item ${i + 1}`,
+          quantity: 1,
+        })),
+      },
+    },
+    documentId: crypto.randomUUID(),
+    counter: extra.counter ?? 1,
+    previousInvoiceHash: extra.previousInvoiceHash ?? FIRST_PREVIOUS_INVOICE_HASH,
+    issuedAt: '2026-12-02 10:00:00',
+    totalWithVatMinor,
+    vatMinor,
+  });
+}
+
+// 11x3, 11x3, 13x2 = 92.00, VAT 12.00: taxable bases 28.70 + 28.70 + 22.61 with VAT
+// 4.31 + 4.30 + 3.39 add up to 92.01.
+const roundedBases: Array<[string, string, string]> = [
+  ['33.00', '28.70', '4.31'],
+  ['33.00', '28.70', '4.30'],
+  ['26.00', '22.61', '3.39'],
+];
+// 11x2, 13x3, 13x2, 13x3 less 1.37 = 124.63, VAT 16.26: discounted grosses add up to 124.64.
+const discountedGross: Array<[string, string, string]> = [
+  ['21.76', '18.92', '2.84'],
+  ['38.58', '33.54', '5.03'],
+  ['25.72', '22.36', '3.36'],
+  ['38.58', '33.54', '5.03'],
+];
+
+const sums = (doc: ZatcaDocumentInput) => ({
+  net: doc.lines.reduce((sum, l) => sum + l.netMinor, 0),
+  vat: doc.lines.reduce((sum, l) => sum + l.vatMinor, 0),
+});
+
+test('invoice lines take net = inclusive amount less VAT, so they add up to the bill', () => {
+  const doc = pilotInvoice(roundedBases, 9200, 1200);
+  assert.deepEqual(
+    doc.lines.map((l) => [l.netMinor, l.vatMinor]),
+    [
+      [2869, 431],
+      [2870, 430],
+      [2261, 339],
+    ],
+  );
+  assert.deepEqual(sums(doc), { net: 8000, vat: 1200 });
+});
+
+test('a discount rounding gap of a halala goes on the largest line', () => {
+  const doc = pilotInvoice(discountedGross, 12463, 1626);
+  assert.deepEqual(sums(doc), { net: 12463 - 1626, vat: 1626 });
+  assert.equal(doc.lines[1].netMinor, 3354, 'the first largest line takes the halala');
+  assert.equal(doc.lines[3].netMinor, 3355, 'the other lines keep their own net');
+});
+
+test('a real mismatch is still refused', () => {
+  assert.throws(
+    () => pilotInvoice(discountedGross, 12463 + 50, 1626),
+    (error: unknown) =>
+      error instanceof ZatcaDocumentError && error.code === 'zatca_totals_mismatch',
+    'a gap bigger than a halala per line',
+  );
+  assert.throws(
+    () => pilotInvoice(roundedBases, 9200, 1201),
+    (error: unknown) =>
+      error instanceof ZatcaDocumentError && error.code === 'zatca_totals_mismatch',
+    'VAT that does not match the bill',
+  );
+});
+
+test(
+  'ZATCA SDK accepts invoices whose lines were reconciled to the bill',
+  { skip: !sdk && 'ZATCA SDK not installed (.local-tools/zatca-sdk)' },
+  () => {
+    const credential = {
+      certificate: fs.readFileSync(path.join(sdkDir, 'Data', 'Certificates', 'cert.pem'), 'utf8'),
+      privateKey: fs.readFileSync(
+        path.join(sdkDir, 'Data', 'Certificates', 'ec-secp256k1-priv-key.pem'),
+        'utf8',
+      ),
+    };
+    const first = signZatcaDocument(
+      pilotInvoice(roundedBases, 9200, 1200),
+      credential,
+      '2026-12-02T10:00:00',
+    );
+    const second = signZatcaDocument(
+      pilotInvoice(discountedGross, 12463, 1626, {
+        counter: 2,
+        previousInvoiceHash: first.invoiceHash,
+        number: 'INV-20261202-0002',
+      }),
+      credential,
+      '2026-12-02T10:05:00',
+    );
+    for (const [label, doc, pih] of [
+      ['rounded bases', first, FIRST_PREVIOUS_INVOICE_HASH],
+      ['discounted', second, first.invoiceHash],
+    ] as const) {
+      assert.match(sdkValidate(doc.xml, pih), /GLOBAL VALIDATION RESULT = PASSED/, label);
     }
   },
 );

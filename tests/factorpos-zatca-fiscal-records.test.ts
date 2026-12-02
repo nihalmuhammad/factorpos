@@ -133,6 +133,8 @@ async function main() {
   const inclusive = { tax_category_id: 'standard', tax_behavior: 'inclusive' };
   seedProduct(db, 'prod-mandi', 'cat-fiscal', 'Mandi', 57.5, inclusive);
   seedProduct(db, 'prod-tea', 'cat-fiscal', 'Karak Tea', 1.15, inclusive);
+  seedProduct(db, 'prod-broast', 'cat-fiscal', 'Broast', 11, inclusive);
+  seedProduct(db, 'prod-wrap', 'cat-fiscal', 'Wrap', 13, inclusive);
   // 11.00 inclusive: the engine rounds base (9.57) and VAT (1.44) separately to 11.01.
   seedProduct(db, 'prod-avocado', 'cat-fiscal', 'Avocado Juice', 11, inclusive);
 
@@ -595,6 +597,22 @@ async function main() {
         counters.every((c: number, i: number) => c === i + 1),
         `counters stay gapless after the refused payment (${counters.join(',')})`,
       );
+    }
+
+    console.log('\n─── Multi-item inclusive bills: per-line rounding never refuses a sale ───');
+    {
+      // 11x3, 11x3, 13x2 = 92.00: the tax pack's rounded taxable bases plus VAT add up to
+      // 92.01, which used to refuse the payment ("lines do not add up").
+      const bill = await billFor([
+        { product_id: 'prod-broast', quantity: 3 },
+        { product_id: 'prod-broast', quantity: 3 },
+        { product_id: 'prod-wrap', quantity: 2 },
+      ]);
+      const res = await pay(bill);
+      assertEqualOrThrow(res.status, 200, 'the 92.00 basket pays');
+      const doc = documents().find((d: any) => String(d.bill_id) === String(bill.id));
+      assertEqualOrThrow(doc?.total_with_vat_minor, 9200, 'the invoice total is what was paid');
+      assertEqualOrThrow(doc?.vat_minor, 1200, 'the invoice VAT is the bill VAT');
     }
 
     console.log('\n─── Official ZATCA SDK validation of every document ───');

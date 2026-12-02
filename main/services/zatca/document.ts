@@ -153,11 +153,12 @@ export function invoiceLines(
   return taxLines.map((line, index) => {
     const lineId = String(line.lineId ?? '');
     const vatMinor = minor(line.taxAmount);
-    // The tax engine rounds an inclusive line's base and its VAT separately, so for prices
-    // like 11.00 they come to 9.57 + 1.44 = 11.01. The customer paid the gross, so the
-    // invoice line's net is the gross less the (bill-matching) VAT.
+    // The tax engine rounds an inclusive line's base and its VAT separately (VAT is spread so
+    // the bill's VAT total rounds right), so for prices like 11.00 they come to
+    // 9.57 + 1.44 = 11.01. The customer paid the gross, so the invoice line's net is the
+    // gross less the (bill-matching) VAT.
     const netMinor =
-      line.taxBehavior === 'inclusive' && line.grossAmount !== undefined
+      line.taxBehavior === 'inclusive' && line.grossAmount != null && line.grossAmount !== ''
         ? minor(line.grossAmount) - vatMinor
         : minor(line.taxableBase);
     const components = Array.isArray(line.components) ? line.components : [];
@@ -197,6 +198,32 @@ export interface InvoiceSnapshot {
   order?: { items?: Array<Record<string, unknown>> };
 }
 
+/**
+ * A bill discount is spread over the lines and each line rounded on its own, so the lines
+ * can miss the bill total by a halala or so. When the VAT already matches and the gap is
+ * at most one halala per line, the gap goes on the largest line's net amount (ZATCA's
+ * validator accepts that rounding). Anything bigger is a real mismatch and stays refused.
+ */
+export function reconcileLineRounding(
+  lines: ZatcaLine[],
+  totalWithVatMinor: number,
+  vatMinor: number,
+): ZatcaLine[] {
+  if (lines.length === 0) return lines;
+  const net = lines.reduce((sum, l) => sum + l.netMinor, 0);
+  const vat = lines.reduce((sum, l) => sum + l.vatMinor, 0);
+  const gap = totalWithVatMinor - (net + vat);
+  if (gap === 0 || vat !== vatMinor || Math.abs(gap) > lines.length) return lines;
+  let largest = 0;
+  lines.forEach((line, index) => {
+    if (line.netMinor > lines[largest].netMinor) largest = index;
+  });
+  if (lines[largest].netMinor + gap <= 0) return lines;
+  return lines.map((line, index) =>
+    index === largest ? { ...line, netMinor: line.netMinor + gap } : line,
+  );
+}
+
 export function invoiceInput(args: {
   snapshot: InvoiceSnapshot;
   documentId: string;
@@ -207,7 +234,11 @@ export function invoiceInput(args: {
   vatMinor: number;
 }): ZatcaDocumentInput {
   const seller = zatcaSeller(args.snapshot.seller);
-  const lines = invoiceLines(args.snapshot.bill, args.snapshot.order);
+  const lines = reconcileLineRounding(
+    invoiceLines(args.snapshot.bill, args.snapshot.order),
+    args.totalWithVatMinor,
+    args.vatMinor,
+  );
   const net = lines.reduce((sum, l) => sum + l.netMinor, 0);
   const vat = lines.reduce((sum, l) => sum + l.vatMinor, 0);
   if (net + vat !== args.totalWithVatMinor || vat !== args.vatMinor) {
