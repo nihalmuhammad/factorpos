@@ -153,10 +153,10 @@ export function invoiceLines(
   return taxLines.map((line, index) => {
     const lineId = String(line.lineId ?? '');
     const vatMinor = minor(line.taxAmount);
-    // The tax pack spreads VAT over the lines so the bill's VAT total rounds right, but
-    // rounds each line's taxable base on its own, so base + VAT can miss the line's
-    // VAT-inclusive amount by a halala. For inclusive prices the net is the inclusive
-    // amount less its VAT, so the lines add up to what the customer paid.
+    // The tax engine rounds an inclusive line's base and its VAT separately (VAT is spread so
+    // the bill's VAT total rounds right), so for prices like 11.00 they come to
+    // 9.57 + 1.44 = 11.01. The customer paid the gross, so the invoice line's net is the
+    // gross less the (bill-matching) VAT.
     const netMinor =
       line.taxBehavior === 'inclusive' && line.grossAmount != null && line.grossAmount !== ''
         ? minor(line.grossAmount) - vatMinor
