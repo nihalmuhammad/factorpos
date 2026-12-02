@@ -129,5 +129,5 @@ describes that release's behavior.
 ## Contact
 
 Questions about the FactorPOS project's privacy practices may be sent to
-[rasheedrestaurants@gmail.com](mailto:rasheedrestaurants@gmail.com). Questions
+[factorspacesllc@gmail.com](mailto:factorspacesllc@gmail.com). Questions
 about records entered by a particular shop should be directed to that shop.

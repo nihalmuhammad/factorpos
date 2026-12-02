@@ -166,7 +166,8 @@ async function run(): Promise<void> {
     assert.deepEqual(emailResult, { success: true }, 'email-error-log opens a local mail draft');
     assert.ok(openedDraftPath.endsWith('.eml'), 'email-error-log opens an EML draft');
     const emailDraft = fs.readFileSync(openedDraftPath, 'utf8');
-    assert.match(emailDraft, /^To: rasheedrestaurants@gmail\.com\r$/m);
+    // No recipient lives in the code: unpackaged test builds address no one.
+    assert.match(emailDraft, /^To: \r$/m);
     assert.match(emailDraft, /Content-Disposition: attachment; filename="main\.log"/);
 
     // Writing a printer is a permission-gated HTTP route (printers.manage).

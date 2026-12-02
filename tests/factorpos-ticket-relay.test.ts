@@ -103,7 +103,7 @@ async function main() {
     message: '=HYPERLINK("x") the kitchen printer stopped',
     severity: 'high',
     event_code: 'support.printer',
-    contact: { name: 'Sinan', email: 'sinan@example.com', phone: '+966500000000' },
+    contact: { name: 'Test Contact', email: 'contact@example.com', phone: '+966500000000' },
     app_version: '3.14.1-beta.2',
     diagnostics: { restaurant_name: 'Test Cafe', device_name: 'TEST-POS', category: 'printer' },
     log_tail: '[Print] failed',
@@ -159,7 +159,11 @@ async function main() {
     mail.body.includes('TEST-POS') && mail.body.includes('3.14.1-beta.2'),
     'body names the PC and version',
   );
-  assertEqualOrThrow(mail.options.replyTo, 'sinan@example.com', 'replies go to the ticket contact');
+  assertEqualOrThrow(
+    mail.options.replyTo,
+    'contact@example.com',
+    'replies go to the ticket contact',
+  );
   assertOrThrow(
     mail.options.attachments.some(
       (a: any) => a.name.endsWith('-log.txt') && a.content === '[Print] failed',
@@ -336,6 +340,32 @@ async function main() {
     });
     assertEqualOrThrow(statusRes.status, 200, 'the Support screen status route answers');
     assertEqualOrThrow(statusRes.data.support_code, 'FP-TEST-1', 'and shows the support code');
+
+    console.log('\n─── Email Error Log recipient comes from the build ───');
+    {
+      const { resolveBuildErrorLogEmail } = require('../main/services/build-identity');
+      assertEqualOrThrow(
+        resolveBuildErrorLogEmail({ error_log_email: ' owner@example.com ' }),
+        'owner@example.com',
+        'the stamped address is used',
+      );
+      assertEqualOrThrow(
+        resolveBuildErrorLogEmail({}),
+        undefined,
+        'no address without a build one',
+      );
+      assertEqualOrThrow(resolveBuildErrorLogEmail(null), undefined, 'no build file, no address');
+      assertEqualOrThrow(
+        resolveBuildErrorLogEmail({ error_log_email: 'a@b.com\r\nBcc: x@y.com' }),
+        undefined,
+        'a value that would add mail headers is refused',
+      );
+      assertEqualOrThrow(
+        resolveBuildErrorLogEmail({ error_log_email: 'a@b.com, c@d.com' }),
+        undefined,
+        'only one plain address',
+      );
+    }
   } finally {
     server.close();
     closeDatabase();

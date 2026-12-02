@@ -29,14 +29,14 @@ import { secp256k1 } from '@noble/curves/secp256k1';
 import { buildCsr, certificationRequestInfo, generatePrivateKey } from '../main/services/zatca/csr';
 
 const seller = {
-  name: 'مطعم رانسي | Rancy Restaurant',
+  name: 'مطعم تجريبي | Sample Restaurant',
   vatNumber: '399999999900003',
   crn: '1010010000',
-  street: 'الامير نايف | Prince Naif',
+  street: 'طريق الملك فهد | King Fahd Road',
   buildingNumber: '2322',
-  district: 'الخالدية | Al Khalidiyah',
-  city: 'الأحساء | Al Ahsa',
-  postalCode: '36361',
+  district: 'العليا | Al Olaya',
+  city: 'الرياض | Riyadh',
+  postalCode: '12211',
 };
 
 function invoice(overrides: Partial<ZatcaDocumentInput> = {}): ZatcaDocumentInput {
@@ -282,11 +282,11 @@ const pilotSeller = {
   name: 'Pilot Shop',
   vat_number: '399999999900003',
   crn: '1010010000',
-  street: 'Prince Naif Road',
+  street: 'King Fahd Road',
   building_number: '2322',
-  district: 'Al Khalidiyah',
-  city: 'Al Ahsa',
-  postal_code: '36361',
+  district: 'Al Olaya',
+  city: 'Riyadh',
+  postal_code: '12211',
   timezone: 'Asia/Riyadh',
 };
 

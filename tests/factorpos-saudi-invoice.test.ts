@@ -66,7 +66,7 @@ function bill(extra: Record<string, unknown> = {}): any {
 function business(extra: Record<string, unknown> = {}): any {
   return {
     name: 'nihal cafe',
-    address: 'Prince Naif Rd, Hofuf',
+    address: 'King Fahd Rd, Riyadh',
     phone: '0500000000',
     taxRegistrationNumber: '300000000000003',
     country: 'SA',

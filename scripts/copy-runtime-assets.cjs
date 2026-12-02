@@ -45,6 +45,9 @@ fs.writeFileSync(
     // scripts/support-ticket-apps-script). Set only by the FactorPOS release workflow.
     support_ticket_url: process.env.FACTORPOS_SUPPORT_TICKET_URL?.trim() || null,
     support_ticket_secret: process.env.FACTORPOS_SUPPORT_TICKET_SECRET?.trim() || null,
+    // FactorPOS: Email Error Log recipient, from the FACTORPOS_ERROR_LOG_EMAIL repository
+    // secret, so the address is not kept in this public repository.
+    error_log_email: process.env.FACTORPOS_ERROR_LOG_EMAIL?.trim() || null,
   }),
   'utf8',
 );

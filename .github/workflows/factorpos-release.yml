@@ -305,6 +305,9 @@ jobs:
         env:
           FACTORPOS_SUPPORT_TICKET_URL: ${{ secrets.FACTORPOS_SUPPORT_TICKET_URL }}
           FACTORPOS_SUPPORT_TICKET_SECRET: ${{ secrets.FACTORPOS_SUPPORT_TICKET_SECRET }}
+          # Email Error Log recipient. A secret, not a variable: variables print unmasked in
+          # this public repository's workflow logs.
+          FACTORPOS_ERROR_LOG_EMAIL: ${{ secrets.FACTORPOS_ERROR_LOG_EMAIL }}
           # Stamped into dist/google-drive-client.json by scripts/copy-runtime-assets.cjs.
           GOOGLE_DRIVE_CLIENT_ID: ${{ secrets.GOOGLE_DRIVE_CLIENT_ID }}
           GOOGLE_DRIVE_CLIENT_SECRET: ${{ secrets.GOOGLE_DRIVE_CLIENT_SECRET }}

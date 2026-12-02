@@ -257,17 +257,17 @@ async function main() {
       assertEqualOrThrow(fatoora.state.calls.length, 0, 'ZATCA was not called');
       const saved = await zatca('/seller', 'PUT', {
         crn: '1010010000',
-        street: 'Prince Naif Road',
+        street: 'King Fahd Road',
         building_number: '2322',
-        district: 'Al Khalidiyah',
-        city: 'Al Ahsa',
-        postal_code: '36361',
-        branch_name: 'Khalidiyah Branch',
+        district: 'Al Olaya',
+        city: 'Riyadh',
+        postal_code: '12211',
+        branch_name: 'Main Branch',
         industry: 'Restaurant',
       });
       assertEqualOrThrow(saved.status, 200, 'seller details saved');
       assertEqualOrThrow(saved.data.seller_check.complete, true, 'seller details complete');
-      assertEqualOrThrow(saved.data.seller.city, 'Al Ahsa', 'city echoed back');
+      assertEqualOrThrow(saved.data.seller.city, 'Riyadh', 'city echoed back');
     }
 
     console.log('\n─── Switching invoices on needs onboarding first ───');

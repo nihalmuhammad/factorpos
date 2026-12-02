@@ -55,6 +55,7 @@ import {
 import { readPostHogBootstrap } from './services/posthog';
 import { MAX_PDF_HTML_BYTES, renderHtmlToPdfBuffer } from './services/html-to-pdf';
 import { sanitizeLogTail } from './lib/log-sanitizer';
+import { readBuildErrorLogEmail } from './services/build-identity';
 
 // Cap on the log content attached to a support ticket (most recent bytes only).
 const LOG_TAIL_MAX_BYTES = 200_000;
@@ -62,7 +63,6 @@ const LOG_TAIL_MAX_BYTES = 200_000;
 const LOG_TAIL_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 // Matches electron-log's default line prefix, e.g. "[2026-09-13 10:15:30.123] [info] ...".
 const LOG_LINE_TIMESTAMP_RE = /^\[(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})/;
-const ERROR_LOG_RECIPIENT = 'rasheedrestaurants@gmail.com';
 
 function readRecentLogTail(): { text: string; truncated: boolean } {
   const logFilePath = log.transports.file.getFile().path;
@@ -105,8 +105,11 @@ function createErrorLogEmailDraft(logText: string): string {
     `Platform: ${process.platform}`,
     `Generated: ${new Date().toISOString()}`,
   ].join('\r\n');
+  // The recipient comes from the build (FACTORPOS_ERROR_LOG_EMAIL); without one the mail
+  // app asks who to send it to.
+  const recipient = readBuildErrorLogEmail();
   const eml = [
-    `To: ${ERROR_LOG_RECIPIENT}`,
+    `To: ${recipient ?? ''}`,
     `Subject: ${subject}`,
     'MIME-Version: 1.0',
     `Content-Type: multipart/mixed; boundary="${boundary}"`,
