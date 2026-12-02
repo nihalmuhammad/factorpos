@@ -248,8 +248,8 @@ both editions.
   to the top, which hid the Saudi tick and made India a one-click mistake. FloCafe 3.14 no
   longer has a default country; FactorPOS keeps the preselection, and the owner
   still sees and can change it.
-- Email Error Log (Support): opens a local `.eml` draft with the recent log,
-  sanitized by FloCafe's `sanitizeLogTail` before it is attached.
+- Email Error Log was removed (2026-12-02): Submit Ticket carries the sanitized log, so
+  there is no second, unaddressed route for logs to leave the till.
 - Support-ticket subjects say FactorPOS (`frontend/src/lib/operation-failure.ts`).
 - Submit Ticket goes to the owner's Google Apps Script web app, which emails the
   address in its `NOTIFY_EMAIL` script property (never in this repository) and logs

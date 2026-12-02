@@ -3138,13 +3138,7 @@
     "urgencyLow": "Cendhek — pitakonan utawa lebon",
     "urgencyNormal": "Normal — pagawean kena dampak",
     "urgencyUrgent": "Wigati — ora bisa mlaku",
-    "version": "Versi",
-    "emailLogHint": "Mbukak aplikasi email sampeyan kanthi log POS paling anyar dilampirake lan ditujokake menyang dhukungan FactorPOS. Priksa dhisik sadurunge ngirim.",
-    "emailLogFailed": "Ora bisa mbukak draf email",
-    "emailLogButton": "Kirim Log Kesalahan liwat Email",
-    "emailLogTitle": "Kirim log kesalahan POS liwat email",
-    "emailLogOpened": "Draf email wis kabukak — priksa banjur pencet Kirim",
-    "emailLogOpening": "Mbukak email…"
+    "version": "Versi"
   },
   "tables": {
     "allFloors": "Kabeh lantai",

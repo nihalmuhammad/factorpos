@@ -3138,13 +3138,7 @@
     "urgencyLow": "E ulët - pyetje ose reagime",
     "urgencyNormal": "Normale — ndikohet puna",
     "urgencyUrgent": "Urgjent - i paaftë për të vepruar",
-    "version": "Versioni",
-    "emailLogHint": "Hap aplikacionin e emailit me regjistrin e fundit të POS të bashkëngjitur dhe drejtuar mbështetjes së FactorPOS. Kontrolloje para dërgimit.",
-    "emailLogFailed": "Drafti i emailit nuk u hap dot",
-    "emailLogButton": "Dërgo regjistrin e gabimeve me email",
-    "emailLogTitle": "Dërgo me email regjistrin e gabimeve të POS",
-    "emailLogOpened": "Drafti i emailit u hap — kontrolloje dhe shtyp Dërgo",
-    "emailLogOpening": "Po hapet emaili…"
+    "version": "Versioni"
   },
   "tables": {
     "allFloors": "Të gjitha katet",

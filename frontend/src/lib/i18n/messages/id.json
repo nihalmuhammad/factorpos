@@ -3138,13 +3138,7 @@
     "urgencyLow": "Rendah — pertanyaan atau masukan",
     "urgencyNormal": "Normal — pekerjaan terdampak",
     "urgencyUrgent": "Mendesak — tidak dapat beroperasi",
-    "version": "Versi",
-    "emailLogHint": "Membuka aplikasi email Anda dengan log POS terbaru terlampir dan ditujukan ke dukungan FactorPOS. Periksa sebelum mengirim.",
-    "emailLogFailed": "Tidak dapat membuka draf email",
-    "emailLogButton": "Kirim Log Kesalahan lewat Email",
-    "emailLogTitle": "Kirim log kesalahan POS lewat email",
-    "emailLogOpened": "Draf email dibuka — periksa lalu tekan Kirim",
-    "emailLogOpening": "Membuka email…"
+    "version": "Versi"
   },
   "tables": {
     "allFloors": "Semua lantai",

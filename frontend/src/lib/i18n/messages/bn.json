@@ -3138,13 +3138,7 @@
     "urgencyLow": "কম — প্রশ্ন বা প্রতিক্রিয়া",
     "urgencyNormal": "স্বাভাবিক - কাজ প্রভাবিত হয়",
     "urgencyUrgent": "জরুরী - কাজ করতে অক্ষম",
-    "version": "সংস্করণ",
-    "emailLogHint": "সাম্প্রতিক POS লগ সংযুক্ত করে FactorPOS সাপোর্টের ঠিকানায় আপনার ইমেল অ্যাপ খোলে। পাঠানোর আগে দেখে নিন।",
-    "emailLogFailed": "ইমেল খসড়া খোলা যায়নি",
-    "emailLogButton": "ত্রুটি লগ ইমেল করুন",
-    "emailLogTitle": "POS ত্রুটি লগ ইমেল করুন",
-    "emailLogOpened": "ইমেল খসড়া খোলা হয়েছে — দেখে নিয়ে পাঠান চাপুন",
-    "emailLogOpening": "ইমেল খোলা হচ্ছে…"
+    "version": "সংস্করণ"
   },
   "tables": {
     "allFloors": "সব ফ্লোর",

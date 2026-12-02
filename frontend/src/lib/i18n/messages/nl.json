@@ -3138,13 +3138,7 @@
     "urgencyLow": "Laag: vraag of feedback",
     "urgencyNormal": "Normaal – het werk wordt beïnvloed",
     "urgencyUrgent": "Dringend – niet in staat om te opereren",
-    "version": "Versie",
-    "emailLogHint": "Opent je e-mailapp met het recente POS-logboek als bijlage, gericht aan FactorPOS-support. Controleer het voordat je verstuurt.",
-    "emailLogFailed": "Kan geen e-mailconcept openen",
-    "emailLogButton": "Foutlog e-mailen",
-    "emailLogTitle": "Het POS-foutlogboek e-mailen",
-    "emailLogOpened": "E-mailconcept geopend — controleer het en druk op Verzenden",
-    "emailLogOpening": "E-mail openen…"
+    "version": "Versie"
   },
   "tables": {
     "allFloors": "Alle verdiepingen",

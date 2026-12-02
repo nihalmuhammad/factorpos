@@ -103,7 +103,7 @@ async function main() {
     message: '=HYPERLINK("x") the kitchen printer stopped',
     severity: 'high',
     event_code: 'support.printer',
-    contact: { name: 'Sinan', email: 'sinan@example.com', phone: '+966500000000' },
+    contact: { name: 'Test Contact', email: 'contact@example.com', phone: '+966500000000' },
     app_version: '3.14.1-beta.2',
     diagnostics: { restaurant_name: 'Test Cafe', device_name: 'TEST-POS', category: 'printer' },
     log_tail: '[Print] failed',
@@ -159,7 +159,11 @@ async function main() {
     mail.body.includes('TEST-POS') && mail.body.includes('3.14.1-beta.2'),
     'body names the PC and version',
   );
-  assertEqualOrThrow(mail.options.replyTo, 'sinan@example.com', 'replies go to the ticket contact');
+  assertEqualOrThrow(
+    mail.options.replyTo,
+    'contact@example.com',
+    'replies go to the ticket contact',
+  );
   assertOrThrow(
     mail.options.attachments.some(
       (a: any) => a.name.endsWith('-log.txt') && a.content === '[Print] failed',

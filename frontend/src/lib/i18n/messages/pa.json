@@ -3138,13 +3138,7 @@
     "urgencyLow": "ਘੱਟ - ਸਵਾਲ ਜਾਂ ਸੁਝਾਅ",
     "urgencyNormal": "ਸਧਾਰਨ - ਕੰਮ ਪ੍ਰਭਾਵਿਤ ਹੋ ਰਿਹਾ ਹੈ",
     "urgencyUrgent": "ਅਤਿ ਜ਼ਰੂਰੀ - ਕੰਮ ਚਲਾਉਣ ਵਿੱਚ ਅਸਮਰੱਥ",
-    "version": "ਵਰਜ਼ਨ",
-    "emailLogHint": "ਹਾਲੀਆ POS ਲੌਗ ਨੱਥੀ ਕਰਕੇ FactorPOS ਸਹਾਇਤਾ ਨੂੰ ਸੰਬੋਧਿਤ ਤੁਹਾਡੀ ਈਮੇਲ ਐਪ ਖੋਲ੍ਹਦਾ ਹੈ। ਭੇਜਣ ਤੋਂ ਪਹਿਲਾਂ ਜਾਂਚ ਲਓ।",
-    "emailLogFailed": "ਈਮੇਲ ਡਰਾਫਟ ਨਹੀਂ ਖੁੱਲ੍ਹ ਸਕਿਆ",
-    "emailLogButton": "ਗਲਤੀ ਲੌਗ ਈਮੇਲ ਕਰੋ",
-    "emailLogTitle": "POS ਗਲਤੀ ਲੌਗ ਈਮੇਲ ਕਰੋ",
-    "emailLogOpened": "ਈਮੇਲ ਡਰਾਫਟ ਖੁੱਲ੍ਹ ਗਿਆ — ਜਾਂਚੋ ਅਤੇ ਭੇਜੋ ਦਬਾਓ",
-    "emailLogOpening": "ਈਮੇਲ ਖੋਲ੍ਹੀ ਜਾ ਰਹੀ ਹੈ…"
+    "version": "ਵਰਜ਼ਨ"
   },
   "tables": {
     "allFloors": "ਸਾਰੀਆਂ ਮੰਜ਼ਿਲਾਂ",
