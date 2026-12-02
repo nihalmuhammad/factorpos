@@ -3413,6 +3413,8 @@ class GoogleDriveService {
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '_')
       .replace(/^_+|_+$/g, '');
+    // FactorPOS: the visible folder name only. The folder's hidden marker
+    // (flo_destination_kind 'flocafe') stays, so tills still find folders they made before.
     return sanitized ? `${sanitized}_factorpos_backups` : 'factorpos_backups';
   }
 
