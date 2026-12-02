@@ -8,6 +8,10 @@
  * forward and never skips. Signing and reporting (phases 4–6) build on these rows.
  *
  * While the setting is 'disabled' (the default) nothing here writes anything.
+ *
+ * Simulation and production each have their own chain: counter (ICV) and previous
+ * invoice hash (PIH) follow the documents of the same environment only, so a till's
+ * first live invoice is ICV 1 with ZATCA's first PIH whatever it issued in simulation.
  */
 import { randomUUID } from 'crypto';
 import { getDatabase, now } from '../db';
@@ -73,25 +77,24 @@ export function activeZatcaEnvironment(db: Database): ZatcaEnvironment | null {
   const value = setting(db, 'zatca_environment') || 'disabled';
   if (value === 'disabled') return null;
   if (value === 'simulation') return 'simulation';
-  if (value === 'production') {
-    // Live issuance needs signing and reporting (roadmap phases 4–6) and a signed-off pilot.
-    throw new FiscalConflictError(
-      'ZATCA production issuance is not available yet',
-      'zatca_production_not_enabled',
-    );
-  }
+  if (value === 'production') return 'production';
   throw new FiscalConflictError(
     `Unknown ZATCA environment "${value}"`,
     'zatca_environment_invalid',
   );
 }
 
-function nextCounter(db: Database): number {
-  db.prepare('UPDATE zatca_fiscal_sequence SET last_counter = last_counter + 1 WHERE id = 1').run();
+function nextCounter(db: Database, environment: ZatcaEnvironment): number {
+  db.prepare(
+    'INSERT OR IGNORE INTO zatca_fiscal_sequence (environment, last_counter) VALUES (?, 0)',
+  ).run(environment);
+  db.prepare(
+    'UPDATE zatca_fiscal_sequence SET last_counter = last_counter + 1 WHERE environment = ?',
+  ).run(environment);
   return (
-    db.prepare('SELECT last_counter FROM zatca_fiscal_sequence WHERE id = 1').get() as {
-      last_counter: number;
-    }
+    db
+      .prepare('SELECT last_counter FROM zatca_fiscal_sequence WHERE environment = ?')
+      .get(environment) as { last_counter: number }
   ).last_counter;
 }
 
@@ -134,11 +137,18 @@ export function signingTime(timezone: string): string {
 }
 
 /**
- * Before a new fiscal document: every earlier one must be signed (the hash chain needs
- * the previous hash), and the till must hold a signing credential.
+ * Before a new fiscal document: every earlier one in the same environment must be signed
+ * (the hash chain needs the previous hash), and the till must hold a signing credential
+ * for that environment.
  */
 function prepareSigning(db: Database, environment: ZatcaEnvironment) {
-  if (db.prepare("SELECT 1 FROM zatca_fiscal_documents WHERE status != 'signed' LIMIT 1").get()) {
+  if (
+    db
+      .prepare(
+        "SELECT 1 FROM zatca_fiscal_documents WHERE environment = ? AND status != 'signed' LIMIT 1",
+      )
+      .get(environment)
+  ) {
     throw new FiscalConflictError(
       'An earlier ZATCA document is not signed yet, so no new invoice can be issued. Ask a manager to review it.',
       'zatca_unsigned_document_pending',
@@ -160,8 +170,10 @@ function prepareSigning(db: Database, environment: ZatcaEnvironment) {
     );
   }
   const previous = db
-    .prepare('SELECT invoice_hash FROM zatca_fiscal_documents ORDER BY counter DESC LIMIT 1')
-    .get() as { invoice_hash: string | null } | undefined;
+    .prepare(
+      'SELECT invoice_hash FROM zatca_fiscal_documents WHERE environment = ? ORDER BY counter DESC LIMIT 1',
+    )
+    .get(environment) as { invoice_hash: string | null } | undefined;
   return { credential, previousInvoiceHash: previous?.invoice_hash || FIRST_PREVIOUS_INVOICE_HASH };
 }
 
@@ -243,7 +255,7 @@ export function recordPaidBillInvoice(
   const vat = toMinor(bill.tax_amount, factor);
   const { credential, previousInvoiceHash } = prepareSigning(db, environment);
   const id = randomUUID();
-  const counter = nextCounter(db);
+  const counter = nextCounter(db, environment);
   const createdAt = now();
   const issuedAt = String(bill.paid_at || createdAt);
   const seller = sellerSnapshot(db);
@@ -290,6 +302,20 @@ export function recordPaidBillInvoice(
 }
 
 /**
+ * A live tax invoice is always corrected with a live credit note, even while issuance is
+ * switched off: otherwise a refund would leave ZATCA holding a sale that was given back.
+ */
+function liveInvoiceEnvironment(db: Database, billId: string | number): ZatcaEnvironment | null {
+  if (!editionFeatures(currentEdition()).zatca || !hasFiscalTables(db)) return null;
+  const live = db
+    .prepare(
+      "SELECT 1 FROM zatca_fiscal_documents WHERE bill_id = ? AND document_type = 'simplified_invoice' AND environment = 'production'",
+    )
+    .get(billId);
+  return live ? 'production' : null;
+}
+
+/**
  * Records the simplified credit note for a refund, linked to the bill's invoice.
  * A refund on a bill with no invoice record is refused while issuance is on, because
  * ZATCA credit notes must reference the original invoice.
@@ -299,7 +325,7 @@ export function recordRefundCreditNote(
   billId: string | number,
   refundId: string | number,
 ): { id: string; counter: number } | null {
-  const environment = activeZatcaEnvironment(db);
+  const environment = activeZatcaEnvironment(db) ?? liveInvoiceEnvironment(db, billId);
   if (!environment) return null;
   const existing = db
     .prepare('SELECT id, counter FROM zatca_fiscal_documents WHERE refund_id = ?')
@@ -307,13 +333,23 @@ export function recordRefundCreditNote(
   if (existing) return existing;
   const original = db
     .prepare(
-      "SELECT id, counter, snapshot_json FROM zatca_fiscal_documents WHERE bill_id = ? AND document_type = 'simplified_invoice'",
+      "SELECT id, counter, environment, snapshot_json FROM zatca_fiscal_documents WHERE bill_id = ? AND document_type = 'simplified_invoice'",
     )
-    .get(billId) as { id: string; counter: number; snapshot_json: string } | undefined;
+    .get(billId) as
+    | { id: string; counter: number; environment: string; snapshot_json: string }
+    | undefined;
   if (!original) {
     throw new FiscalConflictError(
       'This bill has no tax invoice record, so a credit note cannot be issued for it',
       'zatca_original_invoice_missing',
+    );
+  }
+  if (original.environment !== environment) {
+    // A live credit note must point at a live invoice. A bill sold while the till was in
+    // the ZATCA simulation was never a real tax invoice from this till.
+    throw new FiscalConflictError(
+      'This bill was sold while ZATCA invoices were in simulation, so a live credit note cannot be issued for it. Refund it the way the shop refunded sales before going live.',
+      'zatca_original_invoice_other_environment',
     );
   }
   const refund = db
@@ -331,7 +367,7 @@ export function recordRefundCreditNote(
   const vatMinor = creditNoteVatMinor(db, refund, originalSnapshot.bill ?? {}, amountMinor, factor);
   const { credential, previousInvoiceHash } = prepareSigning(db, environment);
   const id = randomUUID();
-  const counter = nextCounter(db);
+  const counter = nextCounter(db, environment);
   const createdAt = now();
   const issuedAt = String(refund.created_at || createdAt);
   const seller = sellerSnapshot(db);

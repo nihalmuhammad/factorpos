@@ -25,6 +25,7 @@ interface ReportingDocument {
   id: string;
   counter: number;
   type: 'simplified_invoice' | 'simplified_credit_note';
+  environment?: 'simulation' | 'production';
   number: string;
   issueTime: string;
   issuedAt: string;
@@ -137,8 +138,14 @@ function ZatcaReview() {
   const documents = view?.documents ?? [];
   const waiting = documents.filter((doc) => doc.status === 'pending');
   const sign = (doc: ReportingDocument) => (doc.type === 'simplified_credit_note' ? -1 : 1);
-  const dayTotal = documents.reduce((sum, doc) => sum + sign(doc) * doc.totalWithVatMinor, 0);
-  const dayVat = documents.reduce((sum, doc) => sum + sign(doc) * doc.vatMinor, 0);
+  // On the day a till goes live it has both simulation and live documents: each has its own
+  // numbering, and only the live ones are tax invoices, so the totals count those alone.
+  const mixed =
+    documents.some((doc) => doc.environment === 'production') &&
+    documents.some((doc) => doc.environment === 'simulation');
+  const counted = mixed ? documents.filter((doc) => doc.environment === 'production') : documents;
+  const dayTotal = counted.reduce((sum, doc) => sum + sign(doc) * doc.totalWithVatMinor, 0);
+  const dayVat = counted.reduce((sum, doc) => sum + sign(doc) * doc.vatMinor, 0);
 
   return (
     <div className="mx-auto max-w-6xl space-y-4">
@@ -227,7 +234,14 @@ function ZatcaReview() {
                 <tbody>
                   {documents.map((doc) => (
                     <tr key={doc.id} className="border-b align-top last:border-0">
-                      <td className="py-2 pe-3 tabular-nums">{doc.counter}</td>
+                      <td className="py-2 pe-3 tabular-nums">
+                        {doc.counter}
+                        {mixed && doc.environment === 'simulation' && (
+                          <span className="ms-1 rounded bg-muted px-1 text-[10px] text-muted-foreground">
+                            {zt('review.simulationTag')}
+                          </span>
+                        )}
+                      </td>
                       <td className="py-2 pe-3">
                         <Ltr>{doc.number}</Ltr>
                       </td>
@@ -289,9 +303,11 @@ function ZatcaReview() {
                 </tbody>
               </table>
               <div className="mt-3 text-sm">
-                <span className="font-medium">{zt('review.totals')}: </span>
+                <span className="font-medium">
+                  {mixed ? zt('review.totalsLiveOnly') : zt('review.totals')}:{' '}
+                </span>
                 {zt('review.totalsLine', {
-                  count: documents.length,
+                  count: counted.length,
                   total: formatCurrency(dayTotal / 100),
                   vat: formatCurrency(dayVat / 100),
                 })}

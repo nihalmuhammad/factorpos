@@ -1,7 +1,9 @@
 'use client';
 
 // FactorPOS: ZATCA e-invoicing settings — seller details, onboarding this till with a
-// FATOORA OTP, and switching simulation invoices on (roadmap phase 5).
+// FATOORA OTP (simulation, optional, and production), switching invoices on, and going
+// live (roadmap phases 5 and 8). Going live is one way: the till never returns to
+// simulation.
 
 import { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, Circle, FileBadge, Loader2, XCircle } from 'lucide-react';
@@ -32,10 +34,15 @@ const ERROR_CODES = [
   'zatca_not_onboarded',
   'zatca_secure_storage_unavailable',
   'zatca_onboarding_busy',
+  'zatca_not_onboarded_production',
+  'zatca_live_cannot_go_back',
+  'zatca_live_confirm_required',
+  'zatca_credential_unusable',
 ] as const;
 type ErrorCode = (typeof ERROR_CODES)[number];
 
 type SellerKey = (typeof SELLER_FIELDS)[number]['key'];
+type Environment = 'simulation' | 'production';
 type OnboardingStatus =
   | 'not_started'
   | 'started'
@@ -50,24 +57,30 @@ interface Check {
   warnings: string[];
 }
 
+interface Onboarding {
+  status: OnboardingStatus;
+  egsUuid: string | null;
+  checks: Check[];
+  lastError: string | null;
+  updatedAt: string | null;
+}
+
+interface Certificate {
+  egsUuid: string | null;
+  expiresAt: string | null;
+  createdAt: string;
+  onboarded: boolean;
+}
+
 interface ZatcaOverview {
   environment: string;
+  live_since?: string | null;
   seller: Record<SellerKey, string> & { name: string; vat_number: string };
   seller_check: { complete: boolean; problem: string | null };
   vat_check?: { ok: boolean; problem: string | null };
-  onboarding: {
-    status: OnboardingStatus;
-    egsUuid: string | null;
-    checks: Check[];
-    lastError: string | null;
-    updatedAt: string | null;
-  };
-  certificate: {
-    egsUuid: string | null;
-    expiresAt: string | null;
-    createdAt: string;
-    onboarded: boolean;
-  } | null;
+  onboarding: Onboarding;
+  certificate: Certificate | null;
+  production?: { onboarding: Onboarding; certificate: Certificate | null };
 }
 
 const STEP_ORDER: OnboardingStatus[] = ['started', 'compliance_issued', 'checks_passed', 'active'];
@@ -78,13 +91,160 @@ function StepIcon({ done, failed }: { done: boolean; failed?: boolean }) {
   return <Circle size={16} className="text-muted-foreground shrink-0" />;
 }
 
+type Busy = 'seller' | 'onboarding-simulation' | 'onboarding-production' | 'environment' | null;
+
+/** Steps, certificate and OTP entry for onboarding one environment. */
+function OnboardingPanel({
+  environment,
+  onboarding,
+  certificate,
+  canManage,
+  busy,
+  sellerComplete,
+  onDone,
+  errorText,
+}: {
+  environment: Environment;
+  onboarding: Onboarding;
+  certificate: Certificate | null;
+  canManage: boolean;
+  busy: Busy;
+  sellerComplete: boolean;
+  onDone: (next: ZatcaOverview | null, error?: unknown) => void;
+  errorText: (err: unknown) => string;
+}) {
+  const zt = useZatcaText();
+  const { formatDate } = useFormatDate();
+  const [otp, setOtp] = useState('');
+  const myBusy: Busy = `onboarding-${environment}`;
+  const status = onboarding.status;
+  const reached = (step: OnboardingStatus) =>
+    STEP_ORDER.indexOf(status) >= STEP_ORDER.indexOf(step);
+  const needsOtp = status === 'not_started' || status === 'started' || status === 'active';
+  const checkFailed = onboarding.checks.some((c) => !c.passed);
+  const idPrefix = `zatca-${environment}`;
+
+  const onboard = async () => {
+    onDone(null, undefined);
+    try {
+      const res = await api.post('/zatca/onboarding', otp ? { otp, environment } : { environment });
+      setOtp('');
+      onDone(res.data);
+      toast.success(
+        environment === 'production' ? zt('live.onboardingDone') : zt('onboardingDone'),
+      );
+    } catch (err) {
+      toast.error(errorText(err));
+      onDone(null, err);
+    }
+  };
+
+  return (
+    <div className="space-y-3" data-zatca-onboarding={environment}>
+      <ol className="space-y-2 text-sm">
+        <li className="flex items-center gap-2">
+          <StepIcon done={reached('compliance_issued')} />
+          {zt('stepCompliance')}
+        </li>
+        <li className="flex items-start gap-2">
+          <StepIcon
+            done={reached('checks_passed')}
+            failed={status === 'compliance_issued' && checkFailed}
+          />
+          <div>
+            {zt('stepChecks')}
+            {onboarding.checks.length > 0 && (
+              <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
+                {onboarding.checks.map((check) => (
+                  <li key={check.document}>
+                    {zt(`documents.${check.document}`)}:{' '}
+                    {check.passed ? zt('passed') : zt('failed')}
+                    {check.warnings.length > 0
+                      ? ` (${check.warnings.length === 1 ? zt('warningsOne') : zt('warningsMany', { count: check.warnings.length })})`
+                      : ''}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </li>
+        <li className="flex items-center gap-2">
+          <StepIcon done={reached('active')} />
+          {zt('stepCertificate')}
+        </li>
+      </ol>
+
+      {certificate?.onboarded && (
+        <div className="rounded-md border bg-muted/40 p-3 text-xs space-y-1">
+          <div>
+            {zt('certificateExpires')}:{' '}
+            {certificate.expiresAt ? formatDate(certificate.expiresAt) : '—'}
+          </div>
+          <div>
+            {zt('tillId')}: <Ltr>{certificate.egsUuid}</Ltr>
+          </div>
+        </div>
+      )}
+
+      {onboarding.lastError && (
+        <div className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-xs">
+          <div className="font-medium text-destructive">{zt('lastError')}</div>
+          <Ltr as="div" className="mt-1 break-words">
+            {onboarding.lastError}
+          </Ltr>
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-end gap-3">
+        {needsOtp && (
+          <div className="space-y-1">
+            <Label htmlFor={`${idPrefix}-otp`}>{zt('otp')}</Label>
+            <Input
+              id={`${idPrefix}-otp`}
+              className="w-36"
+              dir="ltr"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={6}
+              value={otp}
+              disabled={!canManage || busy !== null}
+              onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
+            />
+          </div>
+        )}
+        <Button
+          onClick={onboard}
+          disabled={
+            !canManage || busy !== null || !sellerComplete || (needsOtp && otp.length !== 6)
+          }
+        >
+          {busy === myBusy ? <Loader2 className="size-4 animate-spin" /> : null}
+          {status === 'active'
+            ? zt('renew')
+            : status === 'not_started'
+              ? zt('onboard')
+              : zt('resume')}
+        </Button>
+      </div>
+      <p className="text-xs text-muted-foreground">{zt('otpHint')}</p>
+    </div>
+  );
+}
+
+const NOT_STARTED: Onboarding = {
+  status: 'not_started',
+  egsUuid: null,
+  checks: [],
+  lastError: null,
+  updatedAt: null,
+};
+
 export function ZatcaSettingsCard({ canManage = false }: { canManage?: boolean }) {
   const zt = useZatcaText();
   const { formatDate } = useFormatDate();
   const [data, setData] = useState<ZatcaOverview | null>(null);
   const [form, setForm] = useState<Record<SellerKey, string> | null>(null);
-  const [otp, setOtp] = useState('');
-  const [busy, setBusy] = useState<'seller' | 'onboarding' | 'environment' | null>(null);
+  const [busy, setBusy] = useState<Busy>(null);
 
   const apply = useCallback((next: ZatcaOverview) => {
     setData(next);
@@ -96,12 +256,16 @@ export function ZatcaSettingsCard({ canManage = false }: { canManage?: boolean }
     );
   }, []);
 
-  useEffect(() => {
+  const reload = useCallback(() => {
     api
       .get('/zatca')
       .then((res) => apply(res.data))
       .catch((err) => console.warn('[ZATCA] load failed:', (err as Error)?.message || err));
   }, [apply]);
+
+  useEffect(() => {
+    reload();
+  }, [reload]);
 
   // Known refusals are localized; ZATCA's own messages are shown as ZATCA sent them.
   const errorText = (err: unknown) => {
@@ -126,30 +290,36 @@ export function ZatcaSettingsCard({ canManage = false }: { canManage?: boolean }
     }
   };
 
-  const onboard = async () => {
-    setBusy('onboarding');
-    try {
-      const res = await api.post('/zatca/onboarding', otp ? { otp } : {});
-      apply(res.data);
-      setOtp('');
-      toast.success(zt('onboardingDone'));
-    } catch (err) {
-      toast.error(errorText(err));
-      api
-        .get('/zatca')
-        .then((res) => apply(res.data))
-        .catch(() => undefined);
-    } finally {
+  /** Onboarding panels report start (null, undefined), success (data) or failure (null, err). */
+  const onboardingUpdate =
+    (environment: Environment) => (next: ZatcaOverview | null, error?: unknown) => {
+      if (next === null && error === undefined) {
+        setBusy(`onboarding-${environment}`);
+        return;
+      }
       setBusy(null);
-    }
-  };
+      if (next) apply(next);
+      else reload();
+    };
 
-  const setEnvironment = async (environment: 'disabled' | 'simulation') => {
+  const setEnvironment = async (environment: 'disabled' | Environment) => {
+    if (environment === 'production' && data?.environment !== 'production' && !data?.live_since) {
+      if (!window.confirm(zt('live.confirm'))) return;
+    }
     setBusy('environment');
     try {
-      const res = await api.put('/zatca/environment', { environment });
+      const res = await api.put('/zatca/environment', {
+        environment,
+        ...(environment === 'production' ? { confirm: true } : {}),
+      });
       apply(res.data);
-      toast.success(environment === 'simulation' ? zt('issuingOn') : zt('issuingOff'));
+      toast.success(
+        environment === 'production'
+          ? zt('issuingOnLive')
+          : environment === 'simulation'
+            ? zt('issuingOn')
+            : zt('issuingOff'),
+      );
     } catch (err) {
       toast.error(errorText(err));
     } finally {
@@ -165,12 +335,12 @@ export function ZatcaSettingsCard({ canManage = false }: { canManage?: boolean }
     );
   }
 
-  const status = data.onboarding.status;
-  const reached = (step: OnboardingStatus) =>
-    STEP_ORDER.indexOf(status) >= STEP_ORDER.indexOf(step);
-  const needsOtp = status === 'not_started' || status === 'started' || status === 'active';
-  const checkFailed = data.onboarding.checks.some((c) => !c.passed);
-  const issuing = data.environment === 'simulation';
+  const production = data.production ?? { onboarding: NOT_STARTED, certificate: null };
+  const live = data.environment === 'production';
+  const wentLive = Boolean(data.live_since);
+  const simulationOn = data.environment === 'simulation';
+  const vatBlocked = data.vat_check?.ok === false;
+  const productionReady = production.onboarding.status === 'active' && !vatBlocked;
   const dirty = SELLER_FIELDS.some(({ key }) => (form[key] ?? '') !== (data.seller[key] ?? ''));
 
   return (
@@ -229,101 +399,42 @@ export function ZatcaSettingsCard({ canManage = false }: { canManage?: boolean }
           </Button>
         </section>
 
-        {/* Onboarding */}
-        <section className="space-y-3 border-t pt-5">
+        {/* Simulation onboarding (optional); hidden once the till has gone live */}
+        {!wentLive && (
+          <section className="space-y-3 border-t pt-5">
+            <div>
+              <h3 className="text-sm font-medium">{zt('onboardingTitle')}</h3>
+              <p className="text-xs text-muted-foreground mt-0.5">{zt('onboardingDescription')}</p>
+            </div>
+            <OnboardingPanel
+              environment="simulation"
+              onboarding={data.onboarding}
+              certificate={data.certificate}
+              canManage={canManage}
+              busy={busy}
+              sellerComplete={data.seller_check.complete}
+              onDone={onboardingUpdate('simulation')}
+              errorText={errorText}
+            />
+          </section>
+        )}
+
+        {/* Production onboarding */}
+        <section className="space-y-3 border-t pt-5" data-zatca-live>
           <div>
-            <h3 className="text-sm font-medium">{zt('onboardingTitle')}</h3>
-            <p className="text-xs text-muted-foreground mt-0.5">{zt('onboardingDescription')}</p>
+            <h3 className="text-sm font-medium">{zt('live.title')}</h3>
+            <p className="text-xs text-muted-foreground mt-0.5">{zt('live.description')}</p>
           </div>
-          <ol className="space-y-2 text-sm">
-            <li className="flex items-center gap-2">
-              <StepIcon done={reached('compliance_issued')} />
-              {zt('stepCompliance')}
-            </li>
-            <li className="flex items-start gap-2">
-              <StepIcon
-                done={reached('checks_passed')}
-                failed={status === 'compliance_issued' && checkFailed}
-              />
-              <div>
-                {zt('stepChecks')}
-                {data.onboarding.checks.length > 0 && (
-                  <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
-                    {data.onboarding.checks.map((check) => (
-                      <li key={check.document}>
-                        {zt(`documents.${check.document}`)}:{' '}
-                        {check.passed ? zt('passed') : zt('failed')}
-                        {check.warnings.length > 0
-                          ? ` (${check.warnings.length === 1 ? zt('warningsOne') : zt('warningsMany', { count: check.warnings.length })})`
-                          : ''}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            </li>
-            <li className="flex items-center gap-2">
-              <StepIcon done={reached('active')} />
-              {zt('stepCertificate')}
-            </li>
-          </ol>
-
-          {data.certificate?.onboarded && (
-            <div className="rounded-md border bg-muted/40 p-3 text-xs space-y-1">
-              <div>
-                {zt('certificateExpires')}:{' '}
-                {data.certificate.expiresAt ? formatDate(data.certificate.expiresAt) : '—'}
-              </div>
-              <div>
-                {zt('tillId')}: <Ltr>{data.certificate.egsUuid}</Ltr>
-              </div>
-            </div>
-          )}
-
-          {data.onboarding.lastError && (
-            <div className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-xs">
-              <div className="font-medium text-destructive">{zt('lastError')}</div>
-              <Ltr as="div" className="mt-1 break-words">
-                {data.onboarding.lastError}
-              </Ltr>
-            </div>
-          )}
-
-          <div className="flex flex-wrap items-end gap-3">
-            {needsOtp && (
-              <div className="space-y-1">
-                <Label htmlFor="zatca-otp">{zt('otp')}</Label>
-                <Input
-                  id="zatca-otp"
-                  className="w-36"
-                  dir="ltr"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  maxLength={6}
-                  value={otp}
-                  disabled={!canManage || busy !== null}
-                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
-                />
-              </div>
-            )}
-            <Button
-              onClick={onboard}
-              disabled={
-                !canManage ||
-                busy !== null ||
-                !data.seller_check.complete ||
-                (needsOtp && otp.length !== 6)
-              }
-            >
-              {busy === 'onboarding' ? <Loader2 className="size-4 animate-spin" /> : null}
-              {status === 'active'
-                ? zt('renew')
-                : status === 'not_started'
-                  ? zt('onboard')
-                  : zt('resume')}
-            </Button>
-          </div>
-          <p className="text-xs text-muted-foreground">{zt('otpHint')}</p>
+          <OnboardingPanel
+            environment="production"
+            onboarding={production.onboarding}
+            certificate={production.certificate}
+            canManage={canManage}
+            busy={busy}
+            sellerComplete={data.seller_check.complete}
+            onDone={onboardingUpdate('production')}
+            errorText={errorText}
+          />
         </section>
 
         {/* Issuance switch */}
@@ -331,25 +442,60 @@ export function ZatcaSettingsCard({ canManage = false }: { canManage?: boolean }
           <div>
             <h3 className="text-sm font-medium">{zt('issuingTitle')}</h3>
             <p className="text-xs text-muted-foreground mt-0.5">
-              {issuing ? zt('issuingOnDescription') : zt('issuingOffDescription')}
+              {live
+                ? zt('issuingLiveDescription')
+                : simulationOn
+                  ? zt('issuingOnDescription')
+                  : wentLive
+                    ? zt('issuingOffAfterLive')
+                    : zt('issuingOffDescription')}
             </p>
+            {data.live_since && (
+              <p className="text-xs text-muted-foreground mt-1">
+                {zt('live.liveSince')}: {formatDate(data.live_since)}
+              </p>
+            )}
           </div>
-          <Button
-            variant={issuing ? 'outline' : 'default'}
-            onClick={() => setEnvironment(issuing ? 'disabled' : 'simulation')}
-            disabled={
-              !canManage ||
-              busy !== null ||
-              (!issuing && (status !== 'active' || data.vat_check?.ok === false))
-            }
-          >
-            {busy === 'environment' ? <Loader2 className="size-4 animate-spin" /> : null}
-            {issuing ? zt('switchOff') : zt('switchOn')}
-          </Button>
-          {!issuing && data.vat_check?.ok === false && (
+          <div className="flex flex-wrap gap-3">
+            {live || simulationOn ? (
+              <Button
+                variant="outline"
+                onClick={() => setEnvironment('disabled')}
+                disabled={!canManage || busy !== null}
+              >
+                {busy === 'environment' ? <Loader2 className="size-4 animate-spin" /> : null}
+                {zt('switchOff')}
+              </Button>
+            ) : null}
+            {!live && !simulationOn && !wentLive && (
+              <Button
+                variant="outline"
+                onClick={() => setEnvironment('simulation')}
+                disabled={
+                  !canManage || busy !== null || data.onboarding.status !== 'active' || vatBlocked
+                }
+              >
+                {zt('switchOn')}
+              </Button>
+            )}
+            {!live && (
+              <Button
+                data-testid="zatca-go-live"
+                onClick={() => setEnvironment('production')}
+                disabled={!canManage || busy !== null || !productionReady}
+              >
+                {busy === 'environment' ? <Loader2 className="size-4 animate-spin" /> : null}
+                {wentLive ? zt('switchOnLive') : zt('live.goLive')}
+              </Button>
+            )}
+          </div>
+          {!live && vatBlocked && (
             <p className="text-xs text-amber-700 dark:text-amber-400">{zt('vatRequired')}</p>
           )}
-          <p className="text-xs text-muted-foreground">{zt('productionNote')}</p>
+          {!live && !vatBlocked && production.onboarding.status !== 'active' && (
+            <p className="text-xs text-muted-foreground">{zt('live.certificateNeeded')}</p>
+          )}
+          {!wentLive && <p className="text-xs text-muted-foreground">{zt('productionNote')}</p>}
         </section>
       </CardContent>
     </Card>

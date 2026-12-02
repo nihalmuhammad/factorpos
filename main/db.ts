@@ -10530,7 +10530,6 @@ export const FACTORPOS_MIGRATIONS: { id: string; up: () => void }[] = [
           id INTEGER PRIMARY KEY CHECK (id = 1),
           last_counter INTEGER NOT NULL DEFAULT 0 CHECK (last_counter >= 0)
         );
-        INSERT OR IGNORE INTO zatca_fiscal_sequence (id, last_counter) VALUES (1, 0);
 
         CREATE TABLE IF NOT EXISTS zatca_fiscal_documents (
           id TEXT PRIMARY KEY,
@@ -10603,6 +10602,11 @@ export const FACTORPOS_MIGRATIONS: { id: string; up: () => void }[] = [
           updated_at TEXT NOT NULL
         );
       `);
+      // Databases that already have the per-environment chain (see
+      // 2026-12-02-zatca-chain-per-environment) have no single-row sequence to seed.
+      if (getColumns(db, 'zatca_fiscal_sequence').includes('id')) {
+        db.exec('INSERT OR IGNORE INTO zatca_fiscal_sequence (id, last_counter) VALUES (1, 0)');
+      }
       db.prepare(
         `INSERT OR IGNORE INTO settings (key, value, updated_at) VALUES ('zatca_environment', 'disabled', ?)`,
       ).run(now());
@@ -10666,7 +10670,132 @@ export const FACTORPOS_MIGRATIONS: { id: string; up: () => void }[] = [
       }
     },
   },
+  {
+    // ZATCA production (roadmap phase 8): each environment has its own invoice chain, so a
+    // till's first live invoice is counter (ICV) 1 with ZATCA's first previous-invoice hash,
+    // whatever it issued in simulation. The counter becomes unique per environment, which
+    // SQLite can only do by rebuilding the table. Foreign keys are off while migrations
+    // run, and the rows, indexes and triggers are carried over unchanged.
+    id: '2026-12-02-zatca-chain-per-environment',
+    up: () => migrateZatcaChainPerEnvironment(db),
+  },
 ];
+
+/** Exported for the migration test, which runs it on a copy of a simulation-era database. */
+export function migrateZatcaChainPerEnvironment(target: Database.Database): void {
+  const tables = getTables(target);
+  if (!tables.includes('zatca_fiscal_documents') || !tables.includes('zatca_fiscal_sequence')) {
+    return;
+  }
+  const sequenceSql = String(
+    (
+      target
+        .prepare(
+          "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'zatca_fiscal_sequence'",
+        )
+        .get() as { sql?: string } | undefined
+    )?.sql ?? '',
+  );
+  if (/\benvironment\b/.test(sequenceSql)) return; // already per environment
+  const documentCount = (
+    target.prepare('SELECT COUNT(*) AS n FROM zatca_fiscal_documents').get() as { n: number }
+  ).n;
+
+  target.exec(`
+    CREATE TABLE zatca_fiscal_sequence_per_env (
+      environment TEXT PRIMARY KEY CHECK (environment IN ('simulation', 'production')),
+      last_counter INTEGER NOT NULL DEFAULT 0 CHECK (last_counter >= 0)
+    );
+    -- Before this change only simulation could issue, so the shared counter is simulation's.
+    INSERT INTO zatca_fiscal_sequence_per_env (environment, last_counter)
+      SELECT 'simulation', MAX(
+        COALESCE((SELECT last_counter FROM zatca_fiscal_sequence WHERE id = 1), 0),
+        COALESCE((SELECT MAX(counter) FROM zatca_fiscal_documents WHERE environment = 'simulation'), 0));
+    INSERT INTO zatca_fiscal_sequence_per_env (environment, last_counter)
+      SELECT 'production',
+        COALESCE((SELECT MAX(counter) FROM zatca_fiscal_documents WHERE environment = 'production'), 0);
+    DROP TABLE zatca_fiscal_sequence;
+    ALTER TABLE zatca_fiscal_sequence_per_env RENAME TO zatca_fiscal_sequence;
+    CREATE TRIGGER IF NOT EXISTS zatca_fiscal_sequence_forward_only
+      BEFORE UPDATE ON zatca_fiscal_sequence
+      WHEN NEW.last_counter < OLD.last_counter
+      BEGIN SELECT RAISE(ABORT, 'ZATCA invoice counter cannot go backwards'); END;
+
+    CREATE TABLE zatca_fiscal_documents_per_env (
+      id TEXT PRIMARY KEY,
+      document_type TEXT NOT NULL
+        CHECK (document_type IN ('simplified_invoice', 'simplified_credit_note')),
+      bill_id INTEGER NOT NULL REFERENCES bills(id),
+      refund_id INTEGER UNIQUE REFERENCES refunds(id),
+      original_document_id TEXT REFERENCES zatca_fiscal_documents(id),
+      counter INTEGER NOT NULL CHECK (counter > 0),
+      environment TEXT NOT NULL CHECK (environment IN ('simulation', 'production')),
+      status TEXT NOT NULL DEFAULT 'recorded'
+        CHECK (status IN ('recorded', 'signed', 'review')),
+      total_with_vat_minor INTEGER NOT NULL,
+      vat_minor INTEGER NOT NULL,
+      currency TEXT NOT NULL,
+      issued_at TEXT NOT NULL,
+      snapshot_json TEXT NOT NULL,
+      signed_xml TEXT,
+      invoice_hash TEXT,
+      previous_invoice_hash TEXT,
+      qr_payload TEXT,
+      created_at TEXT NOT NULL,
+      signed_at TEXT,
+      UNIQUE (environment, counter),
+      CHECK ((document_type = 'simplified_invoice' AND refund_id IS NULL AND original_document_id IS NULL)
+        OR (document_type = 'simplified_credit_note' AND refund_id IS NOT NULL AND original_document_id IS NOT NULL))
+    );
+    INSERT INTO zatca_fiscal_documents_per_env
+      (id, document_type, bill_id, refund_id, original_document_id, counter, environment, status,
+       total_with_vat_minor, vat_minor, currency, issued_at, snapshot_json, signed_xml,
+       invoice_hash, previous_invoice_hash, qr_payload, created_at, signed_at)
+      SELECT id, document_type, bill_id, refund_id, original_document_id, counter, environment, status,
+       total_with_vat_minor, vat_minor, currency, issued_at, snapshot_json, signed_xml,
+       invoice_hash, previous_invoice_hash, qr_payload, created_at, signed_at
+      FROM zatca_fiscal_documents;
+    DROP TABLE zatca_fiscal_documents;
+    ALTER TABLE zatca_fiscal_documents_per_env RENAME TO zatca_fiscal_documents;
+    CREATE UNIQUE INDEX IF NOT EXISTS zatca_one_invoice_per_bill
+      ON zatca_fiscal_documents(bill_id) WHERE document_type = 'simplified_invoice';
+    CREATE INDEX IF NOT EXISTS idx_zatca_fiscal_documents_bill ON zatca_fiscal_documents(bill_id);
+
+    -- A fiscal document is never deleted, and what it records never changes.
+    -- Signing may fill the signature fields once, while they are still empty.
+    CREATE TRIGGER IF NOT EXISTS zatca_fiscal_documents_no_delete
+      BEFORE DELETE ON zatca_fiscal_documents
+      BEGIN SELECT RAISE(ABORT, 'ZATCA fiscal documents cannot be deleted'); END;
+    CREATE TRIGGER IF NOT EXISTS zatca_fiscal_documents_frozen
+      BEFORE UPDATE ON zatca_fiscal_documents
+      WHEN NEW.id IS NOT OLD.id
+        OR NEW.document_type IS NOT OLD.document_type
+        OR NEW.bill_id IS NOT OLD.bill_id
+        OR NEW.refund_id IS NOT OLD.refund_id
+        OR NEW.original_document_id IS NOT OLD.original_document_id
+        OR NEW.counter IS NOT OLD.counter
+        OR NEW.environment IS NOT OLD.environment
+        OR NEW.total_with_vat_minor IS NOT OLD.total_with_vat_minor
+        OR NEW.vat_minor IS NOT OLD.vat_minor
+        OR NEW.currency IS NOT OLD.currency
+        OR NEW.issued_at IS NOT OLD.issued_at
+        OR NEW.snapshot_json IS NOT OLD.snapshot_json
+        OR NEW.created_at IS NOT OLD.created_at
+        OR (OLD.signed_xml IS NOT NULL AND NEW.signed_xml IS NOT OLD.signed_xml)
+        OR (OLD.invoice_hash IS NOT NULL AND NEW.invoice_hash IS NOT OLD.invoice_hash)
+        OR (OLD.previous_invoice_hash IS NOT NULL AND NEW.previous_invoice_hash IS NOT OLD.previous_invoice_hash)
+        OR (OLD.qr_payload IS NOT NULL AND NEW.qr_payload IS NOT OLD.qr_payload)
+      BEGIN SELECT RAISE(ABORT, 'ZATCA fiscal documents are frozen'); END;
+  `);
+  const after = (
+    target.prepare('SELECT COUNT(*) AS n FROM zatca_fiscal_documents').get() as { n: number }
+  ).n;
+  if (after !== documentCount) {
+    throw new Error(
+      `ZATCA chain migration kept ${after} of ${documentCount} fiscal documents; rolled back`,
+    );
+  }
+}
 
 /**
  * FactorPOS 3.9.0–3.9.1-beta.1 stored its token migration as upstream number 85

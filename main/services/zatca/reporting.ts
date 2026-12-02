@@ -112,7 +112,7 @@ export async function reportDueDocuments(
              FROM zatca_reporting_jobs j JOIN zatca_fiscal_documents d ON d.id = j.document_id
              WHERE j.status IN ('pending', 'rejected', 'review') AND d.signed_xml IS NOT NULL
                AND j.document_id IN (${ids.map(() => '?').join(',')})
-             ORDER BY d.counter`,
+             ORDER BY d.environment, d.counter`,
           )
           .all(...ids)
       : db
@@ -121,7 +121,7 @@ export async function reportDueDocuments(
              FROM zatca_reporting_jobs j JOIN zatca_fiscal_documents d ON d.id = j.document_id
              WHERE j.status = 'pending' AND d.signed_xml IS NOT NULL
                AND (? = 1 OR j.next_attempt_at IS NULL OR j.next_attempt_at <= ?)
-             ORDER BY d.counter LIMIT ?`,
+             ORDER BY d.environment, d.counter LIMIT ?`,
           )
           .all(options.ignoreSchedule ? 1 : 0, sqlTime(now), options.limit ?? 50)
   ) as DueJob[];
@@ -279,7 +279,7 @@ export function documentsForDay(
     .prepare(
       `SELECT ${DOCUMENT_COLUMNS} FROM zatca_fiscal_documents d
        LEFT JOIN zatca_reporting_jobs j ON j.document_id = d.id
-       WHERE d.issued_at >= ? AND d.issued_at < ? ORDER BY d.counter`,
+       WHERE d.issued_at >= ? AND d.issued_at < ? ORDER BY d.created_at, d.counter`,
     )
     .all(from, to) as DocumentRow[];
   return rows.map((row) => toDocument(row, timezone, now)).filter((doc) => doc.issueDate === date);
@@ -313,7 +313,7 @@ export function reportingSummary(db: Database, now = new Date()): ReportingSumma
     .prepare(
       `SELECT d.issued_at, j.response_json FROM zatca_reporting_jobs j
        JOIN zatca_fiscal_documents d ON d.id = j.document_id
-       WHERE j.status = 'pending' ORDER BY d.counter`,
+       WHERE j.status = 'pending' ORDER BY d.issued_at, d.counter`,
     )
     .all() as Array<{ issued_at: string; response_json: string | null }>;
   for (const row of waiting) {
