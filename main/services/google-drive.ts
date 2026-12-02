@@ -1902,7 +1902,7 @@ class GoogleDriveService {
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '_')
       .replace(/^_+|_+$/g, '');
-    const folderName = sanitized ? `${sanitized}_flocafe_menu` : 'flocafe_menu';
+    const folderName = sanitized ? `${sanitized}_factorpos_menu` : 'factorpos_menu';
     const response = await driveClient.files.create(
       {
         requestBody: {
@@ -3425,7 +3425,7 @@ class GoogleDriveService {
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '_')
       .replace(/^_+|_+$/g, '');
-    const prefix = sanitized ? `${sanitized}_backup` : 'flo_backup';
+    const prefix = sanitized ? `${sanitized}_backup` : 'factorpos_backup';
     const timestamp = (snapshot.backupCreatedAt || new Date().toISOString())
       .replace(/[:.]/g, '-')
       .replace(/Z$/, '');

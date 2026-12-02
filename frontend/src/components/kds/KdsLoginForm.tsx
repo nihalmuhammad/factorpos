@@ -304,7 +304,7 @@ export function KdsLoginForm({ conn }: { conn: UseKdsConnectionResult }) {
                 onFocus={() => setSignInMode('password')}
                 onChange={(e) => conn.setLoginEmail(e.target.value)}
                 className="w-full px-4 py-2 border border-gray-300 dark:border-border bg-card text-foreground rounded-lg focus:ring-2 focus:ring-brand focus:border-brand"
-                placeholder="chef@flo.local"
+                placeholder="chef@factorpos.local"
                 required
               />
             </div>

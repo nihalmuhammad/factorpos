@@ -1726,8 +1726,8 @@ console.log('\n✅ Test 7: Test page builder');
   const buf80 = buildTestPage('80mm');
   const buf58 = buildTestPage('58mm');
   const xprinter = buildTestPage('80mm', 'partial');
-  assert('80mm test page renders title', buf80.toString('utf8').includes('Flo Printer Test'));
-  assert('58mm test page renders title', buf58.toString('utf8').includes('Flo Printer Test'));
+  assert('80mm test page renders title', buf80.toString('utf8').includes('FactorPOS Printer Test'));
+  assert('58mm test page renders title', buf58.toString('utf8').includes('FactorPOS Printer Test'));
   assert(
     '80mm test page reports correct column width',
     buf80.toString('utf8').includes('Columns: 48'),

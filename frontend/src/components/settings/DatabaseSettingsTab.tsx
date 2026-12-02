@@ -343,7 +343,7 @@ export function DatabaseSettingsTab({
               const url = window.URL.createObjectURL(blob);
               const a = document.createElement('a');
               a.href = url;
-              a.download = `flo-export-${new Date().toISOString().split('T')[0]}.json`;
+              a.download = `factorpos-export-${new Date().toISOString().split('T')[0]}.json`;
               document.body.appendChild(a);
               a.click();
               document.body.removeChild(a);

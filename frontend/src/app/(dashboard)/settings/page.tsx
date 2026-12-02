@@ -7402,7 +7402,7 @@ export default function SettingsPage() {
                 <p className="text-sm text-muted-foreground mb-6">{t('aboutDescription')}</p>
                 <div className="space-y-3">
                   <a
-                    href="https://github.com/FreeOpenSourcePOS/FloCafe"
+                    href="https://github.com/nihalmuhammad/factorpos"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex items-center gap-2 text-brand hover:underline"
@@ -7424,7 +7424,7 @@ export default function SettingsPage() {
                     {t('aboutGithub')}
                   </a>
                   <a
-                    href="https://flopos.com/"
+                    href="https://github.com/nihalmuhammad/factorpos#readme"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex items-center gap-2 text-brand hover:underline"

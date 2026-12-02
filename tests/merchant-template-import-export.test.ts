@@ -355,7 +355,7 @@ async function runTransfer(): Promise<void> {
     assert.equal(exported.status, 200);
     assert.match(
       exported.headers['content-disposition'],
-      /attachment;\s*filename="front-counter-receipt\.flocafe-template\.json"/,
+      /attachment;\s*filename="front-counter-receipt\.factorpos-template\.json"/,
     );
     exportedText = exported.text;
     const envelope = JSON.parse(exportedText);
@@ -422,7 +422,7 @@ async function runTransfer(): Promise<void> {
     const filename = /filename="([^"]+)"/.exec(weirdExport.headers['content-disposition'])![1];
     assert(!/[\\/]/.test(filename), 'no path separators in download filename');
     assert(!filename.startsWith('.'), 'no dotfile/traversal filenames');
-    assert.match(filename, /\.flocafe-template\.json$/);
+    assert.match(filename, /\.factorpos-template\.json$/);
     ok(`hostile names sanitize to traversal-proof filenames (${JSON.stringify(filename)})`);
 
     // A payload just inside the write cap can pretty-print past the transfer
