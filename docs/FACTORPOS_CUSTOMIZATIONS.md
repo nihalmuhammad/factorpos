@@ -114,6 +114,18 @@ both editions.
   customer to share with and no loyalty points, it closes straight after the
   payment instead of waiting for Done.
 
+## Google Drive backups
+
+- The release build gets the owner's Google OAuth Desktop client from the
+  `GOOGLE_DRIVE_CLIENT_ID` / `GOOGLE_DRIVE_CLIENT_SECRET` repository secrets
+  (`factorpos-release.yml`, stamped into `dist/google-drive-client.json`). Without
+  them the release still ships with a warning, and the Drive card says the
+  integration is not configured. Setup: `docs/google-drive-setup.md`; publish the
+  consent screen to production so sign-ins don't expire after 7 days.
+- Each till's backup folder is named `<shop>_factorpos_backups`. Only the visible
+  name changed: the hidden marker (`flo_destination_kind: 'flocafe'`) is kept so
+  tills still find folders they created before.
+
 ## Releases and updates
 
 - Shop PCs update from this repository's GitHub Releases, built by

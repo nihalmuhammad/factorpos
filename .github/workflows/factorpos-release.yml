@@ -282,11 +282,32 @@ jobs:
             *) echo "::error::FACTORPOS_SUPPORT_TICKET_URL must be an Apps Script web app URL ending in /exec."; exit 1 ;;
           esac
 
+      - name: Check the Google Drive backup client
+        # FactorPOS: Drive backups need the owner's Google OAuth Desktop client
+        # (docs/google-drive-setup.md). Without it the build still ships; the Drive card
+        # then says the integration is not configured, so warn instead of failing.
+        shell: bash
+        env:
+          GOOGLE_DRIVE_CLIENT_ID: ${{ secrets.GOOGLE_DRIVE_CLIENT_ID }}
+          GOOGLE_DRIVE_CLIENT_SECRET: ${{ secrets.GOOGLE_DRIVE_CLIENT_SECRET }}
+        run: |
+          if [ -z "$GOOGLE_DRIVE_CLIENT_ID" ] || [ -z "$GOOGLE_DRIVE_CLIENT_SECRET" ]; then
+            echo "::warning::GOOGLE_DRIVE_CLIENT_ID / GOOGLE_DRIVE_CLIENT_SECRET are not set: this build has no Google Drive backups."
+          else
+            case "$GOOGLE_DRIVE_CLIENT_ID" in
+              *.apps.googleusercontent.com) ;;
+              *) echo "::error::GOOGLE_DRIVE_CLIENT_ID must be an OAuth client ID ending in .apps.googleusercontent.com."; exit 1 ;;
+            esac
+          fi
+
       - name: Compile backend
         run: npm run build
         env:
           FACTORPOS_SUPPORT_TICKET_URL: ${{ secrets.FACTORPOS_SUPPORT_TICKET_URL }}
           FACTORPOS_SUPPORT_TICKET_SECRET: ${{ secrets.FACTORPOS_SUPPORT_TICKET_SECRET }}
+          # Stamped into dist/google-drive-client.json by scripts/copy-runtime-assets.cjs.
+          GOOGLE_DRIVE_CLIENT_ID: ${{ secrets.GOOGLE_DRIVE_CLIENT_ID }}
+          GOOGLE_DRIVE_CLIENT_SECRET: ${{ secrets.GOOGLE_DRIVE_CLIENT_SECRET }}
 
       - name: Build unsigned NSIS installer
         # bash: pwsh mangles the -c.publish.channel=... argument.

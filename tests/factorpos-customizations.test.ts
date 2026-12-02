@@ -264,6 +264,20 @@ test('pay-first checkout finishes before printing; failed prints keep a Reprint 
   assert.match(page, /if \(fastCheckout\) \{/, 'background printing is the ZATCA edition only');
 });
 
+test('Drive backups use a FactorPOS folder and the release build gets the Drive client', () => {
+  const drive = read('main/services/google-drive.ts');
+  assert.match(drive, /`\$\{sanitized\}_factorpos_backups` : 'factorpos_backups'/);
+  // Renaming the visible folder must not change the hidden marker existing folders carry.
+  assert.match(drive, /flo_destination_kind: 'flocafe',/);
+  const release = read('.github/workflows/factorpos-release.yml');
+  assert.match(release, /GOOGLE_DRIVE_CLIENT_ID: \$\{\{ secrets\.GOOGLE_DRIVE_CLIENT_ID \}\}/);
+  assert.match(
+    release,
+    /GOOGLE_DRIVE_CLIENT_SECRET: \$\{\{ secrets\.GOOGLE_DRIVE_CLIENT_SECRET \}\}/,
+  );
+  assert.match(read('scripts/copy-runtime-assets.cjs'), /google-drive-client\.json/);
+});
+
 test('Windows prints reuse the compiled print helper', () => {
   const helper = read('main/printers/windows-raw-print-helper.ts');
   assert.match(helper, /\[System\.Reflection\.Assembly\]::LoadFrom\(\$dll\)/);
