@@ -25,6 +25,30 @@ FactorPOS intentionally uses its own application and data identifiers. This
 allows FloCafe and FactorPOS to be installed on the same computer without
 sharing the live database or settings.
 
+### Visible branding
+
+Everything a cashier, owner or customer sees says FactorPOS, not Flo/FloCafe:
+
+- Interface text in every locale (FloAdmin, RevFlo and the "Flo cloud" keep
+  their names), the start/close splash (`main/status-messages.ts`), window and
+  page titles, the PWA manifest, error dialogs and restore/backup messages.
+- Printed output: the printer test title (regenerate
+  `main/print/print-labels.generated.ts` after locale changes), the printed
+  menu footer, and the store-name fallback on tickets and exports.
+- Names the owner sees: new Google Drive folders (`<shop>_factorpos_backups`,
+  `<shop>_factorpos_menu`; existing folders are found by their app tag, not by
+  name), download names (`factorpos-export-*`, `factorpos-database-*`,
+  `*.factorpos-template.json`), the print-queue user (`factorpos`) and the LAN
+  name `factorpos.local`.
+- Links: About, setup terms and the printer-help prompt point at this
+  repository; the newer-database recovery opens FactorPOS releases.
+
+Kept on purpose: internal keys and identifiers (`flo_*` settings, storage keys,
+CSS classes, IPC channels, `flo.db`, `flo-backup-*` local backup files and the
+`Documents/FloCafe/Backups` folder, which existing tills rely on), the signed
+community tax packs ("FloCafe Community"), the FloCafe cloud and telemetry
+endpoints, and the MIT copyright line in `LICENSE`.
+
 ## Saudi defaults
 
 New installations default to:

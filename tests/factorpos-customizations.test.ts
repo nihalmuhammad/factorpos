@@ -71,6 +71,35 @@ test('product identity stays FactorPOS', () => {
   );
 });
 
+test('what cashiers, owners and customers see says FactorPOS, not Flo', () => {
+  const en = read('frontend/src/lib/i18n/messages/en.json');
+  const ar = read('frontend/src/lib/i18n/messages/ar.json');
+  assert.equal(findKey(en, 'appTitle'), 'FactorPOS');
+  assert.equal(findKey(ar, 'brandName'), 'FactorPOS', 'Arabic sidebar fallback name');
+  assert.equal(JSON.parse(en).print.test.title, 'FactorPOS Printer Test');
+  assert.match(read('main/status-messages.ts'), /starting: \['Starting FactorPOS'/);
+  assert.doesNotMatch(read('main/status-messages.ts'), /(?<![A-Za-z])Flo(?![A-Za-z])/);
+  assert.doesNotMatch(
+    read('main/print/print-labels.generated.ts'),
+    /(?<![A-Za-z])Flo(?![A-Za-z])|FloCafe/,
+  );
+  assert.match(read('main/printers/document-menu.ts'), /Powered by FactorPOS/);
+  assert.doesNotMatch(read('frontend/src/lib/printer/menu-web-print.ts'), /Powered by FloCafe/);
+  assert.match(read('main/window-options.ts'), /title: 'FactorPOS',/);
+  assert.match(
+    read('main/index.ts'),
+    /host: 'factorpos'/,
+    'the till is factorpos.local on the LAN',
+  );
+  assert.match(read('main/services/google-drive.ts'), /_factorpos_backups/);
+  assert.doesNotMatch(
+    read('frontend/src/app/setup/page.tsx'),
+    /flopos\.com\/(terms|privacy|disclaimer)/,
+  );
+  assert.doesNotMatch(read('frontend/src/lib/printer/ai-help.ts'), /flopos|FloCafe/);
+  assert.match(read('main/downgrade-recovery.ts'), /nihalmuhammad\/factorpos\/releases/);
+});
+
 test('shop PCs update from FactorPOS releases only', () => {
   assert.deepEqual(
     {

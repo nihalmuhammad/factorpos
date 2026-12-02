@@ -696,14 +696,14 @@ async function showRuntimeStuckDialog(reason: string): Promise<void> {
       `URL: ${lastWindowLoadFailure.validatedURL ?? `http://localhost:${getServerPort()}`}`,
     );
   }
-  detailLines.push(`Platform: ${process.platform} | Flo: ${app.getVersion()}`);
+  detailLines.push(`Platform: ${process.platform} | FactorPOS: ${app.getVersion()}`);
 
   const { response } = await dialog.showMessageBox({
     type: 'error',
-    title: 'Flo needs to restart',
+    title: 'FactorPOS needs to restart',
     message:
-      'Flo could not recover automatically. This usually means another program ' +
-      '(antivirus, firewall, or a leftover Flo process) is blocking its local server.\n\n' +
+      'FactorPOS could not recover automatically. This usually means another program ' +
+      '(antivirus, firewall, or a leftover FactorPOS process) is blocking its local server.\n\n' +
       'Please quit and reopen the app. If this keeps happening, sending a diagnostic ' +
       'report helps us fix it — it contains no order, customer, or business data.',
     detail: detailLines.join('\n'),
@@ -1256,10 +1256,10 @@ function startMdns(): void {
   try {
     bonjour = new Bonjour();
     bonjour.publish({
-      name: 'Flo',
+      name: 'FactorPOS',
       type: 'http',
       port: getServerPort(),
-      host: 'flo', // resolves as flo.local on the LAN
+      host: 'factorpos', // resolves as factorpos.local on the LAN
       txt: {
         version: app.getVersion(),
         kds: `/kds`,
@@ -1270,13 +1270,13 @@ function startMdns(): void {
     });
     const ip = getLocalIP();
     console.log(
-      `[mDNS] Advertising flo.local:${getServerPort()}  (IP fallback: http://${ip}:${getServerPort()})`,
+      `[mDNS] Advertising factorpos.local:${getServerPort()}  (IP fallback: http://${ip}:${getServerPort()})`,
     );
     console.log(
-      `[mDNS] KDS available at http://flo.local:${getKdsPort()}  (IP fallback: http://${ip}:${getKdsPort()})`,
+      `[mDNS] KDS available at http://factorpos.local:${getKdsPort()}  (IP fallback: http://${ip}:${getKdsPort()})`,
     );
     console.log(
-      `[mDNS] Server App available at http://flo.local:${getServerAppPort()}  (IP fallback: http://${ip}:${getServerAppPort()})`,
+      `[mDNS] Server App available at http://factorpos.local:${getServerAppPort()}  (IP fallback: http://${ip}:${getServerAppPort()})`,
     );
   } catch (err) {
     console.warn('[mDNS] Could not start Bonjour:', err);
@@ -1555,9 +1555,9 @@ function showAbout(): void {
       'A self-hosted, offline-first Point of Sale system.',
       'Your data stays yours.',
       '',
-      `POS URL: http://flo.local:${getServerPort()}`,
-      `KDS URL: http://flo.local:${kdsPort}`,
-      `Server App URL: http://flo.local:${serverAppPort}`,
+      `POS URL: http://factorpos.local:${getServerPort()}`,
+      `KDS URL: http://factorpos.local:${kdsPort}`,
+      `Server App URL: http://factorpos.local:${serverAppPort}`,
       '',
       `KDS IP fallback: http://${ip}:${kdsPort}`,
       `Server App IP fallback: http://${ip}:${serverAppPort}`,
@@ -1797,7 +1797,10 @@ async function initialize(): Promise<void> {
         return;
       }
       try {
-        dialog.showErrorBox('Initialization Error', `Failed to start Flo: ${fatalStartupError}`);
+        dialog.showErrorBox(
+          'Initialization Error',
+          `Failed to start FactorPOS: ${fatalStartupError}`,
+        );
       } catch (dialogError) {
         console.error('[Flo] Failed to display initialization error dialog:', dialogError);
       }

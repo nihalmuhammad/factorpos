@@ -3148,7 +3148,7 @@ async function runTests() {
       'GET /api/db/download succeeds with x-master-pin request header and no body',
     );
     assert(
-      /^attachment; filename="?flo-database-/.test(
+      /^attachment; filename="?factorpos-database-/.test(
         String(headerPinDownload.headers['content-disposition'] || ''),
       ),
       'GET /api/db/download sets attachment Content-Disposition header',
