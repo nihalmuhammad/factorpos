@@ -18,7 +18,7 @@ router.get(
       const ip = getLocalIP();
       const allIps = getAllLocalIPs();
 
-      const mdnsUrl = `http://flo.local:${kdsPort}`;
+      const mdnsUrl = `http://factorpos.local:${kdsPort}`;
       const ipUrl = `http://${ip}:${kdsPort}`;
       const qrUrl = ipUrl;
 

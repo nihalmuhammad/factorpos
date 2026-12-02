@@ -1940,6 +1940,9 @@ function hiFallbackErrors(
 
 /** Bengali translation safeguards. */
 const BN_INTENTIONAL_IDENTICAL = new Set<string>([
+  'common.appTitle', // FactorPOS brand
+  'common.brandName', // FactorPOS brand
+  'common.logoAlt', // FactorPOS brand
   'auth.emailPlaceholder',
   'dashboard.exportCsv',
   'dashboard.exportPdf',
@@ -2262,6 +2265,9 @@ function thFallbackErrors(
 
 /** Nepali translation safeguards. */
 const NE_INTENTIONAL_IDENTICAL = new Set<string>([
+  'common.appTitle', // FactorPOS brand
+  'common.brandName', // FactorPOS brand
+  'common.logoAlt', // FactorPOS brand
   'auth.emailPlaceholder',
   'dashboard.exportCsv',
   'dashboard.exportPdf',
@@ -2829,6 +2835,9 @@ function teFallbackErrors(
 
 /** Tamil translation safeguards: technical acronyms, email/IP/port examples, and pure format templates. */
 const TA_INTENTIONAL_IDENTICAL = new Set<string>([
+  'common.appTitle', // FactorPOS brand
+  'common.brandName', // FactorPOS brand
+  'common.logoAlt', // FactorPOS brand
   'auth.emailPlaceholder', // Email address example: you@business.com
   'dashboard.exportCsv', // File format label: CSV (.csv)
   'dashboard.exportPdf', // File format label: PDF (.pdf)

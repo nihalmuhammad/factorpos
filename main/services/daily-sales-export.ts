@@ -1879,7 +1879,7 @@ export function serializeDailySalesExportHtml(
   const businessName =
     (options?.businessName !== undefined
       ? options.businessName
-      : (getSettingValue('business_name') ?? '')) || 'FloCafe';
+      : (getSettingValue('business_name') ?? '')) || 'FactorPOS';
   const numberingSystem = resolvedPrefs.digits === 'latin' ? 'latn' : undefined;
 
   const fmtMoney = (amount: number | null | undefined): string => {
@@ -2395,7 +2395,7 @@ export function formatDailySalesWhatsAppMessage(
           } catch {
             return '';
           }
-        })()) || 'FloCafe';
+        })()) || 'FactorPOS';
   const numberingSystem = resolvedPrefs.digits === 'latin' ? 'latn' : undefined;
 
   const fmtMoney = (amount: number): string =>

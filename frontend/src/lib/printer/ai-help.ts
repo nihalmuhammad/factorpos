@@ -12,9 +12,7 @@ export const AI_HELP_PROVIDERS: readonly AiProvider[] = [
   { id: 'claude', label: 'Claude', url: 'https://claude.ai/new' },
 ];
 
-const TROUBLESHOOTING_URL = 'https://flopos.com/documentation/troubleshooting';
-const SUPPORT_EMAIL = 'support@flopos.com';
-const SUPPORT_WHATSAPP_URL = 'https://chat.whatsapp.com/LxHobzv6d2X81NzrVfMjzo?mode=gi_t';
+const TROUBLESHOOTING_URL = 'https://github.com/nihalmuhammad/factorpos/blob/main/docs/printers.md';
 
 async function resolveAppContext(): Promise<string> {
   try {
@@ -37,9 +35,9 @@ export async function buildPrinterDiagnosticPrompt(message: string, technicalDet
   }
   lines.push(
     '',
-    `FloCafe's printer troubleshooting guide: ${TROUBLESHOOTING_URL}`,
+    `FactorPOS printer guide: ${TROUBLESHOOTING_URL}`,
     '',
-    `Please help me diagnose and fix it. If it turns out to need FloCafe support directly, tell me to email ${SUPPORT_EMAIL} or ask in the FloCafe WhatsApp community: ${SUPPORT_WHATSAPP_URL}.`,
+    'Please help me diagnose and fix it. If it turns out to need FactorPOS support directly, tell me to send a ticket from Settings → Support in the app.',
   );
   return lines.join('\n');
 }

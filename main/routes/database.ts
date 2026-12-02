@@ -161,7 +161,7 @@ router.get('/export', requirePermission('database.manage'), (req: Request, res: 
     });
 
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-    const filename = `flo-export-${timestamp}.json`;
+    const filename = `factorpos-export-${timestamp}.json`;
 
     res.setHeader('Content-Type', 'application/json');
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
@@ -877,7 +877,7 @@ export async function handleRestoreFromPickedFile(req: Request, res: Response) {
   if (backupVersion === null) {
     return res.status(400).json({
       error:
-        'Invalid backup file: missing schema version metadata. This backup may have been created with an older version of Flo.',
+        'Invalid backup file: missing schema version metadata. This backup may have been created with an older version of FactorPOS.',
     });
   }
 
@@ -937,7 +937,7 @@ router.get(
       tempDir = fs.mkdtempSync(path.join(path.dirname(dbPath), '.flo-download-'));
       const snapshotPath = path.join(tempDir, 'flo-database.db');
       const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-      const filename = `flo-database-${timestamp}.db`;
+      const filename = `factorpos-database-${timestamp}.db`;
 
       // Download a clean checkpointed backup rather than streaming the live WAL
       // file. The temporary snapshot is independent of later restore/reset work.

@@ -417,7 +417,7 @@ export default function SetupPage() {
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background to-muted px-4 py-12">
       <div className="w-full max-w-2xl">
         <div className="text-center mb-8">
-          <img src="/logo.svg" alt="Flo" width={72} height={72} className="mx-auto mb-4" />
+          <img src="/logo.svg" alt="FactorPOS" width={72} height={72} className="mx-auto mb-4" />
           <h1 className="text-3xl font-bold">{t('welcome')}</h1>
           <p className="text-muted-foreground mt-2">{t('tagline')}</p>
         </div>
@@ -925,7 +925,7 @@ export default function SetupPage() {
                     <span>
                       {t('termsIntro')}{' '}
                       <a
-                        href="https://flopos.com/terms"
+                        href="https://github.com/nihalmuhammad/factorpos/blob/main/LICENSE"
                         target="_blank"
                         rel="noopener noreferrer"
                         className="text-primary underline"
@@ -934,7 +934,7 @@ export default function SetupPage() {
                       </a>
                       ,{' '}
                       <a
-                        href="https://flopos.com/privacy"
+                        href="https://github.com/nihalmuhammad/factorpos#offline-first-by-design"
                         target="_blank"
                         rel="noopener noreferrer"
                         className="text-primary underline"
@@ -943,7 +943,7 @@ export default function SetupPage() {
                       </a>
                       , {t('termsAnd')}{' '}
                       <a
-                        href="https://flopos.com/disclaimer"
+                        href="https://github.com/nihalmuhammad/factorpos/blob/main/LICENSE"
                         target="_blank"
                         rel="noopener noreferrer"
                         className="text-primary underline"
