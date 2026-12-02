@@ -124,7 +124,7 @@ async function main() {
   setSetting(db, 'timezone', 'Asia/Riyadh');
   setSetting(db, 'taxes_enabled', 'true');
   setSetting(db, 'business_name', 'Fiscal Test Shop');
-  setSetting(db, 'business_address', 'Prince Naif Rd, Hofuf');
+  setSetting(db, 'business_address', 'King Fahd Rd, Riyadh');
   setSetting(db, 'tax_registration_number', '399999999900003');
   installAndActivateTestTaxPack(db, saudiVatPack);
   const { authHeader: ownerAuth } = seedOwnerUser(db);
@@ -271,11 +271,11 @@ async function main() {
       );
       for (const [key, value] of Object.entries({
         zatca_seller_crn: '1010010000',
-        zatca_seller_street: 'Prince Naif Road',
+        zatca_seller_street: 'King Fahd Road',
         zatca_seller_building_number: '2322',
-        zatca_seller_district: 'Al Khalidiyah',
-        zatca_seller_city: 'Al Ahsa',
-        zatca_seller_postal_code: '36361',
+        zatca_seller_district: 'Al Olaya',
+        zatca_seller_city: 'Riyadh',
+        zatca_seller_postal_code: '12211',
       }))
         setSetting(db, key, value);
       assertEqualOrThrow(documents().length, 0, 'refused payments recorded nothing');

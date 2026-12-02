@@ -3138,13 +3138,7 @@
     "urgencyLow": "कमी - प्रश्न किंवा अभिप्राय",
     "urgencyNormal": "सामान्य - कामावर परिणाम झाला आहे",
     "urgencyUrgent": "अतितातडीचे - कामकाज करणे अशक्य",
-    "version": "आवृत्ती",
-    "emailLogHint": "अलीकडील POS लॉग जोडून FactorPOS सपोर्टला उद्देशून तुमचे ईमेल ॲप उघडते. पाठवण्यापूर्वी तपासा.",
-    "emailLogFailed": "ईमेल मसुदा उघडता आला नाही",
-    "emailLogButton": "त्रुटी लॉग ईमेल करा",
-    "emailLogTitle": "POS त्रुटी लॉग ईमेल करा",
-    "emailLogOpened": "ईमेल मसुदा उघडला — तपासा आणि पाठवा दाबा",
-    "emailLogOpening": "ईमेल उघडत आहे…"
+    "version": "आवृत्ती"
   },
   "tables": {
     "allFloors": "सर्व मजले",

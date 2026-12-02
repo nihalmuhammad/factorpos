@@ -3138,13 +3138,7 @@
     "urgencyLow": "低 - 質問またはフィードバック",
     "urgencyNormal": "通常 - 業務に影響あり",
     "urgencyUrgent": "緊急 - 営業できない",
-    "version": "バージョン",
-    "emailLogHint": "最新の POS ログを添付し、FactorPOS サポート宛てにメールアプリを開きます。送信前に内容を確認してください。",
-    "emailLogFailed": "メールの下書きを開けませんでした",
-    "emailLogButton": "エラーログをメールで送信",
-    "emailLogTitle": "POS のエラーログをメールで送信",
-    "emailLogOpened": "メールの下書きを開きました — 確認して送信を押してください",
-    "emailLogOpening": "メールを開いています…"
+    "version": "バージョン"
   },
   "tables": {
     "allFloors": "すべてのフロア",

@@ -3138,13 +3138,7 @@
     "urgencyLow": "Thấp - câu hỏi hoặc phản hồi",
     "urgencyNormal": "Bình thường - công việc bị ảnh hưởng",
     "urgencyUrgent": "Khẩn cấp - không thể hoạt động",
-    "version": "Phiên bản",
-    "emailLogHint": "Mở ứng dụng email với nhật ký POS gần đây được đính kèm và gửi tới bộ phận hỗ trợ FactorPOS. Hãy xem lại trước khi gửi.",
-    "emailLogFailed": "Không thể mở bản nháp email",
-    "emailLogButton": "Gửi nhật ký lỗi qua email",
-    "emailLogTitle": "Gửi nhật ký lỗi POS qua email",
-    "emailLogOpened": "Đã mở bản nháp email — xem lại rồi nhấn Gửi",
-    "emailLogOpening": "Đang mở email…"
+    "version": "Phiên bản"
   },
   "tables": {
     "allFloors": "Tất cả khu vực",

@@ -63,10 +63,6 @@ user chooses to attach a log, recent application-log text may also be included;
 logs can contain technical identifiers and error context. Users should review
 support content before submitting it.
 
-The **Email Error Log** action creates a draft in the computer's configured mail
-application. FactorPOS does not send that draft automatically. The user decides
-whether to send it.
-
 ### Google Drive backup
 
 If the shop connects Google Drive and enables off-device backup, FactorPOS
@@ -129,5 +125,5 @@ describes that release's behavior.
 ## Contact
 
 Questions about the FactorPOS project's privacy practices may be sent to
-[rasheedrestaurants@gmail.com](mailto:rasheedrestaurants@gmail.com). Questions
+[factorspacesllc@gmail.com](mailto:factorspacesllc@gmail.com). Questions
 about records entered by a particular shop should be directed to that shop.

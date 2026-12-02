@@ -62,7 +62,6 @@ const LOG_TAIL_MAX_BYTES = 200_000;
 const LOG_TAIL_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 // Matches electron-log's default line prefix, e.g. "[2026-09-13 10:15:30.123] [info] ...".
 const LOG_LINE_TIMESTAMP_RE = /^\[(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})/;
-const ERROR_LOG_RECIPIENT = 'rasheedrestaurants@gmail.com';
 
 function readRecentLogTail(): { text: string; truncated: boolean } {
   const logFilePath = log.transports.file.getFile().path;
@@ -88,47 +87,6 @@ function readRecentLogTail(): { text: string; truncated: boolean } {
     text: overCap ? buffer.subarray(-LOG_TAIL_MAX_BYTES).toString('utf8') : sanitizedText,
     truncated: overCap || cutIndex > 0,
   };
-}
-
-function wrapBase64(value: string): string {
-  return value.match(/.{1,76}/g)?.join('\r\n') ?? '';
-}
-
-function createErrorLogEmailDraft(logText: string): string {
-  const boundary = `factorpos-${randomUUID()}`;
-  const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-  const subject = `FactorPOS error log ${app.getVersion()}`;
-  const body = [
-    'Please review the attached FactorPOS error log.',
-    '',
-    `App version: ${app.getVersion()}`,
-    `Platform: ${process.platform}`,
-    `Generated: ${new Date().toISOString()}`,
-  ].join('\r\n');
-  const eml = [
-    `To: ${ERROR_LOG_RECIPIENT}`,
-    `Subject: ${subject}`,
-    'MIME-Version: 1.0',
-    `Content-Type: multipart/mixed; boundary="${boundary}"`,
-    '',
-    `--${boundary}`,
-    'Content-Type: text/plain; charset="UTF-8"',
-    'Content-Transfer-Encoding: 8bit',
-    '',
-    body,
-    '',
-    `--${boundary}`,
-    'Content-Type: text/plain; name="main.log"',
-    'Content-Transfer-Encoding: base64',
-    'Content-Disposition: attachment; filename="main.log"',
-    '',
-    wrapBase64(Buffer.from(logText, 'utf8').toString('base64')),
-    `--${boundary}--`,
-    '',
-  ].join('\r\n');
-  const draftPath = path.join(app.getPath('temp'), `factorpos-error-log-${timestamp}.eml`);
-  fs.writeFileSync(draftPath, eml, { encoding: 'utf8', mode: 0o600 });
-  return draftPath;
 }
 
 // Settings keys exposed via Electron IPC; writes require `settings.manage`
@@ -743,18 +701,6 @@ export function registerIpcHandlers(
       return readRecentLogTail();
     } catch (error: unknown) {
       return { error: getErrorMessage(error) };
-    }
-  });
-
-  // FactorPOS: opens a local email draft with the recent (sanitized) log attached.
-  handle('email-error-log', async () => {
-    try {
-      const { text } = readRecentLogTail();
-      const draftPath = createErrorLogEmailDraft(text);
-      const openError = await shell.openPath(draftPath);
-      return openError ? { success: false, error: openError } : { success: true };
-    } catch (error: unknown) {
-      return { success: false, error: getErrorMessage(error) };
     }
   });
 

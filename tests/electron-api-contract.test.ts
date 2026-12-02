@@ -84,7 +84,6 @@ async function run(): Promise<void> {
       'dbHealthCheck',
       'dbInitialize',
       'downloadUpdate',
-      'emailErrorLog',
       'getAppInfo',
       'getApplicationMenu',
       'getAutoUpdateCheck',

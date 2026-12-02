@@ -3138,13 +3138,7 @@
     "urgencyLow": "Ƙarami — tambaya ko shawara",
     "urgencyNormal": "Matsakaici — yana shafar aiki",
     "urgencyUrgent": "Gaggawa — ba a iya aiki kwata-kwata",
-    "version": "Siga",
-    "emailLogHint": "Yana buɗe manhajar imel ɗinka tare da rajistar POS ta kwanan nan a haɗe, an tura zuwa tallafin FactorPOS. Duba shi kafin aikawa.",
-    "emailLogFailed": "Ba a iya buɗe daftarin imel ba",
-    "emailLogButton": "Aika rajistar kuskure ta imel",
-    "emailLogTitle": "Aika rajistar kuskuren POS ta imel",
-    "emailLogOpened": "An buɗe daftarin imel — duba shi sannan danna Aika",
-    "emailLogOpening": "Ana buɗe imel…"
+    "version": "Siga"
   },
   "tables": {
     "allFloors": "Duk hawa",

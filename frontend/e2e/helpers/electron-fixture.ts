@@ -153,7 +153,6 @@ export async function injectElectronFixture(
       openWhatsAppShare: async () => result,
       getAppInfo: async () => appInfo,
       getLogTail: async () => ({ text: '', truncated: false }),
-      emailErrorLog: async () => result,
       getPrinters: async () => [],
       rasterizePrintDocument: async () => ({ ok: false, error: 'fixture' }),
       rasterizeKotDocument: async () => ({ ok: false, error: 'fixture' }),

@@ -3138,13 +3138,7 @@
     "urgencyLow": "Low — question or feedback",
     "urgencyNormal": "Normal — work is affected",
     "urgencyUrgent": "Urgent — unable to operate",
-    "version": "Version",
-    "emailLogHint": "Opens your email app with the recent POS log attached and addressed to FactorPOS support. Review it before sending.",
-    "emailLogFailed": "Could not open an email draft",
-    "emailLogButton": "Email Error Log",
-    "emailLogTitle": "Email the POS error log",
-    "emailLogOpened": "Email draft opened — review it and press Send",
-    "emailLogOpening": "Opening email…"
+    "version": "Version"
   },
   "tables": {
     "allFloors": "All floors",

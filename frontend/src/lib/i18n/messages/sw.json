@@ -3138,13 +3138,7 @@
     "urgencyLow": "Wa chini — swali au maoni",
     "urgencyNormal": "Wa kawaida — kazi imeathirika",
     "urgencyUrgent": "Wa dharura — haiwezekani kufanya kazi",
-    "version": "Toleo",
-    "emailLogHint": "Hufungua programu yako ya barua pepe ikiwa na kumbukumbu ya hivi karibuni ya POS iliyoambatishwa na kuelekezwa kwa usaidizi wa FactorPOS. Ikague kabla ya kutuma.",
-    "emailLogFailed": "Imeshindwa kufungua rasimu ya barua pepe",
-    "emailLogButton": "Tuma kumbukumbu ya hitilafu kwa barua pepe",
-    "emailLogTitle": "Tuma kumbukumbu ya hitilafu za POS kwa barua pepe",
-    "emailLogOpened": "Rasimu ya barua pepe imefunguliwa — ikague kisha bonyeza Tuma",
-    "emailLogOpening": "Inafungua barua pepe…"
+    "version": "Toleo"
   },
   "tables": {
     "allFloors": "Sakafu zote",

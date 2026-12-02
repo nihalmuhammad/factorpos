@@ -104,7 +104,6 @@ contextBridge.exposeInMainWorld('electronAPI', {
       : ipcRenderer.invoke('updates:set-auto-check', enabled);
   },
   restartAndInstall: (pin?: string) => ipcRenderer.invoke('restart-and-install', pin),
-  emailErrorLog: () => ipcRenderer.invoke('email-error-log'),
   onUpdateStatus: (callback: (status: unknown) => void) => {
     const handler = (_event: unknown, status: unknown) => callback(status);
     ipcRenderer.on('update-status', handler);

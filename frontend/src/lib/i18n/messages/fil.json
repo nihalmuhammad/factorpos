@@ -3138,13 +3138,7 @@
     "urgencyLow": "Mababa — tanong o feedback",
     "urgencyNormal": "Normal — apektado ang trabaho",
     "urgencyUrgent": "Kagyat — hindi makapag-operate",
-    "version": "Bersyon",
-    "emailLogHint": "Binubuksan ang email app na may kalakip na kamakailang POS log. Suriin bago ipadala.",
-    "emailLogFailed": "Hindi mabuksan ang email draft",
-    "emailLogButton": "I-email ang Error Log",
-    "emailLogTitle": "I-email ang POS error log",
-    "emailLogOpened": "Nabuksan ang email draft — suriin at ipadala",
-    "emailLogOpening": "Binubuksan ang email…"
+    "version": "Bersyon"
   },
   "tables": {
     "allFloors": "Lahat ng palapag",

@@ -3138,13 +3138,7 @@
     "urgencyLow": "低 — 问题或反馈",
     "urgencyNormal": "中 — 影响工作",
     "urgencyUrgent": "紧急 — 无法运营",
-    "version": "版本",
-    "emailLogHint": "打开您的邮件应用，附上最近的 POS 日志并发送给 FactorPOS 支持团队。发送前请检查。",
-    "emailLogFailed": "无法打开邮件草稿",
-    "emailLogButton": "通过邮件发送错误日志",
-    "emailLogTitle": "通过邮件发送 POS 错误日志",
-    "emailLogOpened": "邮件草稿已打开 — 请检查后点击发送",
-    "emailLogOpening": "正在打开邮件…"
+    "version": "版本"
   },
   "tables": {
     "allFloors": "全部楼层",
