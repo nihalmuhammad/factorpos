@@ -3138,13 +3138,7 @@
     "urgencyLow": "Niedrig – Frage oder Feedback",
     "urgencyNormal": "Normal – Arbeit ist beeinträchtigt",
     "urgencyUrgent": "Dringend – Betrieb nicht möglich",
-    "version": "Version",
-    "emailLogHint": "Öffnet Ihre E-Mail-App mit dem aktuellen POS-Protokoll als Anhang. Vor dem Senden prüfen.",
-    "emailLogFailed": "E-Mail-Entwurf konnte nicht geöffnet werden",
-    "emailLogButton": "Fehlerprotokoll senden",
-    "emailLogTitle": "POS-Fehlerprotokoll per E-Mail senden",
-    "emailLogOpened": "E-Mail-Entwurf geöffnet — prüfen und senden",
-    "emailLogOpening": "E-Mail wird geöffnet…"
+    "version": "Version"
   },
   "tables": {
     "allFloors": "Alle Etagen",

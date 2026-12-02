@@ -10,7 +10,6 @@ type BuildIdentity = {
   posthog_host?: string | null;
   support_ticket_url?: string | null;
   support_ticket_secret?: string | null;
-  error_log_email?: string | null;
 };
 
 export function resolveBuildIdentity(metadata: unknown, packaged: boolean): string {
@@ -79,27 +78,6 @@ export function getBuildIdentity(): string {
     return resolveBuildIdentity(readMetadata(), true);
   } catch {
     return 'unknown';
-  }
-}
-
-/**
- * FactorPOS: where Email Error Log drafts are addressed. A release workflow stamps it from
- * the FACTORPOS_ERROR_LOG_EMAIL repository secret, so no address lives in this public
- * repository. Without one the draft opens with an empty To line.
- */
-export function resolveBuildErrorLogEmail(metadata: unknown): string | undefined {
-  if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) return undefined;
-  const value = (metadata as Partial<BuildIdentity>).error_log_email;
-  const text = typeof value === 'string' ? value.trim() : '';
-  // One plain address only: it goes into a mail header.
-  return /^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;"]+$/.test(text) ? text : undefined;
-}
-
-export function readBuildErrorLogEmail(): string | undefined {
-  try {
-    return resolveBuildErrorLogEmail(readMetadata());
-  } catch {
-    return undefined;
   }
 }
 

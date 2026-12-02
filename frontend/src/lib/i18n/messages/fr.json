@@ -3138,13 +3138,7 @@
     "urgencyLow": "Faible - question ou commentaire",
     "urgencyNormal": "Normale - le travail est affecté",
     "urgencyUrgent": "Urgente - activité impossible",
-    "version": "Version",
-    "emailLogHint": "Ouvre votre messagerie avec le journal POS récent en pièce jointe. Vérifiez-le avant l’envoi.",
-    "emailLogFailed": "Impossible d’ouvrir le brouillon",
-    "emailLogButton": "Envoyer le journal d’erreurs",
-    "emailLogTitle": "Envoyer le journal d’erreurs du POS",
-    "emailLogOpened": "Brouillon ouvert — vérifiez-le puis envoyez-le",
-    "emailLogOpening": "Ouverture de l’e-mail…"
+    "version": "Version"
   },
   "tables": {
     "allFloors": "Tous les étages",

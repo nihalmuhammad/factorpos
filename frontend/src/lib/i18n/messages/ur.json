@@ -3138,13 +3138,7 @@
     "urgencyLow": "کم — سوال یا رائے",
     "urgencyNormal": "عام — کام متاثر ہے",
     "urgencyUrgent": "فوری — کام نہیں چل سکتا",
-    "version": "ورژن",
-    "emailLogHint": "حالیہ POS لاگ منسلک کر کے FactorPOS سپورٹ کے پتے کے ساتھ آپ کی ای میل ایپ کھولتا ہے۔ بھیجنے سے پہلے جانچ لیں۔",
-    "emailLogFailed": "ای میل مسودہ نہیں کھل سکا",
-    "emailLogButton": "خرابی لاگ ای میل کریں",
-    "emailLogTitle": "POS خرابی لاگ ای میل کریں",
-    "emailLogOpened": "ای میل مسودہ کھل گیا — جانچیں اور بھیجیں دبائیں",
-    "emailLogOpening": "ای میل کھولی جا رہی ہے…"
+    "version": "ورژن"
   },
   "tables": {
     "allFloors": "تمام تالابیں",

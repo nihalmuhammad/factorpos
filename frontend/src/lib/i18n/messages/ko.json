@@ -3138,13 +3138,7 @@
     "urgencyLow": "낮음 - 질문 또는 의견",
     "urgencyNormal": "보통 - 업무에 영향",
     "urgencyUrgent": "긴급 - 운영 불가",
-    "version": "버전",
-    "emailLogHint": "최근 POS 로그를 첨부하고 FactorPOS 지원팀 앞으로 이메일 앱을 엽니다. 보내기 전에 확인하세요.",
-    "emailLogFailed": "이메일 초안을 열 수 없습니다",
-    "emailLogButton": "오류 로그 이메일 보내기",
-    "emailLogTitle": "POS 오류 로그 이메일로 보내기",
-    "emailLogOpened": "이메일 초안을 열었습니다 — 확인 후 보내기를 누르세요",
-    "emailLogOpening": "이메일 여는 중…"
+    "version": "버전"
   },
   "tables": {
     "allFloors": "모든 홀",

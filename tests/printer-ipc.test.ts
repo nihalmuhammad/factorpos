@@ -159,16 +159,8 @@ async function run(): Promise<void> {
     const getPrinters = registered.get('get-printers');
     assert.ok(getPrinters, 'get-printers IPC handler is registered');
 
-    // FactorPOS: Email Error Log opens a local EML draft with the log attached.
-    const emailErrorLog = registered.get('email-error-log');
-    assert.ok(emailErrorLog, 'email-error-log IPC handler is registered');
-    const emailResult = await emailErrorLog!(trustedSender);
-    assert.deepEqual(emailResult, { success: true }, 'email-error-log opens a local mail draft');
-    assert.ok(openedDraftPath.endsWith('.eml'), 'email-error-log opens an EML draft');
-    const emailDraft = fs.readFileSync(openedDraftPath, 'utf8');
-    // No recipient lives in the code: unpackaged test builds address no one.
-    assert.match(emailDraft, /^To: \r$/m);
-    assert.match(emailDraft, /Content-Disposition: attachment; filename="main\.log"/);
+    // FactorPOS: Email Error Log was removed; support tickets carry the log instead.
+    assert.equal(registered.get('email-error-log'), undefined, 'no email-error-log handler');
 
     // Writing a printer is a permission-gated HTTP route (printers.manage).
     // The IPC channel that bypassed that gate is removed, not locked down, so

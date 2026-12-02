@@ -3138,13 +3138,7 @@
     "urgencyLow": "Düşük — soru veya geri bildirim",
     "urgencyNormal": "Normal — operasyon etkileniyor",
     "urgencyUrgent": "Acil — satış yapılamıyor",
-    "version": "FactorPOS Sürümü",
-    "emailLogHint": "Son POS günlüğü ekli olarak e-posta uygulamanızı açar. Göndermeden önce inceleyin.",
-    "emailLogFailed": "E-posta taslağı açılamadı",
-    "emailLogButton": "Hata Günlüğünü E-postala",
-    "emailLogTitle": "POS hata günlüğünü e-postala",
-    "emailLogOpened": "E-posta taslağı açıldı — inceleyip gönderin",
-    "emailLogOpening": "E-posta açılıyor…"
+    "version": "FactorPOS Sürümü"
   },
   "tables": {
     "allFloors": "Tüm katlar",

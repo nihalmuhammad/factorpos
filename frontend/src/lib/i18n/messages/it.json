@@ -3138,13 +3138,7 @@
     "urgencyLow": "Bassa — domanda o feedback",
     "urgencyNormal": "Normale — il lavoro è influenzato",
     "urgencyUrgent": "Urgente — impossibile operare",
-    "version": "Versione",
-    "emailLogHint": "Apre l'app email con il log recente del POS allegato e indirizzato al supporto FactorPOS. Controllalo prima di inviarlo.",
-    "emailLogFailed": "Impossibile aprire una bozza email",
-    "emailLogButton": "Invia log errori via email",
-    "emailLogTitle": "Invia via email il log errori del POS",
-    "emailLogOpened": "Bozza email aperta — controllala e premi Invia",
-    "emailLogOpening": "Apertura email…"
+    "version": "Versione"
   },
   "tables": {
     "allFloors": "Tutti i piani",

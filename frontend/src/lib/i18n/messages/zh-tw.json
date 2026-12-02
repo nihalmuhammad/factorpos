@@ -3138,13 +3138,7 @@
     "urgencyLow": "低 — 問題或回饋",
     "urgencyNormal": "中 — 影響工作",
     "urgencyUrgent": "緊急 — 無法運營",
-    "version": "版本",
-    "emailLogHint": "開啟您的電子郵件 App，附上最近的 POS 記錄並寄給 FactorPOS 支援團隊。傳送前請先檢查。",
-    "emailLogFailed": "無法開啟電子郵件草稿",
-    "emailLogButton": "以電子郵件傳送錯誤記錄",
-    "emailLogTitle": "以電子郵件傳送 POS 錯誤記錄",
-    "emailLogOpened": "已開啟電子郵件草稿 — 請檢查後按傳送",
-    "emailLogOpening": "正在開啟電子郵件…"
+    "version": "版本"
   },
   "tables": {
     "allFloors": "全部樓層",

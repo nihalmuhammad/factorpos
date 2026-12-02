@@ -55,7 +55,6 @@ import {
 import { readPostHogBootstrap } from './services/posthog';
 import { MAX_PDF_HTML_BYTES, renderHtmlToPdfBuffer } from './services/html-to-pdf';
 import { sanitizeLogTail } from './lib/log-sanitizer';
-import { readBuildErrorLogEmail } from './services/build-identity';
 
 // Cap on the log content attached to a support ticket (most recent bytes only).
 const LOG_TAIL_MAX_BYTES = 200_000;
@@ -88,50 +87,6 @@ function readRecentLogTail(): { text: string; truncated: boolean } {
     text: overCap ? buffer.subarray(-LOG_TAIL_MAX_BYTES).toString('utf8') : sanitizedText,
     truncated: overCap || cutIndex > 0,
   };
-}
-
-function wrapBase64(value: string): string {
-  return value.match(/.{1,76}/g)?.join('\r\n') ?? '';
-}
-
-function createErrorLogEmailDraft(logText: string): string {
-  const boundary = `factorpos-${randomUUID()}`;
-  const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-  const subject = `FactorPOS error log ${app.getVersion()}`;
-  const body = [
-    'Please review the attached FactorPOS error log.',
-    '',
-    `App version: ${app.getVersion()}`,
-    `Platform: ${process.platform}`,
-    `Generated: ${new Date().toISOString()}`,
-  ].join('\r\n');
-  // The recipient comes from the build (FACTORPOS_ERROR_LOG_EMAIL); without one the mail
-  // app asks who to send it to.
-  const recipient = readBuildErrorLogEmail();
-  const eml = [
-    `To: ${recipient ?? ''}`,
-    `Subject: ${subject}`,
-    'MIME-Version: 1.0',
-    `Content-Type: multipart/mixed; boundary="${boundary}"`,
-    '',
-    `--${boundary}`,
-    'Content-Type: text/plain; charset="UTF-8"',
-    'Content-Transfer-Encoding: 8bit',
-    '',
-    body,
-    '',
-    `--${boundary}`,
-    'Content-Type: text/plain; name="main.log"',
-    'Content-Transfer-Encoding: base64',
-    'Content-Disposition: attachment; filename="main.log"',
-    '',
-    wrapBase64(Buffer.from(logText, 'utf8').toString('base64')),
-    `--${boundary}--`,
-    '',
-  ].join('\r\n');
-  const draftPath = path.join(app.getPath('temp'), `factorpos-error-log-${timestamp}.eml`);
-  fs.writeFileSync(draftPath, eml, { encoding: 'utf8', mode: 0o600 });
-  return draftPath;
 }
 
 // Settings keys exposed via Electron IPC; writes require `settings.manage`
@@ -746,18 +701,6 @@ export function registerIpcHandlers(
       return readRecentLogTail();
     } catch (error: unknown) {
       return { error: getErrorMessage(error) };
-    }
-  });
-
-  // FactorPOS: opens a local email draft with the recent (sanitized) log attached.
-  handle('email-error-log', async () => {
-    try {
-      const { text } = readRecentLogTail();
-      const draftPath = createErrorLogEmailDraft(text);
-      const openError = await shell.openPath(draftPath);
-      return openError ? { success: false, error: openError } : { success: true };
-    } catch (error: unknown) {
-      return { success: false, error: getErrorMessage(error) };
     }
   });
 

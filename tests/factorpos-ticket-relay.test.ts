@@ -340,32 +340,6 @@ async function main() {
     });
     assertEqualOrThrow(statusRes.status, 200, 'the Support screen status route answers');
     assertEqualOrThrow(statusRes.data.support_code, 'FP-TEST-1', 'and shows the support code');
-
-    console.log('\n─── Email Error Log recipient comes from the build ───');
-    {
-      const { resolveBuildErrorLogEmail } = require('../main/services/build-identity');
-      assertEqualOrThrow(
-        resolveBuildErrorLogEmail({ error_log_email: ' owner@example.com ' }),
-        'owner@example.com',
-        'the stamped address is used',
-      );
-      assertEqualOrThrow(
-        resolveBuildErrorLogEmail({}),
-        undefined,
-        'no address without a build one',
-      );
-      assertEqualOrThrow(resolveBuildErrorLogEmail(null), undefined, 'no build file, no address');
-      assertEqualOrThrow(
-        resolveBuildErrorLogEmail({ error_log_email: 'a@b.com\r\nBcc: x@y.com' }),
-        undefined,
-        'a value that would add mail headers is refused',
-      );
-      assertEqualOrThrow(
-        resolveBuildErrorLogEmail({ error_log_email: 'a@b.com, c@d.com' }),
-        undefined,
-        'only one plain address',
-      );
-    }
   } finally {
     server.close();
     closeDatabase();

@@ -231,7 +231,6 @@ test('browser Electron fixture exposes the complete renderer API and explicit in
     'dbHealthCheck',
     'dbInitialize',
     'downloadUpdate',
-    'emailErrorLog',
     'getAppInfo',
     'getApplicationMenu',
     'getAutoUpdateCheck',

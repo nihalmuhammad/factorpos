@@ -3138,13 +3138,7 @@
     "urgencyLow": "Baja — consulta o comentario",
     "urgencyNormal": "Normal — afecta el trabajo",
     "urgencyUrgent": "Urgente — no se puede operar",
-    "version": "Versión",
-    "emailLogHint": "Abre su aplicación de correo con el registro reciente del POS adjunto. Revíselo antes de enviarlo.",
-    "emailLogFailed": "No se pudo abrir el borrador de correo",
-    "emailLogButton": "Enviar registro de errores",
-    "emailLogTitle": "Enviar por correo el registro de errores",
-    "emailLogOpened": "Borrador abierto — revíselo y pulse Enviar",
-    "emailLogOpening": "Abriendo correo…"
+    "version": "Versión"
   },
   "tables": {
     "allFloors": "Todos los pisos",
