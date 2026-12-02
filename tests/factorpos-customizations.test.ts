@@ -326,12 +326,25 @@ test('Windows prints reuse the compiled print helper', () => {
   );
 });
 
-test('ZATCA onboarding stays mounted, simulation-only, with keys in secure storage', () => {
+test('ZATCA onboarding stays mounted; going live is confirmed, one way, with its own chain', () => {
   assert.match(read('main/routes/index.ts'), /app\.use\('\/api\/zatca', zatcaRoutes\)/);
   const routes = read('main/routes/zatca.ts');
-  assert.match(routes, /environment: 'simulation',/, 'onboarding runs against simulation only');
-  assert.match(routes, /zatca_production_not_enabled/, 'production issuance stays refused');
+  assert.match(routes, /zatca_live_confirm_required/, 'going live needs an explicit confirmation');
+  assert.match(routes, /zatca_live_cannot_go_back/, 'a live till never returns to simulation');
+  assert.match(routes, /FATOORA_BASE_URL\.production/, 'production onboarding uses the core API');
+  const fiscal = read('main/services/zatca-fiscal.ts');
+  assert.match(
+    fiscal,
+    /WHERE environment = \? ORDER BY counter DESC LIMIT 1/,
+    'PIH per environment',
+  );
+  assert.match(
+    fiscal,
+    /zatca_original_invoice_other_environment/,
+    'no live credit note for a simulation sale',
+  );
   assert.match(read('main/db.ts'), /'2026-11-24-zatca-onboarding'/);
+  assert.match(read('main/db.ts'), /'2026-12-02-zatca-chain-per-environment'/);
   assert.match(
     read('main/services/zatca/credentials.ts'),
     /environment === 'simulation' && process\.env\.FACTORPOS_ZATCA_PLAIN_TEST_KEYS === '1'/,

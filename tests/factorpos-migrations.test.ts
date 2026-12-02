@@ -252,6 +252,183 @@ function main() {
     closeDatabase();
   }
 
+  // ZATCA: a database from the simulation-only builds (one shared counter) gets one invoice
+  // chain per environment, keeping every simulation document, its reporting job and the
+  // freeze rules.
+  {
+    freshDir('zatca-chain');
+    initDatabase();
+    let db = getDatabase();
+    db.pragma('foreign_keys = OFF');
+    db.exec(`
+      DROP TABLE zatca_reporting_jobs;
+      DROP TABLE zatca_fiscal_documents;
+      DROP TABLE zatca_fiscal_sequence;
+      CREATE TABLE zatca_fiscal_sequence (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        last_counter INTEGER NOT NULL DEFAULT 0 CHECK (last_counter >= 0)
+      );
+      INSERT INTO zatca_fiscal_sequence (id, last_counter) VALUES (1, 2);
+      CREATE TABLE zatca_fiscal_documents (
+        id TEXT PRIMARY KEY,
+        document_type TEXT NOT NULL
+          CHECK (document_type IN ('simplified_invoice', 'simplified_credit_note')),
+        bill_id INTEGER NOT NULL REFERENCES bills(id),
+        refund_id INTEGER UNIQUE REFERENCES refunds(id),
+        original_document_id TEXT REFERENCES zatca_fiscal_documents(id),
+        counter INTEGER NOT NULL UNIQUE CHECK (counter > 0),
+        environment TEXT NOT NULL CHECK (environment IN ('simulation', 'production')),
+        status TEXT NOT NULL DEFAULT 'recorded' CHECK (status IN ('recorded', 'signed', 'review')),
+        total_with_vat_minor INTEGER NOT NULL,
+        vat_minor INTEGER NOT NULL,
+        currency TEXT NOT NULL,
+        issued_at TEXT NOT NULL,
+        snapshot_json TEXT NOT NULL,
+        signed_xml TEXT,
+        invoice_hash TEXT,
+        previous_invoice_hash TEXT,
+        qr_payload TEXT,
+        created_at TEXT NOT NULL,
+        signed_at TEXT,
+        CHECK ((document_type = 'simplified_invoice' AND refund_id IS NULL AND original_document_id IS NULL)
+          OR (document_type = 'simplified_credit_note' AND refund_id IS NOT NULL AND original_document_id IS NOT NULL))
+      );
+      CREATE TRIGGER zatca_fiscal_sequence_forward_only BEFORE UPDATE ON zatca_fiscal_sequence
+        WHEN NEW.last_counter < OLD.last_counter
+        BEGIN SELECT RAISE(ABORT, 'ZATCA invoice counter cannot go backwards'); END;
+      CREATE TABLE zatca_reporting_jobs (
+        document_id TEXT PRIMARY KEY REFERENCES zatca_fiscal_documents(id),
+        status TEXT NOT NULL CHECK (status IN ('pending', 'reported', 'warning', 'rejected', 'review')),
+        attempt_count INTEGER NOT NULL DEFAULT 0,
+        next_attempt_at TEXT,
+        response_json TEXT,
+        reviewed_at TEXT,
+        reviewed_by TEXT,
+        updated_at TEXT NOT NULL
+      );
+      INSERT INTO zatca_fiscal_documents (id, document_type, bill_id, counter, environment, status,
+        total_with_vat_minor, vat_minor, currency, issued_at, snapshot_json, signed_xml, invoice_hash,
+        previous_invoice_hash, qr_payload, created_at, signed_at)
+      VALUES
+        ('sim-1', 'simplified_invoice', 101, 1, 'simulation', 'signed', 1150, 150, 'SAR',
+         '2026-12-01 10:00:00', '{}', '<Invoice/>', 'hash-1', 'base-pih', 'qr-1',
+         '2026-12-01 10:00:00', '2026-12-01 10:00:00'),
+        ('sim-2', 'simplified_invoice', 102, 2, 'simulation', 'signed', 2300, 300, 'SAR',
+         '2026-12-01 11:00:00', '{}', '<Invoice/>', 'hash-2', 'hash-1', 'qr-2',
+         '2026-12-01 11:00:00', '2026-12-01 11:00:00');
+      INSERT INTO zatca_reporting_jobs (document_id, status, updated_at) VALUES
+        ('sim-1', 'reported', '2026-12-01 10:01:00'), ('sim-2', 'pending', '2026-12-01 11:00:00');
+      DELETE FROM _factorpos_migrations WHERE id = '2026-12-02-zatca-chain-per-environment';
+    `);
+    closeDatabase();
+    const backupsBefore = backups(/\.db$/).length;
+
+    initDatabase();
+    db = getDatabase();
+    assert(
+      appliedIds(db).includes('2026-12-02-zatca-chain-per-environment'),
+      'ZATCA chain migration applied to a simulation-era database',
+    );
+    assert(
+      backups(/\.db$/).length === backupsBefore + 1,
+      'a backup was taken before the ZATCA chain migration',
+    );
+    const docs = db
+      .prepare(
+        'SELECT id, counter, environment, invoice_hash, previous_invoice_hash FROM zatca_fiscal_documents ORDER BY counter',
+      )
+      .all() as any[];
+    assert(
+      JSON.stringify(docs) ===
+        JSON.stringify([
+          {
+            id: 'sim-1',
+            counter: 1,
+            environment: 'simulation',
+            invoice_hash: 'hash-1',
+            previous_invoice_hash: 'base-pih',
+          },
+          {
+            id: 'sim-2',
+            counter: 2,
+            environment: 'simulation',
+            invoice_hash: 'hash-2',
+            previous_invoice_hash: 'hash-1',
+          },
+        ]),
+      'both simulation documents kept unchanged',
+    );
+    const sequence = db
+      .prepare('SELECT environment, last_counter FROM zatca_fiscal_sequence ORDER BY environment')
+      .all() as any[];
+    assert(
+      JSON.stringify(sequence) ===
+        JSON.stringify([
+          { environment: 'production', last_counter: 0 },
+          { environment: 'simulation', last_counter: 2 },
+        ]),
+      'simulation keeps its counter (2); production starts at 0',
+    );
+    const jobs = db
+      .prepare(
+        'SELECT j.document_id, j.status FROM zatca_reporting_jobs j JOIN zatca_fiscal_documents d ON d.id = j.document_id ORDER BY d.counter',
+      )
+      .all() as any[];
+    assert(
+      jobs.length === 2 && jobs[1].status === 'pending',
+      'reporting jobs still point at their documents (the pending one still waits)',
+    );
+    const refused = (sql: string) => {
+      try {
+        db.exec(sql);
+        return false;
+      } catch {
+        return true;
+      }
+    };
+    assert(
+      refused("DELETE FROM zatca_fiscal_documents WHERE id = 'sim-1'"),
+      'documents still cannot be deleted',
+    );
+    assert(
+      refused("UPDATE zatca_fiscal_documents SET total_with_vat_minor = 1 WHERE id = 'sim-1'"),
+      'documents are still frozen',
+    );
+    assert(
+      refused("UPDATE zatca_fiscal_sequence SET last_counter = 1 WHERE environment = 'simulation'"),
+      'the counter still cannot go backwards',
+    );
+    const insertDoc = (id: string, counter: number, environment: string) =>
+      db
+        .prepare(
+          `INSERT INTO zatca_fiscal_documents (id, document_type, bill_id, counter, environment, status,
+             total_with_vat_minor, vat_minor, currency, issued_at, snapshot_json, created_at)
+           VALUES (?, 'simplified_invoice', ?, ?, ?, 'signed', 100, 13, 'SAR', 'now', '{}', 'now')`,
+        )
+        .run(id, 200 + counter, counter, environment);
+    db.pragma('foreign_keys = OFF');
+    insertDoc('live-1', 1, 'production');
+    assert(true, 'a live document can take counter 1 while simulation has counter 1');
+    let duplicate = false;
+    try {
+      insertDoc('sim-dup', 2, 'simulation');
+    } catch {
+      duplicate = true;
+    }
+    assert(duplicate, 'a counter is still unique within its environment');
+    const fkProblems = db.prepare('PRAGMA foreign_key_check(zatca_reporting_jobs)').all();
+    assert(fkProblems.length === 0, 'reporting jobs pass the foreign key check');
+    closeDatabase();
+
+    initDatabase();
+    assert(
+      (getDatabase().prepare('SELECT COUNT(*) AS n FROM zatca_fiscal_documents').get() as any).n ===
+        3,
+      'opening again does not run the chain migration twice',
+    );
+    closeDatabase();
+  }
+
   // A database newer than this build is still refused, never rewritten.
   freshDir('newer');
   initDatabase();

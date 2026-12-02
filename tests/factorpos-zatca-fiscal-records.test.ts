@@ -579,13 +579,17 @@ async function main() {
       assertEqualOrThrow(doc.vat_minor, 209, 'invoice VAT 2.09 matches the bill');
     }
 
-    console.log('\n─── Production stays blocked, and the payment rolls back ───');
+    console.log('\n─── Live without a live certificate refuses, and the payment rolls back ───');
     {
       setSetting(db, 'zatca_environment', 'production');
       const bill = await billFor([{ product_id: 'prod-tea', quantity: 2 }]);
       const countBefore = documents().length;
       const res = await pay(bill);
-      assertEqualOrThrow(res.status, 409, 'paying is refused while production is selected');
+      assertEqualOrThrow(res.status, 409, 'paying is refused without a production certificate');
+      assertOrThrow(
+        /no ZATCA signing certificate/.test(String(res.data?.error ?? '')),
+        'the refusal says the till has no live certificate',
+      );
       const after = db.prepare('SELECT payment_status FROM bills WHERE id = ?').get(bill.id) as any;
       assertOrThrow(after.payment_status !== 'paid', 'the bill did not become paid');
       assertEqualOrThrow(documents().length, countBefore, 'no document was recorded');

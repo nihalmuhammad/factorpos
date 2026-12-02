@@ -1,6 +1,8 @@
 /**
  * FactorPOS ZATCA onboarding (roadmap phase 5): seller details, OTP → compliance CSID,
  * compliance checks, production CSID, then switching simulation invoices on and selling.
+ * Then going live (roadmap phase 8): production onboarding with secure key storage, the
+ * one-way switch, a separate live invoice chain, refunds, reporting and the KOT edition.
  * FATOORA is replaced by a local server that issues test certificates for the till's key.
  *
  * Usage: node tests/run-electron-node-test.cjs tests/factorpos-zatca-onboarding.test.ts
@@ -14,6 +16,23 @@ const path = require('path');
 const http = require('http');
 const testDir = fs.mkdtempSync(path.join(os.tmpdir(), 'factorpos-zatca-onboarding-'));
 
+// Stand-in for Electron safeStorage (DPAPI on the till). Off until the production steps:
+// production keys must be encrypted, and the earlier steps prove the refusal without it.
+const fakeSafeStorage = {
+  available: false,
+  isEncryptionAvailable() {
+    return fakeSafeStorage.available;
+  },
+  encryptString(text: string): Buffer {
+    return Buffer.from(`enc:${Buffer.from(text, 'utf8').toString('base64')}`, 'utf8');
+  },
+  decryptString(data: Buffer): string {
+    const text = data.toString('utf8');
+    if (!text.startsWith('enc:')) throw new Error('not encrypted by the stand-in');
+    return Buffer.from(text.slice(4), 'base64').toString('utf8');
+  },
+};
+
 Module._load = function (request: string, parent: unknown, isMain: boolean) {
   if (request === 'electron') {
     return {
@@ -22,6 +41,7 @@ Module._load = function (request: string, parent: unknown, isMain: boolean) {
         getPath: () => testDir,
         getVersion: () => '3.14.1-test',
       },
+      safeStorage: fakeSafeStorage,
     };
   }
   return originalLoad.apply(this, arguments as any);
@@ -32,6 +52,7 @@ const {
   createApp,
   startServer,
   seedOwnerUser,
+  seedManagerUser,
   seedCategory,
   seedProduct,
   api,
@@ -47,9 +68,16 @@ require('../main/edition').setEditionForTests('zatca');
 const saudiVatPack = require('../main/tax-packs/community-saudi-arabia.json');
 const { orderRoutes } = require('../main/routes/orders');
 const { billRoutes } = require('../main/routes/bills');
+const { refundRoutes } = require('../main/routes/refunds');
 const { zatcaRoutes, setFatooraClientForTests } = require('../main/routes/zatca');
 const { createFatooraClient } = require('../main/services/zatca/fatoora');
-const { invoiceHash } = require('../main/services/zatca/signing');
+const { invoiceHash, FIRST_PREVIOUS_INVOICE_HASH } = require('../main/services/zatca/signing');
+const { signedReceiptForBill } = require('../main/services/zatca/receipt');
+const {
+  setReportingClientForTests,
+  zatcaReporting,
+} = require('../main/services/zatca/reporting-worker');
+const { setEditionForTests } = require('../main/edition');
 const { certificateForPublicKey, csrPublicKey } = require('./helpers/zatca-test-credential');
 const { execFileSync } = require('child_process');
 
@@ -112,6 +140,7 @@ function fakeFatoora() {
       requestId: '30368',
     },
     submitted: [] as Array<{ xml: string; uuid: string; invoiceHash: string }>,
+    reported: [] as Array<{ uuid: string; secret: string }>,
     calls: [] as string[],
   };
   const token = (certificate: string) => Buffer.from(certificate, 'utf8').toString('base64');
@@ -191,6 +220,18 @@ function fakeFatoora() {
           secret: state.production.secret,
         });
       }
+      if (req.url === '/invoices/reporting/single') {
+        // Records which API secret authenticated each report.
+        const basic = Buffer.from(
+          String(req.headers.authorization || '').replace(/^Basic /, ''),
+          'base64',
+        ).toString('utf8');
+        state.reported.push({ uuid: body.uuid, secret: basic.slice(basic.indexOf(':') + 1) });
+        return send(200, {
+          validationResults: { status: 'PASS', errorMessages: [], warningMessages: [] },
+          reportingStatus: 'REPORTED',
+        });
+      }
       send(404, {});
     });
   });
@@ -219,16 +260,62 @@ async function main() {
   const fatoora = fakeFatoora();
   await new Promise<void>((resolve) => fatoora.server.listen(0, '127.0.0.1', resolve));
   const fatooraUrl = `http://127.0.0.1:${fatoora.server.address().port}`;
-  setFatooraClientForTests(() => createFatooraClient(fatooraUrl));
+  const clientEnvironments: string[] = [];
+  setFatooraClientForTests((environment: string) => {
+    clientEnvironments.push(environment);
+    return createFatooraClient(fatooraUrl);
+  });
+  const reportingEnvironments: string[] = [];
+  setReportingClientForTests((environment: string) => {
+    reportingEnvironments.push(environment);
+    return createFatooraClient(fatooraUrl);
+  });
+  const { userId: managerId, authHeader: managerAuth } = seedManagerUser(db);
 
   const app = createApp({
     '/api/orders': orderRoutes,
     '/api/bills': billRoutes,
+    '/api/refunds': refundRoutes,
     '/api/zatca': zatcaRoutes,
   });
   const { baseUrl, server } = await startServer(app);
   const zatca = (route: string, method = 'GET', body?: unknown) =>
     api(baseUrl, `/api/zatca${route}`, { method, body, headers: ownerAuth });
+  /** Rings up one Mandi, generates the bill and pays it in cash. */
+  const sell = async () => {
+    const order = await api(baseUrl, '/api/orders', {
+      method: 'POST',
+      body: { type: 'takeaway', items: [{ product_id: 'prod-mandi', quantity: 1 }] },
+      headers: ownerAuth,
+    });
+    db.prepare("UPDATE order_items SET status = 'served' WHERE order_id = ?").run(
+      order.data.order.id,
+    );
+    const bill = await api(baseUrl, '/api/bills/generate', {
+      method: 'POST',
+      body: { order_id: order.data.order.id },
+      headers: ownerAuth,
+    });
+    const paid = await api(baseUrl, `/api/bills/${bill.data.bill.id}/payment`, {
+      method: 'POST',
+      body: { method: 'cash', amount: Number(bill.data.bill.total) },
+      headers: ownerAuth,
+    });
+    return { billId: bill.data.bill.id, paid };
+  };
+  const refund = (billId: number, amount: number) =>
+    api(baseUrl, '/api/refunds', {
+      method: 'POST',
+      body: {
+        bill_id: billId,
+        amount,
+        method: 'cash',
+        override_pin: '1234',
+        approver_id: managerId,
+      },
+      headers: managerAuth,
+    });
+  let simulationBillId = 0;
 
   try {
     console.log('\n─── Overview before anything is set ───');
@@ -277,10 +364,18 @@ async function main() {
       });
       assertEqualOrThrow(res.status, 409, 'simulation refused before onboarding');
       assertEqualOrThrow(res.data.code, 'zatca_not_onboarded', 'refusal code');
-      const prod = await zatca('/environment', 'PUT', {
+      const unconfirmed = await zatca('/environment', 'PUT', {
         environment: 'production',
       });
-      assertEqualOrThrow(prod.status, 409, 'production is refused');
+      assertEqualOrThrow(unconfirmed.status, 400, 'going live needs an explicit confirmation');
+      assertEqualOrThrow(unconfirmed.data.code, 'zatca_live_confirm_required', 'refusal code');
+      const prod = await zatca('/environment', 'PUT', {
+        environment: 'production',
+        confirm: true,
+      });
+      assertEqualOrThrow(prod.status, 409, 'going live is refused before onboarding');
+      const bogus = await zatca('/environment', 'PUT', { environment: 'staging' });
+      assertEqualOrThrow(bogus.status, 400, 'an unknown environment is refused');
     }
 
     console.log('\n─── Keys need secure storage outside tests ───');
@@ -438,6 +533,7 @@ async function main() {
         body: { method: 'cash', amount: Number(bill.data.bill.total) },
         headers: ownerAuth,
       });
+      simulationBillId = bill.data.bill.id;
       assertEqualOrThrow(paid.status, 200, 'sale paid');
       assertEqualOrThrow(paid.data.fiscal?.issuanceStatus, 'signed', 'invoice signed');
       const doc = db.prepare('SELECT signed_xml FROM zatca_fiscal_documents').get() as any;
@@ -467,6 +563,259 @@ async function main() {
       assertEqualOrThrow(active.n, 1, 'one active certificate after renewal');
       const all = db.prepare('SELECT COUNT(*) AS n FROM zatca_credentials').get() as any;
       assertEqualOrThrow(all.n, 2, 'the earlier certificate is kept, inactive');
+    }
+
+    // ─── Going live (roadmap phase 8) ───
+
+    console.log('\n─── Live onboarding refuses plain keys ───');
+    {
+      const calls = fatoora.state.calls.length;
+      // FACTORPOS_ZATCA_PLAIN_TEST_KEYS=1 is still set: it must not apply to production.
+      const res = await zatca('/onboarding', 'POST', { otp: '123456', environment: 'production' });
+      assertEqualOrThrow(res.status, 409, 'production onboarding refused without secure storage');
+      assertEqualOrThrow(res.data.code, 'zatca_secure_storage_unavailable', 'refusal code');
+      assertEqualOrThrow(fatoora.state.calls.length, calls, 'ZATCA was not called');
+      const bad = await zatca('/onboarding', 'POST', { otp: '123456', environment: 'live' });
+      assertEqualOrThrow(bad.status, 400, 'an unknown onboarding environment is refused');
+    }
+
+    console.log('\n─── Live onboarding with a production OTP ───');
+    let liveCertificate = '';
+    {
+      fakeSafeStorage.available = true;
+      fatoora.state.production.secret = 'live-secret';
+      const before = clientEnvironments.length;
+      const simulationCertificate = (await zatca('')).data.certificate;
+      const res = await zatca('/onboarding', 'POST', { otp: '123456', environment: 'production' });
+      assertEqualOrThrow(res.status, 200, 'production onboarding succeeds');
+      assertEqualOrThrow(
+        clientEnvironments.slice(before).join(','),
+        'production',
+        'the production FATOORA client was used',
+      );
+      assertEqualOrThrow(res.data.production.onboarding.status, 'active', 'live onboarding done');
+      assertEqualOrThrow(res.data.production.certificate.onboarded, true, 'live certificate held');
+      assertEqualOrThrow(
+        res.data.certificate.createdAt,
+        simulationCertificate.createdAt,
+        'the simulation certificate is untouched',
+      );
+      assertEqualOrThrow(res.data.environment, 'disabled', 'onboarding alone does not go live');
+      assertOrThrow(!JSON.stringify(res.data).includes('secret'), 'no secret in the response');
+      liveCertificate = fatoora.state.production.certificate;
+
+      const row = db
+        .prepare("SELECT * FROM zatca_credentials WHERE environment = 'production' AND active = 1")
+        .get() as any;
+      assertEqualOrThrow(row.key_protection, 'safe_storage', 'live key kept in secure storage');
+      assertOrThrow(!/PRIVATE KEY/.test(row.private_key), 'live private key is not stored plain');
+      assertOrThrow(row.api_secret !== 'live-secret', 'live API secret is not stored plain');
+      assertEqualOrThrow(row.certificate, liveCertificate, 'live certificate stored');
+      const onboardingRow = db
+        .prepare("SELECT * FROM zatca_onboarding WHERE environment = 'production'")
+        .get() as any;
+      assertEqualOrThrow(onboardingRow.portal, 'production', 'CSR made for the production portal');
+      const pem = Buffer.from(onboardingRow.csr, 'base64').toString('utf8');
+      const der = Buffer.from(pem.replace(/-----[^-]+-----|\s+/g, ''), 'base64').toString('latin1');
+      assertOrThrow(
+        der.includes('ZATCA-Code-Signing') && !der.includes('PREZATCA'),
+        'the CSR asks for the production certificate template',
+      );
+    }
+
+    console.log('\n─── Going live ───');
+    {
+      const unconfirmed = await zatca('/environment', 'PUT', { environment: 'production' });
+      assertEqualOrThrow(unconfirmed.status, 400, 'going live without confirmation is refused');
+      const res = await zatca('/environment', 'PUT', { environment: 'production', confirm: true });
+      assertEqualOrThrow(res.status, 200, 'went live');
+      assertEqualOrThrow(res.data.environment, 'production', 'environment is production');
+      assertOrThrow(Boolean(res.data.live_since), 'the go-live time is recorded');
+    }
+
+    console.log('\n─── Live invoices start their own chain ───');
+    let liveBillId = 0;
+    let secondLiveBillId = 0;
+    {
+      const simulationDocs = db
+        .prepare(
+          "SELECT COUNT(*) AS n FROM zatca_fiscal_documents WHERE environment = 'simulation'",
+        )
+        .get() as any;
+      assertOrThrow(simulationDocs.n >= 1, 'simulation documents exist before the first live sale');
+      const first = await sell();
+      assertEqualOrThrow(first.paid.status, 200, 'first live sale paid');
+      assertEqualOrThrow(first.paid.data.fiscal?.environment, 'production', 'bill shows live');
+      const second = await sell();
+      assertEqualOrThrow(second.paid.status, 200, 'second live sale paid');
+      liveBillId = first.billId;
+      secondLiveBillId = second.billId;
+      const live = db
+        .prepare(
+          "SELECT * FROM zatca_fiscal_documents WHERE environment = 'production' ORDER BY counter",
+        )
+        .all() as any[];
+      assertEqualOrThrow(live.length, 2, 'two live invoices');
+      assertEqualOrThrow(live[0].counter, 1, 'the first live invoice is ICV 1');
+      assertOrThrow(
+        live[0].signed_xml.includes('<cbc:ID>ICV</cbc:ID>') &&
+          /<cbc:ID>ICV<\/cbc:ID>\s*<cbc:UUID>1<\/cbc:UUID>/.test(live[0].signed_xml),
+        'the signed XML carries ICV 1',
+      );
+      assertEqualOrThrow(
+        live[0].previous_invoice_hash,
+        FIRST_PREVIOUS_INVOICE_HASH,
+        "the first live invoice uses ZATCA's first previous-invoice hash",
+      );
+      assertEqualOrThrow(live[1].counter, 2, 'the second live invoice is ICV 2');
+      assertEqualOrThrow(
+        live[1].previous_invoice_hash,
+        live[0].invoice_hash,
+        'the second live invoice chains to the first',
+      );
+      assertOrThrow(
+        live.every((doc) => doc.signed_xml.includes(liveCertificate)),
+        'live invoices are signed with the live certificate',
+      );
+      const receipt = signedReceiptForBill(db, first.billId);
+      assertEqualOrThrow(receipt?.environment, 'production', 'the receipt prints as live');
+      const sdk = findSdk();
+      if (sdk) {
+        const out = sdkValidate(
+          sdk,
+          live[0].signed_xml,
+          FIRST_PREVIOUS_INVOICE_HASH,
+          liveCertificate,
+        );
+        assertOrThrow(
+          /GLOBAL VALIDATION RESULT = PASSED/.test(out),
+          'SDK passes the first live invoice',
+        );
+      } else {
+        console.log('  (ZATCA SDK not installed: SDK validation skipped)');
+      }
+    }
+
+    console.log('\n─── Going live is one way ───');
+    {
+      const back = await zatca('/environment', 'PUT', { environment: 'simulation' });
+      assertEqualOrThrow(back.status, 409, 'cannot go back to simulation');
+      assertEqualOrThrow(back.data.code, 'zatca_live_cannot_go_back', 'refusal code');
+      const off = await zatca('/environment', 'PUT', { environment: 'disabled' });
+      assertEqualOrThrow(off.status, 200, 'live invoices can be switched off');
+      const stillNo = await zatca('/environment', 'PUT', { environment: 'simulation' });
+      assertEqualOrThrow(stillNo.status, 409, 'still no simulation after switching off');
+      const since = off.data.live_since;
+      const on = await zatca('/environment', 'PUT', { environment: 'production', confirm: true });
+      assertEqualOrThrow(on.status, 200, 'live invoices switched back on');
+      assertEqualOrThrow(on.data.live_since, since, 'the first go-live time is kept');
+    }
+
+    console.log('\n─── Refunds while live ───');
+    {
+      const docsBefore = (
+        db.prepare('SELECT COUNT(*) AS n FROM zatca_fiscal_documents').get() as any
+      ).n;
+      const old = await refund(simulationBillId, 1);
+      assertEqualOrThrow(old.status, 409, 'refund of a bill sold in simulation is refused');
+      assertOrThrow(
+        /sold while ZATCA invoices were in simulation/.test(String(old.data?.error ?? '')),
+        'the refusal explains why',
+      );
+      const ok = await refund(liveBillId, 10);
+      assertEqualOrThrow(ok.status, 201, 'refund of a live bill succeeds');
+      const credit = db
+        .prepare(
+          "SELECT * FROM zatca_fiscal_documents WHERE document_type = 'simplified_credit_note' AND environment = 'production'",
+        )
+        .get() as any;
+      assertEqualOrThrow(credit?.counter, 3, 'the live credit note is ICV 3');
+      const original = db
+        .prepare('SELECT environment FROM zatca_fiscal_documents WHERE id = ?')
+        .get(credit.original_document_id) as any;
+      assertEqualOrThrow(original.environment, 'production', 'it points at the live invoice');
+      const docsAfter = (
+        db.prepare('SELECT COUNT(*) AS n FROM zatca_fiscal_documents').get() as any
+      ).n;
+      assertEqualOrThrow(docsAfter, docsBefore + 1, 'only the live credit note was added');
+    }
+
+    console.log('\n─── Switched off after going live: live bills still get credit notes ───');
+    {
+      const off = await zatca('/environment', 'PUT', { environment: 'disabled' });
+      assertEqualOrThrow(off.status, 200, 'live invoices switched off');
+      const ok = await refund(secondLiveBillId, 5);
+      assertEqualOrThrow(ok.status, 201, 'refund of a live bill while off succeeds');
+      const credits = db
+        .prepare(
+          "SELECT counter FROM zatca_fiscal_documents WHERE document_type = 'simplified_credit_note' AND environment = 'production' ORDER BY counter",
+        )
+        .all() as any[];
+      assertEqualOrThrow(
+        credits.map((c) => c.counter).join(','),
+        '3,4',
+        'the live invoice still gets its live credit note (ICV 4)',
+      );
+      const before = (db.prepare('SELECT COUNT(*) AS n FROM zatca_fiscal_documents').get() as any)
+        .n;
+      const old = await refund(simulationBillId, 1);
+      assertEqualOrThrow(old.status, 201, 'a simulation bill refunds normally while off');
+      const after = (db.prepare('SELECT COUNT(*) AS n FROM zatca_fiscal_documents').get() as any).n;
+      assertEqualOrThrow(after, before, 'no credit note for the simulation bill');
+      const on = await zatca('/environment', 'PUT', { environment: 'production', confirm: true });
+      assertEqualOrThrow(on.status, 200, 'live invoices back on');
+    }
+
+    console.log('\n─── Reporting: each document goes to its own environment ───');
+    {
+      fatoora.state.reported = [];
+      const result = await zatcaReporting.runNow(undefined, { ignoreSchedule: true });
+      assertOrThrow(result.reported >= 5, `waiting documents reported (${result.reported})`);
+      const rows = db
+        .prepare(
+          `SELECT d.id, d.environment, j.status FROM zatca_fiscal_documents d
+           JOIN zatca_reporting_jobs j ON j.document_id = d.id`,
+        )
+        .all() as any[];
+      assertOrThrow(
+        rows.every((row) => row.status === 'reported'),
+        'every simulation and live document is reported',
+      );
+      const secretFor = (id: string) => fatoora.state.reported.find((r) => r.uuid === id)?.secret;
+      const simDoc = rows.find((row) => row.environment === 'simulation');
+      const liveDocs = rows.filter((row) => row.environment === 'production');
+      assertEqualOrThrow(
+        secretFor(simDoc.id),
+        'production-secret',
+        'the simulation invoice is reported with the simulation credential',
+      );
+      assertOrThrow(
+        liveDocs.every((doc) => secretFor(doc.id) === 'live-secret'),
+        'live documents are reported with the live credential',
+      );
+      assertOrThrow(
+        reportingEnvironments.includes('simulation') &&
+          reportingEnvironments.includes('production'),
+        'the simulation and production clients were both used',
+      );
+    }
+
+    console.log('\n─── The KOT edition has no ZATCA, live or not ───');
+    {
+      setEditionForTests('kot');
+      try {
+        const overview = await zatca('');
+        assertEqualOrThrow(overview.status, 404, 'ZATCA settings are absent in the KOT edition');
+        const before = (db.prepare('SELECT COUNT(*) AS n FROM zatca_fiscal_documents').get() as any)
+          .n;
+        const sale = await sell();
+        assertEqualOrThrow(sale.paid.status, 200, 'a KOT sale is paid');
+        const after = (db.prepare('SELECT COUNT(*) AS n FROM zatca_fiscal_documents').get() as any)
+          .n;
+        assertEqualOrThrow(after, before, 'the KOT edition issues no ZATCA invoice');
+      } finally {
+        setEditionForTests('zatca');
+      }
     }
   } finally {
     server.close();

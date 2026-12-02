@@ -26,7 +26,7 @@ export const ZATCA_TEXT_EN = {
   },
   saveSeller: 'Save seller details',
   sellerSaved: 'Seller details saved',
-  onboardingTitle: 'Onboard this till (simulation)',
+  onboardingTitle: 'Onboard this till for simulation (optional)',
   onboardingDescription:
     "Get this till's ZATCA certificate. Generate an OTP on the FATOORA simulation portal, enter it here, and FactorPOS does the rest.",
   stepCompliance: 'Certificate request sent, compliance certificate received',
@@ -53,11 +53,28 @@ export const ZATCA_TEXT_EN = {
   issuingOffDescription: 'Off: bills are not recorded as ZATCA invoices.',
   issuingOnDescription:
     'On (simulation): every paid bill and refund becomes a signed ZATCA invoice or credit note.',
+  issuingLiveDescription:
+    'On (live): every paid bill and refund becomes a real ZATCA tax invoice or credit note, reported to ZATCA.',
+  issuingOffAfterLive:
+    'Off: bills are not recorded as ZATCA invoices. This till has gone live, so switching on again issues live invoices.',
   switchOn: 'Switch on (simulation)',
+  switchOnLive: 'Switch live invoices on',
   switchOff: 'Switch off',
   issuingOn: 'ZATCA invoices are on (simulation)',
+  issuingOnLive: 'ZATCA invoices are live',
   issuingOff: 'ZATCA invoices are off',
-  productionNote: 'Production comes after the simulation pilot is signed off.',
+  productionNote: 'Simulation invoices are for testing only; they are not tax invoices.',
+  live: {
+    title: 'Go live with ZATCA (production)',
+    description:
+      'For real tax invoices. On the FATOORA portal (fatoora.zatca.gov.sa), generate an OTP for this VAT number and enter it here; this till then gets its live certificate. Simulation first is optional.',
+    onboardingDone: 'This till has its live ZATCA certificate',
+    certificateNeeded: 'Get the live certificate above before going live.',
+    goLive: 'Go live',
+    confirm:
+      'Go live with ZATCA?\n\nFrom now on every paid bill is a real tax invoice, numbered from 1 and reported to ZATCA. This cannot be undone: invoices can be switched off, but this till can never go back to simulation.',
+    liveSince: 'Live since',
+  },
   vatRequired:
     'Switch on Saudi VAT first: Settings → Tax → Official Tax Pack. ZATCA invoices need 15% VAT on every sale.',
   errors: {
@@ -67,6 +84,12 @@ export const ZATCA_TEXT_EN = {
     zatca_secure_storage_unavailable:
       "This computer's secure storage is unavailable, so ZATCA keys cannot be kept.",
     zatca_onboarding_busy: 'Onboarding is already running. Please wait.',
+    zatca_not_onboarded_production:
+      'Get the live ZATCA certificate (production OTP) before going live.',
+    zatca_live_cannot_go_back:
+      'This till has gone live, so it cannot go back to simulation. Switch invoices off, or keep them live.',
+    zatca_live_confirm_required: 'Confirm going live first.',
+    zatca_credential_unusable: "This till's ZATCA signing key cannot be read. Onboard again.",
   },
   warningsOne: '1 warning',
   warningsMany: '{count} warnings',
@@ -88,6 +111,8 @@ export const ZATCA_TEXT_EN = {
     status: 'ZATCA',
     invoice: 'Invoice',
     creditNote: 'Credit note',
+    simulationTag: 'Simulation',
+    totalsLiveOnly: 'Day totals (live invoices only)',
     statuses: {
       pending: 'Waiting',
       reported: 'Reported',
@@ -141,7 +166,7 @@ export const ZATCA_TEXT_AR: Shape<typeof ZATCA_TEXT_EN> = {
   },
   saveSeller: 'حفظ بيانات البائع',
   sellerSaved: 'تم حفظ بيانات البائع',
-  onboardingTitle: 'ربط نقطة البيع هذه (بيئة المحاكاة)',
+  onboardingTitle: 'ربط نقطة البيع هذه ببيئة المحاكاة (اختياري)',
   onboardingDescription:
     'احصل على شهادة زاتكا لنقطة البيع هذه. أنشئ رمز التحقق (OTP) في بوابة فاتورة للمحاكاة، وأدخله هنا، وسيتولى FactorPOS الباقي.',
   stepCompliance: 'تم إرسال طلب الشهادة واستلام شهادة الامتثال',
@@ -168,11 +193,28 @@ export const ZATCA_TEXT_AR: Shape<typeof ZATCA_TEXT_EN> = {
   issuingOffDescription: 'متوقف: لا تُسجّل الفواتير كفواتير زاتكا.',
   issuingOnDescription:
     'مفعّل (محاكاة): كل فاتورة مدفوعة واسترداد تصبح فاتورة أو إشعار دائن موقّعًا لدى زاتكا.',
+  issuingLiveDescription:
+    'مفعّل (فعلي): كل فاتورة مدفوعة واسترداد تصبح فاتورة ضريبية أو إشعار دائن حقيقيًا يُبلَّغ إلى زاتكا.',
+  issuingOffAfterLive:
+    'متوقف: لا تُسجّل الفواتير كفواتير زاتكا. انتقلت نقطة البيع هذه إلى التشغيل الفعلي، لذلك تصدر فواتير فعلية عند إعادة التفعيل.',
   switchOn: 'تفعيل (محاكاة)',
+  switchOnLive: 'تفعيل الفواتير الفعلية',
   switchOff: 'إيقاف',
   issuingOn: 'فواتير زاتكا مفعّلة (محاكاة)',
+  issuingOnLive: 'فواتير زاتكا فعلية الآن',
   issuingOff: 'فواتير زاتكا متوقفة',
-  productionNote: 'بيئة الإنتاج تأتي بعد اعتماد تجربة المحاكاة.',
+  productionNote: 'فواتير المحاكاة للاختبار فقط، وليست فواتير ضريبية.',
+  live: {
+    title: 'التشغيل الفعلي مع زاتكا (بيئة الإنتاج)',
+    description:
+      'للفواتير الضريبية الحقيقية. أنشئ رمز التحقق (OTP) لهذا الرقم الضريبي في بوابة فاتورة (fatoora.zatca.gov.sa) وأدخله هنا، فتحصل نقطة البيع هذه على شهادتها الفعلية. تجربة المحاكاة أولًا اختيارية.',
+    onboardingDone: 'حصلت نقطة البيع هذه على شهادة زاتكا الفعلية',
+    certificateNeeded: 'احصل على الشهادة الفعلية أعلاه قبل التشغيل الفعلي.',
+    goLive: 'بدء التشغيل الفعلي',
+    confirm:
+      'بدء التشغيل الفعلي مع زاتكا؟\n\nمن الآن تصبح كل فاتورة مدفوعة فاتورة ضريبية حقيقية، مرقّمة من 1 وتُبلَّغ إلى زاتكا. لا يمكن التراجع عن ذلك: يمكن إيقاف الفواتير، لكن لا يمكن لنقطة البيع هذه العودة إلى المحاكاة أبدًا.',
+    liveSince: 'فعلي منذ',
+  },
   vatRequired:
     'فعّل ضريبة القيمة المضافة السعودية أولًا: الإعدادات ← الضريبة ← حزمة الضريبة الرسمية. تحتاج فواتير زاتكا إلى ضريبة 15% على كل عملية بيع.',
   errors: {
@@ -182,6 +224,12 @@ export const ZATCA_TEXT_AR: Shape<typeof ZATCA_TEXT_EN> = {
     zatca_secure_storage_unavailable:
       'التخزين الآمن غير متاح على هذا الجهاز، لذلك لا يمكن حفظ مفاتيح زاتكا.',
     zatca_onboarding_busy: 'عملية الربط جارية بالفعل. يرجى الانتظار.',
+    zatca_not_onboarded_production:
+      'احصل على شهادة زاتكا الفعلية (رمز تحقق بيئة الإنتاج) قبل التشغيل الفعلي.',
+    zatca_live_cannot_go_back:
+      'انتقلت نقطة البيع هذه إلى التشغيل الفعلي، لذلك لا يمكنها العودة إلى المحاكاة. أوقف الفواتير أو أبقِها فعلية.',
+    zatca_live_confirm_required: 'أكّد بدء التشغيل الفعلي أولًا.',
+    zatca_credential_unusable: 'تعذّرت قراءة مفتاح توقيع زاتكا لنقطة البيع هذه. أعد الربط.',
   },
   warningsOne: 'تحذير واحد',
   warningsMany: '{count} تحذيرات',
@@ -203,6 +251,8 @@ export const ZATCA_TEXT_AR: Shape<typeof ZATCA_TEXT_EN> = {
     status: 'زاتكا',
     invoice: 'فاتورة',
     creditNote: 'إشعار دائن',
+    simulationTag: 'محاكاة',
+    totalsLiveOnly: 'إجماليات اليوم (الفواتير الفعلية فقط)',
     statuses: {
       pending: 'بانتظار الإرسال',
       reported: 'تم الإبلاغ',

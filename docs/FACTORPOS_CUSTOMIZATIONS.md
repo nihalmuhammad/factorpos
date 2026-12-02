@@ -210,7 +210,9 @@ both editions.
   (`activeZatcaEnvironment`, the `/api/zatca` routes, the reporting worker, sidebar,
   alert bar and settings card). Kitchen KOT printing is the same in both.
 - ZATCA fiscal records (`main/services/zatca-fiscal.ts`, FactorPOS migration
-  `2026-11-24-zatca-fiscal-records`): off unless `zatca_environment` is `simulation`.
+  `2026-11-24-zatca-fiscal-records`): off unless `zatca_environment` is `simulation`
+  or `production`. Each environment has its own chain (counter/ICV and previous hash);
+  migration `2026-12-02-zatca-chain-per-environment` rebuilt the fiscal tables for it.
   Hooks: `recordFiscalInvoiceIfPaid` in `main/routes/bills.ts` (four paid paths) and
   `recordRefundCreditNote` in `main/services/refund.ts`. Keep these hooks when merging
   FloCafe changes to payments, settlement, split recalculation or refunds.
@@ -228,6 +230,13 @@ both editions.
   `zatca_credentials`. The settings card (`frontend/src/components/settings/ZatcaSettingsCard.tsx`)
   sits on the Tax tab for Saudi shops and carries its own English and Arabic text
   (`zatca-text.ts`) rather than adding keys to every FloCafe locale.
+- ZATCA go-live: `POST /api/zatca/onboarding` takes `environment` (production uses the
+  FATOORA core API and always secure storage). `PUT /api/zatca/environment` accepts
+  `production` only with `confirm: true`, VAT and seller checks, and an active
+  production credential; it records `zatca_live_since`, after which `simulation` is
+  refused (off and back on stays live). A refund of a bill sold in simulation is refused
+  while live (`zatca_original_invoice_other_environment`); a refund of a live bill always
+  issues a live credit note, even while issuance is switched off.
 - ZATCA reporting (`main/services/zatca/reporting.ts`, `reporting-worker.ts`):
   `enqueueReport` runs inside `recordPaidBillInvoice` and `recordRefundCreditNote`; the
   worker starts after the local backup in `main/index.ts` and stops in the shutdown

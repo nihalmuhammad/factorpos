@@ -1,7 +1,8 @@
 # FactorPOS ZATCA roadmap
 
-Status: planning. FactorPOS does not issue ZATCA invoices yet. Do not use it
-for live tax invoicing until the last phase below is signed off.
+Status: pilot. The ZATCA edition issues simulation invoices at one pilot shop
+(onboarded to simulation 2026-12-01) and can go live (production) from Settings → Tax. Go live at a shop only after its production onboarding and a
+VAT adviser's check; see phase 8.
 
 ## Decisions
 
@@ -143,8 +144,12 @@ Details: [monthly VAT invoice report](reference/daily-sales-export.md#monthly-va
 - Checked end to end against ZATCA's developer-portal sandbox (2026-11-24): CSR
   accepted, all three samples PASS with no warnings, production CSID issued. CI uses a
   local stand-in for FATOORA; with the SDK installed the samples are also SDK-validated.
-- Left: production onboarding (blocked until phase 6 and the pilot); a renewal reminder
-  before expiry; the FATOORA `PATCH /production/csids` renewal path if ZATCA requires it.
+- Done (2026-12-02): production onboarding with an OTP from the FATOORA portal
+  (`environment: 'production'`, FATOORA core API, `ZATCA-Code-Signing` template). Keys
+  and API secrets must be in secure storage; plain test keys are refused for production.
+  A till may go straight to production; simulation is optional.
+- Left: a renewal reminder before expiry; the FATOORA `PATCH /production/csids` renewal
+  path if ZATCA requires it.
 
 ### 6. Reporting — built on branch `feat/zatca-reporting`
 
@@ -167,8 +172,11 @@ Details: [monthly VAT invoice report](reference/daily-sales-export.md#monthly-va
 - Checked against ZATCA's developer-portal sandbox (2026-11-24): a FactorPOS-signed
   invoice is `REPORTED` (200), a resend also returns 200, a wrong hash is rejected
   (400 with ZATCA's errors), wrong credentials give 401.
-- Left: production reporting (with production onboarding, after the pilot); the
-  review day follows the calendar issue date, not the 4:00 business-day close.
+- Done (2026-12-02): production reporting. Each job is sent with its own environment's
+  client and credential, so simulation documents still waiting when a till goes live
+  finish on simulation. On the go-live day the review page tags simulation rows and
+  counts only live invoices in the day totals.
+- Left: the review day follows the calendar issue date, not the 4:00 business-day close.
 
 ### 7. Receipt — first part built on branch `feat/monthly-vat-invoice-report`
 
@@ -184,7 +192,18 @@ Details: [monthly VAT invoice report](reference/daily-sales-export.md#monthly-va
 - Left: test prints on the pilot 80 mm and 58 mm printers and a scan with ZATCA's VAT
   app; direct-USB (WebUSB) byte layout.
 
-### 8. Pilot
+### 8. Pilot and going live — go-live built on branch `feat/zatca-production-go-live`
 
-- Windows hardware tests, simulation environment at one shop, VAT adviser
-  review, then production at one shop before the rest.
+- Done (2026-12-02): Settings → Tax → "Go live with ZATCA (production)": production
+  OTP onboarding, then a Go live button (confirmation required).
+- Own chain per environment: migration `2026-12-02-zatca-chain-per-environment`
+  rebuilds `zatca_fiscal_sequence` (one row per environment) and makes the fiscal
+  document counter unique per environment, keeping every simulation document, its
+  reporting job and the no-delete/frozen triggers (backup first, as for every
+  migration). The first live invoice is ICV 1 with ZATCA's first PIH.
+- One way: going live records `zatca_live_since`. The till can switch invoices off and
+  on again (live), but never back to simulation. A refund of a bill sold in simulation
+  is refused while live: refund it the way the shop refunded before going live. A
+  refund of a live bill always issues a live credit note, even while invoices are off.
+- Left: simulation at the pilot shop until the owner is ready, VAT adviser review, then
+  production at one shop before the rest; test prints and a VAT-app scan of a live QR.

@@ -3,15 +3,17 @@
  *
  *   GET  /api/zatca              seller details, issuance environment, onboarding state, certificate
  *   PUT  /api/zatca/seller       save the structured seller details
- *   POST /api/zatca/onboarding   run or resume onboarding (body: { otp })
- *   PUT  /api/zatca/environment  switch issuance: disabled | simulation
+ *   POST /api/zatca/onboarding   run or resume onboarding (body: { otp, environment })
+ *   PUT  /api/zatca/environment  switch issuance: disabled | simulation | production
  *   GET  /api/zatca/reporting           reporting summary (alerts)
  *   GET  /api/zatca/reporting/day       one day's documents and their reporting status
  *   POST /api/zatca/reporting/send      send waiting documents now (or the ones given)
  *   POST /api/zatca/reporting/review    mark a day reviewed
  *
- * Only the simulation environment can be onboarded and switched on for now; production
- * waits for reporting (phase 6) and the pilot.
+ * Simulation is optional: a till may onboard for production and go live straight away.
+ * Going live is one way. Once a till has issued live invoices it can switch issuance off
+ * and back on (production), but never back to simulation: simulation invoices are not
+ * tax invoices, and the shop's sales must stay on the live chain.
  */
 import { Router, Request, Response } from 'express';
 import { app } from 'electron';
@@ -98,11 +100,24 @@ function vatCheck(db: ReturnType<typeof getDatabase>): { ok: boolean; problem: s
   }
 }
 
+type Environment = 'simulation' | 'production';
+
+function parseEnvironment(value: unknown): Environment | null {
+  if (value === undefined || value === null || value === '') return 'simulation';
+  return value === 'simulation' || value === 'production' ? value : null;
+}
+
+/** When this till first went live (ISO time), or '' if it never has. */
+function liveSince(db: ReturnType<typeof getDatabase>): string {
+  return setting(db, 'zatca_live_since');
+}
+
 function overview(db: ReturnType<typeof getDatabase>) {
   const snapshot = sellerSnapshot(db);
   const environment = setting(db, 'zatca_environment') || 'disabled';
   return {
     environment,
+    live_since: liveSince(db) || null,
     seller: {
       name: snapshot.name,
       vat_number: snapshot.vat_number,
@@ -114,6 +129,10 @@ function overview(db: ReturnType<typeof getDatabase>) {
     vat_check: vatCheck(db),
     onboarding: onboardingState(db, 'simulation'),
     certificate: credentialSummary(db, 'simulation'),
+    production: {
+      onboarding: onboardingState(db, 'production'),
+      certificate: credentialSummary(db, 'production'),
+    },
     reporting: reportingSummary(db),
   };
 }
@@ -177,10 +196,15 @@ router.put(
   },
 );
 
-let fatooraClient = (): FatooraClient => createFatooraClient(FATOORA_BASE_URL.simulation);
+let fatooraClient = (environment: Environment): FatooraClient =>
+  createFatooraClient(
+    environment === 'production' ? FATOORA_BASE_URL.production : FATOORA_BASE_URL.simulation,
+  );
 
 /** Tests replace the FATOORA client with a local stand-in. */
-export function setFatooraClientForTests(factory: () => FatooraClient): void {
+export function setFatooraClientForTests(
+  factory: (environment: Environment) => FatooraClient,
+): void {
   fatooraClient = factory;
 }
 
@@ -190,11 +214,18 @@ router.post(
   async (req: Request, res: Response) => {
     const db = getDatabase();
     try {
+      const environment = parseEnvironment(req.body?.environment);
+      if (!environment) {
+        return res.status(400).json({
+          error: 'Unknown ZATCA environment',
+          code: 'zatca_environment_invalid',
+        });
+      }
       const otp = req.body?.otp === undefined ? undefined : String(req.body.otp).trim();
       await runOnboarding(db, {
-        environment: 'simulation',
+        environment,
         otp: otp || undefined,
-        client: fatooraClient(),
+        client: fatooraClient(environment),
         solutionVersion: app.getVersion(),
       });
       res.json(overview(db));
@@ -211,19 +242,26 @@ router.put(
     try {
       const target = String(req.body?.environment ?? '');
       const db = getDatabase();
-      if (target === 'production') {
-        return res.status(409).json({
-          error: 'ZATCA production issuance is not available yet',
-          code: 'zatca_production_not_enabled',
-        });
-      }
-      if (target !== 'disabled' && target !== 'simulation') {
+      if (target !== 'disabled' && target !== 'simulation' && target !== 'production') {
         return res.status(400).json({
           error: 'Unknown ZATCA environment',
           code: 'zatca_environment_invalid',
         });
       }
-      if (target === 'simulation') {
+      if (target === 'simulation' && liveSince(db)) {
+        return res.status(409).json({
+          error:
+            'This till has gone live with ZATCA, so it cannot go back to simulation. Switch invoices off, or keep them live.',
+          code: 'zatca_live_cannot_go_back',
+        });
+      }
+      if (target === 'production' && req.body?.confirm !== true) {
+        return res.status(400).json({
+          error: 'Confirm going live: from now on every paid bill is a real tax invoice',
+          code: 'zatca_live_confirm_required',
+        });
+      }
+      if (target !== 'disabled') {
         const vat = vatCheck(db);
         if (!vat.ok) {
           return res.status(409).json({ error: vat.problem, code: 'zatca_vat_not_configured' });
@@ -232,17 +270,35 @@ router.put(
         if (!check.complete) {
           return res.status(409).json({ error: check.problem, code: 'zatca_seller_incomplete' });
         }
-        if (!loadSigningCredential(db, 'simulation')) {
+        let credential;
+        try {
+          credential = loadSigningCredential(db, target);
+        } catch (error: unknown) {
           return res.status(409).json({
-            error: 'Onboard this till with ZATCA before switching invoices on',
-            code: 'zatca_not_onboarded',
+            error: `The ZATCA signing key could not be used: ${errorMessage(error)}`,
+            code: 'zatca_credential_unusable',
+          });
+        }
+        if (!credential) {
+          return res.status(409).json({
+            error:
+              target === 'production'
+                ? 'Onboard this till for live ZATCA invoices (production OTP) before going live'
+                : 'Onboard this till with ZATCA before switching invoices on',
+            code:
+              target === 'production' ? 'zatca_not_onboarded_production' : 'zatca_not_onboarded',
           });
         }
       }
-      db.prepare(
-        `INSERT INTO settings (key, value, updated_at) VALUES ('zatca_environment', ?, ?)
+      const stamp = now();
+      const save = db.prepare(
+        `INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?)
          ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
-      ).run(target, now());
+      );
+      db.transaction(() => {
+        save.run('zatca_environment', target, stamp);
+        if (target === 'production' && !liveSince(db)) save.run('zatca_live_since', stamp, stamp);
+      })();
       res.json(overview(db));
     } catch (error) {
       sendError(res, error);
