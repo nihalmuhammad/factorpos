@@ -317,6 +317,12 @@ test('dine-in: the till never pre-picks a table; Place Order asks for one', () =
   );
 });
 
+test('the table picker fits a 21-table shop on one screen (up to 6 per row)', () => {
+  const picker = read('frontend/src/components/pos/TablePickerModal.tsx');
+  assert.match(picker, /grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6/);
+  assert.match(picker, /lg:max-w-5xl/);
+});
+
 test('FactorPOS never contacts FloCafe cloud or telemetry inside the app', () => {
   const { floCloudDisabled, assertFloCloudAllowed } = require('../main/services/flo-cloud');
   assert.equal(floCloudDisabled({ type: 'browser' }), true, 'the app main process is cut off');

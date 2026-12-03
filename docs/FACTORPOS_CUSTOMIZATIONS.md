@@ -119,6 +119,9 @@ cashier chooses; Place Order opens the table picker while no table is chosen
 (`validateOrderPreflight` in the POS page). A table that became occupied with
 an empty cart is still cleared.
 
+The table picker (`TablePickerModal`) shows up to 6 tables per row on a wide
+till screen (3 on phones), so the pilot shop's 21 tables fit without scrolling.
+
 ## Checkout speed
 
 A pay-first bill took about 17 seconds on a pilot till; about 10 of them were
