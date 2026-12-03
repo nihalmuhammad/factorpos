@@ -388,8 +388,9 @@ test('a lost prepaid payment response replays the same saved request after bill 
       button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
     await expect(page.getByText(/Order #.+ paid!/)).toBeVisible();
-    await expect(checkout.getByText('Payment recorded!', { exact: true })).toBeVisible();
-    await expect(checkout.getByRole('button', { name: 'Done', exact: true })).toBeVisible();
+    // FactorPOS fast checkout: with no change, customer or points to show, the
+    // completion screen closes on its own instead of waiting for Done.
+    await expect(checkout).not.toBeVisible();
     expect(
       paymentRequests,
       'the committed payment is resolved by replaying the saved request',
@@ -407,8 +408,6 @@ test('a lost prepaid payment response replays the same saved request after bill 
         : JSON.parse(String(recoveredPayments || '[]')),
       'the recovered bill still records one payment',
     ).toHaveLength(1);
-    await checkout.getByRole('button', { name: 'Done', exact: true }).click();
-    await expect(checkout).not.toBeVisible();
   } finally {
     await restoreBusiness(page, originalBusiness);
   }
