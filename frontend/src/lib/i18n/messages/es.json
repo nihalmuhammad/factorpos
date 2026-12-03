@@ -2407,6 +2407,8 @@
     "printerTextSizeNormal": "Estándar",
     "printerTextSizeLarge": "Grande",
     "printerTextSizeExtraLarge": "Extra grande",
+    "printerTextOnly": "Text only (faster)",
+    "printerTextOnlyHint": "Print everything as plain text, never as images. Arabic text is left out and amounts show SAR. Test a bill before using it at the till.",
     "printColumnsShort": "{cols} columnas",
     "printKotOnPlace": "Imprimir KOT al tomar el pedido",
     "printMethod": "Método de impresión",

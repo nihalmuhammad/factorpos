@@ -110,15 +110,24 @@ sales history on every dashboard load and at launch:
 The Orders page's Unpaid tab still scans history when few orders are unpaid.
 Covered by `npm run test:factorpos-dashboard-performance`.
 
+## Dine-in table choice
+
+FloCafe 3.13.13 pre-picks the next free table for every dine-in order. Cashiers
+at the pilot shop kept sending orders to that table by mistake, so FactorPOS
+does not pre-pick one (both editions). The table button shows "—" until the
+cashier chooses; Place Order opens the table picker while no table is chosen
+(`validateOrderPreflight` in the POS page). A table that became occupied with
+an empty cart is still cleared.
+
 ## Checkout speed
 
 A pay-first bill took about 17 seconds on a pilot till; about 10 of them were
 printing.
 
-ZATCA edition only for now (`fastCheckout` in `shared/edition.ts`); KOT tills
-print before closing and compile the print helper on every print, as before.
-The Reprint button and keeping print failures out of payment recovery apply to
-both editions.
+Both editions (`fastCheckout` in `shared/edition.ts`). It started ZATCA-only;
+on the KOT till FloCafe 3.14's checkout (#1563) kept the pay screen open through
+both prints and then waited for Done, where FactorPOS v3.9.1 had closed it at
+once, so the KOT edition got it too (December 2026).
 
 - Windows USB/spooler prints (`main/printers/windows-raw-print-helper.ts`)
   compile the C# winspool helper once, save it as a DLL in the per-user temp
@@ -137,6 +146,31 @@ both editions.
 - `PrepaidCheckoutModal` takes `closeWhenNothingToShow`: with no change due, no
   customer to share with and no loyalty points, it closes straight after the
   payment instead of waiting for Done.
+- `PaymentModal` (paying a table's open bill) takes the same
+  `closeWhenNothingToShow`: it finishes as if Done was pressed, so the bill
+  prints straight away.
+
+## No FloCafe cloud
+
+Inside the app (Electron) FactorPOS sends nothing to FloCafe: no cloud sync or
+relay (`blue.flopos.com`), no cloud account recovery, no telemetry
+(`telemetry.flopos.com`) and no PostHog analytics. `main/services/flo-cloud.ts`
+cuts these off where they reach the network (`trackedFetch` and the relay
+socket in `cloud-sync.ts`, `isTelemetryEnabled` in `db.ts`,
+`postHogEnvironment` in `posthog-config.ts`); the code itself is kept so
+upstream merges stay small. Plain-Node test runs are not cut off, so upstream's
+cloud tests still cover that code. Google Drive backups, FactorPOS updates and
+the FactorPOS support relay are separate and keep working. Cloud screens still
+show, but connecting fails with "FloCafe cloud is disabled".
+
+## Printing
+
+- Per-printer **Text only (faster)** (`printers.text_only`, FactorPOS migration
+  `2026-12-03-printer-text-only`): no line is printed as an image. Lines the
+  printer cannot print as text follow the profile's text rules: amounts print
+  as SAR, other Arabic lines are left out, and a bill whose item rows contain
+  Arabic is refused, as on a text-only printer. Off by default; meant to be
+  tried on a till before use.
 
 ## Google Drive backups
 

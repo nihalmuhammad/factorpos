@@ -2407,6 +2407,8 @@
     "printerTextSizeNormal": "ปกติ",
     "printerTextSizeLarge": "ใหญ่",
     "printerTextSizeExtraLarge": "ใหญ่พิเศษ",
+    "printerTextOnly": "Text only (faster)",
+    "printerTextOnlyHint": "Print everything as plain text, never as images. Arabic text is left out and amounts show SAR. Test a bill before using it at the till.",
     "printColumnsShort": "{cols} คอลัมน์",
     "printKotOnPlace": "พิมพ์ KOT เมื่อส่งคำสั่งซื้อ",
     "printMethod": "วิธีพิมพ์",

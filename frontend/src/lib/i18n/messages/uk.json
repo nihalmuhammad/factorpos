@@ -2407,6 +2407,8 @@
     "printerTextSizeNormal": "Звичайний",
     "printerTextSizeLarge": "Великий",
     "printerTextSizeExtraLarge": "Дуже великий",
+    "printerTextOnly": "Text only (faster)",
+    "printerTextOnlyHint": "Print everything as plain text, never as images. Arabic text is left out and amounts show SAR. Test a bill before using it at the till.",
     "printColumnsShort": "Стовпців: {cols}",
     "printKotOnPlace": "Друкувати KOT під час оформлення замовлення",
     "printMethod": "Спосіб друку",

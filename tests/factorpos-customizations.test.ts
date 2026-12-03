@@ -266,10 +266,10 @@ test('pay-first checkout finishes before printing; failed prints keep a Reprint 
   const background =
     /void \(async \(\) => \{\s*await printKotIfEnabled\(order, originContext\);[\s\S]*?\}\)\(\)/;
   assert.match(prepaid, background, 'the KOT and receipt print in a background task');
-  // The KOT edition still waits for both prints before the checkout closes.
+  // fastCheckout is on in both editions; the awaited branch only remains for a flag off.
   const kotBranch =
     /\} else \{\s*await printKotIfEnabled\(order, originContext\);[\s\S]*?await printBillForTenant\([^;]*;/;
-  assert.match(prepaid, kotBranch, 'the KOT edition keeps printing before closing');
+  assert.match(prepaid, kotBranch, 'the awaited branch is kept for fastCheckout off');
   const outsideBackground = prepaid.replace(background, '').replace(kotBranch, '');
   assert.doesNotMatch(
     outsideBackground,
@@ -290,7 +290,69 @@ test('pay-first checkout finishes before printing; failed prints keep a Reprint 
     page,
     /closeWhenNothingToShow=\{fastCheckout\}\s*onClose=\{closePrepaidCheckoutModal\}/,
   );
-  assert.match(page, /if \(fastCheckout\) \{/, 'background printing is the ZATCA edition only');
+  assert.match(page, /if \(fastCheckout\) \{/, 'background printing follows fastCheckout');
+  assert.match(
+    page,
+    /onPrintBill=\{handleModalPrintBill\}\s*closeWhenNothingToShow=\{fastCheckout\}/,
+    'the table payment screen also closes when it has nothing to show',
+  );
+  assert.match(
+    read('frontend/src/components/pos/PaymentModal.tsx'),
+    /if \(closeWhenNothingToShow && settledChange <= 0 && earned <= 0 && !cartCustomer\?\.phone\) \{\s*onPaid\(\);/,
+  );
+});
+
+test('dine-in: the till never pre-picks a table; Place Order asks for one', () => {
+  const page = read('frontend/src/app/(dashboard)/pos/page.tsx');
+  assert.doesNotMatch(
+    page,
+    /tbl\.status === 'available' && !heldOrders\.hasHeldOrder\(tbl\.id\)/,
+    'no next-free-table pre-pick (FloCafe 3.13.13)',
+  );
+  assert.match(page, /if \(staleSelection\) cart\.setTableId\(null\);/);
+  assert.match(
+    page,
+    /cart\.orderType === 'dine_in' &&\s*tablesRequired &&\s*!cart\.tableId\s*\) \{\s*setShowTablePicker\(true\);/,
+    'Place Order opens the table picker while no table is chosen',
+  );
+});
+
+test('FactorPOS never contacts FloCafe cloud, telemetry or PostHog inside the app', () => {
+  const { floCloudDisabled, assertFloCloudAllowed } = require('../main/services/flo-cloud');
+  assert.equal(floCloudDisabled({ electron: '39.0.0' }), true, 'the app (Electron) is cut off');
+  assert.equal(floCloudDisabled({ node: '22.0.0' }), false, 'plain-Node test runs are not');
+  assert.doesNotThrow(() => assertFloCloudAllowed('Cloud sync'), 'tests run outside Electron');
+  const cloud = read('main/services/cloud-sync.ts');
+  assert.match(cloud, /assertFloCloudAllowed\('Cloud sync'\);\s*assertOnlineAllowed\('Cloud sync'\);/);
+  assert.match(cloud, /private connectRelay\(\) \{\s*if \(floCloudDisabled\(\)\) return;/);
+  assert.match(
+    read('main/db.ts'),
+    /export function isTelemetryEnabled\(\): boolean \{[^}]*if \(floCloudDisabled\(\)\) return false;/,
+  );
+  assert.match(
+    read('main/services/posthog-config.ts'),
+    /postHogEnvironment\(\): PostHogEnvironment \| null \{[^}]*if \(floCloudDisabled\(\)\) return null;/,
+  );
+  assert.doesNotMatch(read('main/services/google-drive.ts'), /flo-cloud|flopos\.com/, 'Drive is separate');
+});
+
+test('per-printer text only turns image printing off', () => {
+  const {
+    resolvePrinterProfile,
+    capabilitiesForPrinter,
+    withTextOnly,
+    printerTextOnly,
+  } = require('../main/printers/profiles');
+  const profile = resolvePrinterProfile({ profile_id: 'generic-escpos-80' });
+  const base = capabilitiesForPrinter(profile, '80mm');
+  assert.equal(base.raster.enabled, true, 'the generic 80mm profile prints Arabic as images');
+  assert.equal(withTextOnly(base, true).raster.enabled, false);
+  assert.equal(withTextOnly(base, false), base);
+  assert.equal(printerTextOnly({ text_only: 1 }), true);
+  assert.equal(printerTextOnly({ text_only: 0 }), false);
+  assert.equal(printerTextOnly(null), false);
+  assert.match(read('main/db.ts'), /id: '2026-12-03-printer-text-only'/);
+  assert.match(read('main/printers/thermal.ts'), /printerTextOnly\(printer\),\s*\);/);
 });
 
 test('Drive backups use a FactorPOS folder and the release build gets the Drive client', () => {

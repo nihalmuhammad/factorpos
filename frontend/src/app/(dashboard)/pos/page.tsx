@@ -2074,19 +2074,16 @@ export default function POSPage() {
       cart.items.length === 0 &&
       !pendingOrder &&
       !checkoutTable;
-    if (cart.tableId && !staleSelection) return;
-    const next = tables.find(
-      (tbl) => tbl.status === 'available' && !heldOrders.hasHeldOrder(tbl.id),
-    );
-    if (next) cart.setTableId(next.id);
-    else if (staleSelection) cart.setTableId(null);
+    // FactorPOS: never pre-pick the next free table. The cashier chooses the
+    // table for every dine-in order; Place Order opens the table picker while
+    // none is chosen (validateOrderPreflight). Only a stale pick is cleared.
+    if (staleSelection) cart.setTableId(null);
   }, [
     isRestaurant,
     tablesRequired,
     tablesLoaded,
     tables,
     cart,
-    heldOrders,
     pendingOrder,
     checkoutTable,
   ]);
@@ -3412,7 +3409,7 @@ export default function POSPage() {
 
       const receiptBill = { ...paidBill, order: paidBill.order ?? bill.order ?? order };
       if (fastCheckout) {
-        // FactorPOS (ZATCA edition): the sale is saved, so the cashier moves on while the
+        // FactorPOS (both editions): the sale is saved, so the cashier moves on while the
         // kitchen ticket and receipt print (each print can take seconds on a Windows queue).
         // Both print helpers report their own failures on the sticky card, with Reprint.
         void (async () => {
@@ -4733,6 +4730,7 @@ export default function POSPage() {
           initialOverridePin={checkoutOverridePin}
           onRegisterDismissHandler={registerPaymentModalDismiss}
           onPrintBill={handleModalPrintBill}
+          closeWhenNothingToShow={fastCheckout}
           reservePrintWindow={reserveModalPrintWindow}
           onClose={() => {
             setPaymentBill(null);

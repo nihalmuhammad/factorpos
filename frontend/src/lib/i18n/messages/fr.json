@@ -2407,6 +2407,8 @@
     "printerTextSizeNormal": "Standard",
     "printerTextSizeLarge": "Grand",
     "printerTextSizeExtraLarge": "Très grand",
+    "printerTextOnly": "Text only (faster)",
+    "printerTextOnlyHint": "Print everything as plain text, never as images. Arabic text is left out and amounts show SAR. Test a bill before using it at the till.",
     "printColumnsShort": "{cols} colonnes",
     "printKotOnPlace": "Imprimer le bon de cuisine lorsque la commande est passée",
     "printMethod": "Méthode d’impression",

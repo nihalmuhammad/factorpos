@@ -58,6 +58,8 @@ import {
   getSupportedPrinterProfiles,
   resolvePrinterProfile,
   capabilitiesForPrinter,
+  printerTextOnly,
+  withTextOnly,
   isValidPrinterProfileId,
 } from '../printers/profiles';
 import { findDbProfileById } from '../printers/capability-db';
@@ -121,6 +123,9 @@ function validatePrinterFields(body: any, existing?: any): string | null {
   }
   if (body.text_size !== undefined && !PRINTER_TEXT_SIZES.includes(body.text_size)) {
     return 'text_size must be normal, large, or extra_large';
+  }
+  if (body.text_only !== undefined && typeof body.text_only !== 'boolean') {
+    return 'text_only must be a boolean';
   }
   if (
     body.profile_id !== undefined &&
@@ -191,8 +196,12 @@ export function printerShape(printer: any) {
   if (!printer) return printer;
   const profile = resolvePrinterProfile(printer);
   const textSize = normalizePrinterTextSize(printer.text_size);
+  const textOnly = printerTextOnly(printer);
   const capabilities = {
-    ...capabilitiesForPrinter(profile, printer.paper_width || profile.defaultPaperWidth),
+    ...withTextOnly(
+      capabilitiesForPrinter(profile, printer.paper_width || profile.defaultPaperWidth),
+      textOnly,
+    ),
     textSize,
   };
   return {
@@ -205,6 +214,7 @@ export function printerShape(printer: any) {
     cash_drawer_pulse_enabled: printer.cash_drawer_pulse_enabled,
     paper_width: printer.paper_width,
     text_size: textSize,
+    text_only: textOnly,
     created_at: printer.created_at,
     updated_at: printer.updated_at,
     configured_profile_id: printer.profile_id ?? null,
@@ -416,6 +426,12 @@ router.post('/', requirePermission('printers.manage'), (req: Request, res: Respo
         now(),
         now(),
       );
+      // FactorPOS: own column, own statement, so upstream's INSERT merges cleanly.
+      if (req.body.text_only !== undefined)
+        db.prepare('UPDATE printers SET text_only = ? WHERE id = ?').run(
+          req.body.text_only === true ? 1 : 0,
+          id,
+        );
       ensureDefaultPrinter(db);
     })();
 
@@ -488,6 +504,11 @@ router.put('/:id', requirePermission('printers.manage'), (req: Request, res: Res
         now(),
         req.params.id,
       );
+      if (req.body.text_only !== undefined)
+        db.prepare('UPDATE printers SET text_only = ? WHERE id = ?').run(
+          req.body.text_only === true ? 1 : 0,
+          req.params.id,
+        );
       if (becameDefault)
         db.prepare('UPDATE printers SET is_default = 0 WHERE id != ?').run(req.params.id);
       if (is_default === false && existing.is_default) {

@@ -2407,6 +2407,8 @@
     "printerTextSizeNormal": "স্বাভাবিক",
     "printerTextSizeLarge": "বড়",
     "printerTextSizeExtraLarge": "অতি বড়",
+    "printerTextOnly": "Text only (faster)",
+    "printerTextOnlyHint": "Print everything as plain text, never as images. Arabic text is left out and amounts show SAR. Test a bill before using it at the till.",
     "printColumnsShort": "{cols} কলাম",
     "printKotOnPlace": "অর্ডার দেওয়া হলে KOT প্রিন্ট করুন",
     "printMethod": "প্রিন্ট পদ্ধতি",

@@ -2407,6 +2407,8 @@
     "printerTextSizeNormal": "보통",
     "printerTextSizeLarge": "크게",
     "printerTextSizeExtraLarge": "매우 크게",
+    "printerTextOnly": "Text only (faster)",
+    "printerTextOnlyHint": "Print everything as plain text, never as images. Arabic text is left out and amounts show SAR. Test a bill before using it at the till.",
     "printColumnsShort": "{cols}열",
     "printKotOnPlace": "주문이 접수되면 KOT 인쇄",
     "printMethod": "인쇄 방식",

@@ -2407,6 +2407,8 @@
     "printerTextSizeNormal": "عادي",
     "printerTextSizeLarge": "كبير",
     "printerTextSizeExtraLarge": "كبير جدًا",
+    "printerTextOnly": "نص فقط (أسرع)",
+    "printerTextOnlyHint": "طباعة كل شيء كنص عادي دون صور. يُحذف النص العربي وتظهر المبالغ بـ SAR. جرّب طباعة فاتورة قبل استخدامه على نقطة البيع.",
     "printColumnsShort": "{cols} أعمدة",
     "printKotOnPlace": "طباعة KOT عند تقديم الطلب",
     "printMethod": "طريقة الطباعة",

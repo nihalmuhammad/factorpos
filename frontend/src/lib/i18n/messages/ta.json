@@ -2407,6 +2407,8 @@
     "printerTextSizeNormal": "சாதாரணம்",
     "printerTextSizeLarge": "பெரியது",
     "printerTextSizeExtraLarge": "மிகப் பெரியது",
+    "printerTextOnly": "Text only (faster)",
+    "printerTextOnlyHint": "Print everything as plain text, never as images. Arabic text is left out and amounts show SAR. Test a bill before using it at the till.",
     "printColumnsShort": "{cols} பத்திகள்",
     "printKotOnPlace": "ஆர்டர் செய்யப்பட்டதும் KOT ஐ அச்சிடு",
     "printMethod": "அச்சு முறை",

@@ -5,6 +5,7 @@ import * as os from 'os';
 import type BetterSqlite3 from 'better-sqlite3';
 import { app } from 'electron';
 import log from 'electron-log';
+import { assertFloCloudAllowed, floCloudDisabled } from './flo-cloud';
 import { WebSocket, type RawData } from 'ws';
 import { readCountryProvenance } from './country-provenance';
 import { getInstallSource, getRunMode } from './telemetry';
@@ -3673,6 +3674,7 @@ export class CloudSyncService {
   }
 
   private connectRelay() {
+    if (floCloudDisabled()) return;
     if (this.cloudDeletionInProgress || this.shutdownRequested) return;
     const cfg = this.settings;
     if (!cfg?.api_key || !(cfg.sync_enabled || cfg.command_polling_enabled)) return;
@@ -4447,6 +4449,7 @@ export class CloudSyncService {
   ): Promise<Response> {
     if (this.cloudDeletionInProgress && !allowDuringDeletion)
       throw new Error('Cloud deletion in progress');
+    assertFloCloudAllowed('Cloud sync');
     assertOnlineAllowed('Cloud sync');
     this.cloudNetworkOperations += 1;
     let released = false;

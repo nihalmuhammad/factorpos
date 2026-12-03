@@ -2407,6 +2407,8 @@
     "printerTextSizeNormal": "సాధారణం",
     "printerTextSizeLarge": "పెద్దది",
     "printerTextSizeExtraLarge": "చాలా పెద్దది",
+    "printerTextOnly": "Text only (faster)",
+    "printerTextOnlyHint": "Print everything as plain text, never as images. Arabic text is left out and amounts show SAR. Test a bill before using it at the till.",
     "printColumnsShort": "{cols} నిలువు వరుసలు",
     "printKotOnPlace": "ఆర్డర్ వేసినప్పుడు KOT ప్రింట్ చేయండి",
     "printMethod": "ప్రింట్ పద్ధతి",

@@ -2407,6 +2407,8 @@
     "printerTextSizeNormal": "Standart",
     "printerTextSizeLarge": "Büyük",
     "printerTextSizeExtraLarge": "Çok büyük",
+    "printerTextOnly": "Text only (faster)",
+    "printerTextOnlyHint": "Print everything as plain text, never as images. Arabic text is left out and amounts show SAR. Test a bill before using it at the till.",
     "printColumnsShort": "{cols} Sütun",
     "printKotOnPlace": "Sipariş Alındığında Otomatik Mutfak Fişi Yazdır (KOT)",
     "printMethod": "Yazdırma Yöntemi",

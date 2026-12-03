@@ -17,6 +17,8 @@ import {
   SupportedPrinterProfile,
   dotsForPaperWidth,
   capabilitiesForPrinter,
+  printerTextOnly,
+  withTextOnly,
 } from './profiles';
 import {
   getCountryByCode,
@@ -2039,10 +2041,13 @@ export function resolvePrinterContext(
   const profile = resolvePrinterProfile(printer);
   const textSize = normalizePrinterTextSize(printer?.text_size);
   const columns = layoutColumnsForTextSize(getColumnsForPrinter(printer, profile), textSize);
-  const baseCapabilities = capabilitiesForPrinter(
-    profile,
-    printer?.paper_width || profile.defaultPaperWidth,
-    arabicShapingOverride,
+  const baseCapabilities = withTextOnly(
+    capabilitiesForPrinter(
+      profile,
+      printer?.paper_width || profile.defaultPaperWidth,
+      arabicShapingOverride,
+    ),
+    printerTextOnly(printer),
   );
   const capabilities = textSize === 'normal' ? baseCapabilities : { ...baseCapabilities, textSize };
   return { profile, columns, capabilities };
@@ -5768,7 +5773,7 @@ async function printViaUSBWindows(
           ...process.env,
           FLO_PRINTER_NAME: printerName,
           FLO_PRINT_FILE: tmpFile,
-          // The saved helper is the ZATCA edition's for now; KOT tills compile as before.
+          // Both editions reuse the saved helper (fastCheckout); a missing DLL compiles in memory.
           ...(editionFeatures(currentEdition()).fastCheckout
             ? { FLO_HELPER_DLL: windowsPrintHelperDllPath() }
             : {}),

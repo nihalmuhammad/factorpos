@@ -28,6 +28,7 @@ import {
 import { clearInMemoryRevokedTokens, clearUserAuthCache } from './middleware/security';
 import { clearJWTSecretCache } from './security/jwt-secret';
 import { instrumentDatabase } from './services/db-timing';
+import { floCloudDisabled } from './services/flo-cloud';
 
 const USER_ROLE_SQL_CHECK = `CHECK (role IN (${ROLE_KEYS.map((role) => `'${role}'`).join(', ')}))`;
 
@@ -2511,6 +2512,8 @@ export function ensureTelemetryAnonId(): string {
 
 /** Anonymous telemetry toggle; enabled by default, reconfigurable in Settings > Privacy. */
 export function isTelemetryEnabled(): boolean {
+  // FactorPOS sends nothing to FloCafe's telemetry collector (main/services/flo-cloud.ts).
+  if (floCloudDisabled()) return false;
   return getSettingValue('telemetry_enabled') === 'true';
 }
 
@@ -10678,6 +10681,16 @@ export const FACTORPOS_MIGRATIONS: { id: string; up: () => void }[] = [
     // run, and the rows, indexes and triggers are carried over unchanged.
     id: '2026-12-02-zatca-chain-per-environment',
     up: () => migrateZatcaChainPerEnvironment(db),
+  },
+  {
+    // Per-printer "text only": never print lines as images (Arabic, ر.س). Faster on a
+    // slow USB thermal printer; Arabic text is left out and amounts print as SAR.
+    id: '2026-12-03-printer-text-only',
+    up: () => {
+      if (!hasColumn('printers', 'text_only')) {
+        db.exec('ALTER TABLE printers ADD COLUMN text_only INTEGER NOT NULL DEFAULT 0');
+      }
+    },
   },
 ];
 

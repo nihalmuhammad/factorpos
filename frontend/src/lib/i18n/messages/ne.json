@@ -2405,6 +2405,8 @@
     "printerTextSizeNormal": "सामान्य",
     "printerTextSizeLarge": "ठूलो",
     "printerTextSizeExtraLarge": "अति ठूलो",
+    "printerTextOnly": "Text only (faster)",
+    "printerTextOnlyHint": "Print everything as plain text, never as images. Arabic text is left out and amounts show SAR. Test a bill before using it at the till.",
     "printColumnsShort": "{cols} स्तम्भहरू",
     "printKotOnPlace": "अर्डर राख्दा KOT छाप्नुहोस्",
     "printMethod": "प्रिन्ट विधि",
