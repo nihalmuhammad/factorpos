@@ -346,10 +346,8 @@ test('Multi-counter ordering flow: Owner config, create & pay, queue, table occu
         expect(createdOrder.type).toBe(type.toLowerCase());
         expect(createdOrder.dispatch_policy).toBe('immediate');
         await expect(page.getByTestId('cart-item')).toHaveCount(0);
-        await page
-          .getByTestId('prepaid-checkout-modal')
-          .getByRole('button', { name: 'Done', exact: true })
-          .click();
+        // FactorPOS fast checkout: nothing to show, so the completion screen closes itself.
+        await expect(page.getByTestId('prepaid-checkout-modal')).not.toBeVisible();
       }
       await page.getByTestId('pos-counter-selector-btn').click();
       await page.getByTestId(`pos-counter-option-${combinedCounter.id}`).click();
@@ -410,11 +408,7 @@ test('Multi-counter ordering flow: Owner config, create & pay, queue, table occu
         await confirmButton.click();
       }
 
-      const doneButton = page.getByRole('button', { name: 'Done' });
-      await expect(doneButton).toBeVisible({ timeout: 10_000 });
-      await doneButton.click();
-
-      // PaymentModal closes
+      // PaymentModal closes; FactorPOS fast checkout skips Done for an exact cash payment
       await expect(page.getByRole('heading', { name: 'Payment', exact: true })).toHaveCount(0, {
         timeout: 10_000,
       });
