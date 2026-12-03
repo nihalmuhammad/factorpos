@@ -323,7 +323,10 @@ test('FactorPOS never contacts FloCafe cloud, telemetry or PostHog inside the ap
   assert.equal(floCloudDisabled({ node: '22.0.0' }), false, 'plain-Node test runs are not');
   assert.doesNotThrow(() => assertFloCloudAllowed('Cloud sync'), 'tests run outside Electron');
   const cloud = read('main/services/cloud-sync.ts');
-  assert.match(cloud, /assertFloCloudAllowed\('Cloud sync'\);\s*assertOnlineAllowed\('Cloud sync'\);/);
+  assert.match(
+    cloud,
+    /assertFloCloudAllowed\('Cloud sync'\);\s*assertOnlineAllowed\('Cloud sync'\);/,
+  );
   assert.match(cloud, /private connectRelay\(\) \{\s*if \(floCloudDisabled\(\)\) return;/);
   assert.match(
     read('main/db.ts'),
@@ -333,7 +336,11 @@ test('FactorPOS never contacts FloCafe cloud, telemetry or PostHog inside the ap
     read('main/services/posthog-config.ts'),
     /postHogEnvironment\(\): PostHogEnvironment \| null \{[^}]*if \(floCloudDisabled\(\)\) return null;/,
   );
-  assert.doesNotMatch(read('main/services/google-drive.ts'), /flo-cloud|flopos\.com/, 'Drive is separate');
+  assert.doesNotMatch(
+    read('main/services/google-drive.ts'),
+    /flo-cloud|flopos\.com/,
+    'Drive is separate',
+  );
 });
 
 test('per-printer text only turns image printing off', () => {
