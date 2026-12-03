@@ -28,7 +28,6 @@ import {
 import { clearInMemoryRevokedTokens, clearUserAuthCache } from './middleware/security';
 import { clearJWTSecretCache } from './security/jwt-secret';
 import { instrumentDatabase } from './services/db-timing';
-import { floCloudDisabled } from './services/flo-cloud';
 
 const USER_ROLE_SQL_CHECK = `CHECK (role IN (${ROLE_KEYS.map((role) => `'${role}'`).join(', ')}))`;
 
@@ -2512,8 +2511,6 @@ export function ensureTelemetryAnonId(): string {
 
 /** Anonymous telemetry toggle; enabled by default, reconfigurable in Settings > Privacy. */
 export function isTelemetryEnabled(): boolean {
-  // FactorPOS sends nothing to FloCafe's telemetry collector (main/services/flo-cloud.ts).
-  if (floCloudDisabled()) return false;
   return getSettingValue('telemetry_enabled') === 'true';
 }
 

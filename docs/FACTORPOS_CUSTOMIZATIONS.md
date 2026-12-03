@@ -154,11 +154,11 @@ once, so the KOT edition got it too (December 2026).
 
 Inside the app (Electron) FactorPOS sends nothing to FloCafe: no cloud sync or
 relay (`blue.flopos.com`), no cloud account recovery, no telemetry
-(`telemetry.flopos.com`) and no PostHog analytics. `main/services/flo-cloud.ts`
-cuts these off where they reach the network (`trackedFetch` and the relay
-socket in `cloud-sync.ts`, `isTelemetryEnabled` in `db.ts`,
-`postHogEnvironment` in `posthog-config.ts`); the code itself is kept so
-upstream merges stay small. Plain-Node test runs are not cut off, so upstream's
+(`telemetry.flopos.com`). `main/services/flo-cloud.ts` cuts these off where
+they reach the network (`trackedFetch` and the relay socket in
+`cloud-sync.ts`, the two sends in `telemetry.ts`); the code itself is kept so
+upstream merges stay small. PostHog analytics needs a project token and
+`factorpos-release.yml` passes none, so it sends nothing. Plain-Node test runs are not cut off, so upstream's
 cloud tests still cover that code. Google Drive backups, FactorPOS updates and
 the FactorPOS support relay are separate and keep working. Cloud screens still
 show, but connecting fails with "FloCafe cloud is disabled".

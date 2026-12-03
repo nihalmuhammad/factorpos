@@ -1,5 +1,6 @@
 /** Anonymous usage telemetry using a randomized local UUID, independent of cloud sync. */
 
+import { floCloudDisabled } from './flo-cloud';
 import type { app } from 'electron';
 import * as fs from 'fs';
 import { readCountryProvenance } from './country-provenance';
@@ -178,7 +179,8 @@ async function sendEventImpl(
   eventType: string,
   payload?: Record<string, unknown>,
 ): Promise<boolean> {
-  if (matrixOffline() || !isTelemetryEnabled()) return false;
+  // FactorPOS: nothing goes to FloCafe's telemetry collector (main/services/flo-cloud.ts).
+  if (floCloudDisabled() || matrixOffline() || !isTelemetryEnabled()) return false;
 
   try {
     const offlineSignal = getOfflineModeAbortSignal();
@@ -359,6 +361,7 @@ export async function sendAnonymousDiagnosticReport(
   report: Record<string, unknown>,
 ): Promise<AnonymousDiagnosticResult> {
   if (
+    floCloudDisabled() ||
     matrixOffline() ||
     telemetryStopping ||
     !isTelemetryEnabled() ||

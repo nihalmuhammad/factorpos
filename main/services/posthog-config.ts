@@ -1,6 +1,5 @@
 /** PostHog project configuration. Without a token the client sends nothing. */
 
-import { floCloudDisabled } from './flo-cloud';
 import { isOfflineMode } from './offline-mode';
 import { getSettingValue } from '../db';
 import { isOfficialReleaseBuild, readBuildPostHogSettings } from './build-identity';
@@ -38,8 +37,6 @@ export type PostHogEnvironment = 'production' | 'development';
  * Test suites run as plain Node, so they never connect even with a stubbed isPackaged.
  */
 export function postHogEnvironment(): PostHogEnvironment | null {
-  // FactorPOS sends no product analytics to FloCafe's PostHog project.
-  if (floCloudDisabled()) return null;
   if (process.env.CI) return null;
   if (isOfflineMode()) return null;
   if (process.env.E2E_TASK_LOCAL_PORTS) return null;

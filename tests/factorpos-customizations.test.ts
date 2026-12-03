@@ -317,7 +317,7 @@ test('dine-in: the till never pre-picks a table; Place Order asks for one', () =
   );
 });
 
-test('FactorPOS never contacts FloCafe cloud, telemetry or PostHog inside the app', () => {
+test('FactorPOS never contacts FloCafe cloud or telemetry inside the app', () => {
   const { floCloudDisabled, assertFloCloudAllowed } = require('../main/services/flo-cloud');
   assert.equal(floCloudDisabled({ type: 'browser' }), true, 'the app main process is cut off');
   assert.equal(floCloudDisabled({}), false, 'test runs (plain Node or Electron as Node) are not');
@@ -328,13 +328,19 @@ test('FactorPOS never contacts FloCafe cloud, telemetry or PostHog inside the ap
     /assertFloCloudAllowed\('Cloud sync'\);\s*assertOnlineAllowed\('Cloud sync'\);/,
   );
   assert.match(cloud, /private connectRelay\(\) \{\s*if \(floCloudDisabled\(\)\) return;/);
+  const telemetry = read('main/services/telemetry.ts');
   assert.match(
-    read('main/db.ts'),
-    /export function isTelemetryEnabled\(\): boolean \{[^}]*if \(floCloudDisabled\(\)\) return false;/,
+    telemetry,
+    /if \(floCloudDisabled\(\) \|\| matrixOffline\(\) \|\| !isTelemetryEnabled\(\)\) return false;/,
   );
   assert.match(
-    read('main/services/posthog-config.ts'),
-    /postHogEnvironment\(\): PostHogEnvironment \| null \{[^}]*if \(floCloudDisabled\(\)\) return null;/,
+    telemetry,
+    /if \(\s*floCloudDisabled\(\) \|\|\s*matrixOffline\(\) \|\|\s*telemetryStopping/,
+  );
+  assert.doesNotMatch(
+    read('.github/workflows/factorpos-release.yml'),
+    /POSTHOG/,
+    'release builds ship no PostHog token, so PostHog sends nothing',
   );
   assert.doesNotMatch(
     read('main/services/google-drive.ts'),
