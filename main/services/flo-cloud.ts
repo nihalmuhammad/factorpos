@@ -6,14 +6,15 @@
  * Google Drive backups, FactorPOS updates and the FactorPOS support relay do not
  * go through these paths and keep working.
  *
- * The cut-off applies wherever FactorPOS runs as the app (Electron: the packaged
- * till and `npm run dev`). Upstream's plain-Node test suites still exercise the
- * cloud code against their own stubs.
+ * The cut-off applies in the app's Electron main process (`process.type ===
+ * 'browser'`: the packaged till and `npm run dev`). Test suites, including those run
+ * through Electron's binary as plain Node, still exercise the cloud code against
+ * their own stubs.
  */
 export function floCloudDisabled(
-  versions: NodeJS.ProcessVersions | Record<string, string | undefined> = process.versions,
+  proc: { type?: string } = process as NodeJS.Process & { type?: string },
 ): boolean {
-  return typeof versions.electron === 'string' && versions.electron.length > 0;
+  return proc.type === 'browser';
 }
 
 export class FloCloudDisabledError extends Error {

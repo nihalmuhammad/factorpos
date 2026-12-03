@@ -319,8 +319,8 @@ test('dine-in: the till never pre-picks a table; Place Order asks for one', () =
 
 test('FactorPOS never contacts FloCafe cloud, telemetry or PostHog inside the app', () => {
   const { floCloudDisabled, assertFloCloudAllowed } = require('../main/services/flo-cloud');
-  assert.equal(floCloudDisabled({ electron: '39.0.0' }), true, 'the app (Electron) is cut off');
-  assert.equal(floCloudDisabled({ node: '22.0.0' }), false, 'plain-Node test runs are not');
+  assert.equal(floCloudDisabled({ type: 'browser' }), true, 'the app main process is cut off');
+  assert.equal(floCloudDisabled({}), false, 'test runs (plain Node or Electron as Node) are not');
   assert.doesNotThrow(() => assertFloCloudAllowed('Cloud sync'), 'tests run outside Electron');
   const cloud = read('main/services/cloud-sync.ts');
   assert.match(
