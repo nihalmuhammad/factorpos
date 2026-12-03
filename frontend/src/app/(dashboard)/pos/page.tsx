@@ -2078,15 +2078,7 @@ export default function POSPage() {
     // table for every dine-in order; Place Order opens the table picker while
     // none is chosen (validateOrderPreflight). Only a stale pick is cleared.
     if (staleSelection) cart.setTableId(null);
-  }, [
-    isRestaurant,
-    tablesRequired,
-    tablesLoaded,
-    tables,
-    cart,
-    pendingOrder,
-    checkoutTable,
-  ]);
+  }, [isRestaurant, tablesRequired, tablesLoaded, tables, cart, pendingOrder, checkoutTable]);
 
   const validateOrderPreflight = () => {
     if (cart.items.length === 0) {
