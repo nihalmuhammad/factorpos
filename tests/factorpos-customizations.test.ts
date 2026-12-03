@@ -321,6 +321,7 @@ test('the table picker fits a 21-table shop on one screen (up to 6 per row)', ()
   const picker = read('frontend/src/components/pos/TablePickerModal.tsx');
   assert.match(picker, /grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6/);
   assert.match(picker, /lg:max-w-5xl/);
+  assert.match(picker, /numeric: true/, 'tables sort T1, T2 … T10, not T1, T10, T2');
 });
 
 test('FactorPOS never contacts FloCafe cloud or telemetry inside the app', () => {

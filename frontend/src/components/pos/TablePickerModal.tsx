@@ -57,6 +57,13 @@ export default function TablePickerModal({
   onClose,
 }: Props) {
   const heldOrders = useHeldOrdersStore();
+  // FactorPOS: natural order (T1, T2 … T10), not text order (T1, T10, T2).
+  const orderedTables = [...tables].sort((a, b) =>
+    String(a.name ?? '').localeCompare(String(b.name ?? ''), undefined, {
+      numeric: true,
+      sensitivity: 'base',
+    }),
+  );
   const t = useTranslations('pos');
 
   const handleClick = (table: Table) => {
@@ -98,7 +105,7 @@ export default function TablePickerModal({
 
         {/* FactorPOS: up to 6 per row so a 21-table shop fits on one till screen without scrolling. */}
         <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2.5 sm:gap-3">
-          {tables.map((table) => {
+          {orderedTables.map((table) => {
             const isHeld = heldOrders.hasHeldOrder(table.id);
             const isSelected = selectedTableId === table.id;
             const style = statusStyles[table.status] || statusStyles.available;
