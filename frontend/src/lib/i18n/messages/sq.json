@@ -2407,6 +2407,8 @@
     "printerTextSizeNormal": "Normale",
     "printerTextSizeLarge": "E madhe",
     "printerTextSizeExtraLarge": "Shumë e madhe",
+    "printerTextOnly": "Vetëm tekst (më shpejt)",
+    "printerTextOnlyHint": "Shtyp gjithçka si tekst të thjeshtë, jo si imazh. Teksti arabisht hiqet dhe shumat shfaqen në SAR. Provo një faturë para se ta përdorësh në arkë.",
     "printColumnsShort": "{cols} kolona",
     "printKotOnPlace": "Shtypni KOT kur bëhet porosia",
     "printMethod": "Metoda e printimit",

@@ -2407,6 +2407,8 @@
     "printerTextSizeNormal": "Na yau da kullum",
     "printerTextSizeLarge": "Babba",
     "printerTextSizeExtraLarge": "Babba sosai",
+    "printerTextOnly": "Rubutu kawai (da sauri)",
+    "printerTextOnlyHint": "Buga komai a matsayin rubutu na yau da kullum, ba hoto ba. Ana barin rubutun Larabci kuma adadin kuɗi yana bayyana da SAR. Gwada rasidi ɗaya kafin amfani da shi a kanti.",
     "printColumnsShort": "Ginshiƙai: {cols}",
     "printKotOnPlace": "Buga KOT idan aka shigar da oda",
     "printMethod": "Hanyar Bugawa",

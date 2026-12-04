@@ -283,7 +283,7 @@ test.describe('POS Keyboard Shortcuts & Rapid Cashier Ergonomics', () => {
       await page.keyboard.press('Escape');
       await expect(modal).toBeVisible();
       releaseRequest();
-      await modal.getByRole('button', { name: 'Done', exact: true }).click({ timeout: 15000 });
+      // FactorPOS fast checkout: nothing to show, so the completion screen closes itself.
       await expect(modal).not.toBeVisible({ timeout: 15000 });
     } finally {
       releaseRequest();
@@ -322,8 +322,7 @@ test.describe('POS Keyboard Shortcuts & Rapid Cashier Ergonomics', () => {
     await expect(checkoutModal.getByText(/Balance Due:/)).toHaveCount(0);
     await checkoutModal.getByRole('button', { name: /Confirm Payment/ }).click();
 
-    // Order settles and the cashier dismisses the confirmation.
-    await checkoutModal.getByRole('button', { name: 'Done', exact: true }).click();
+    // Order settles; FactorPOS fast checkout closes the completion screen itself.
     await expect(checkoutModal).not.toBeVisible({ timeout: 10_000 });
 
     // Take screenshot of completed state
@@ -520,7 +519,7 @@ test.describe('POS Keyboard Shortcuts & Rapid Cashier Ergonomics', () => {
       );
       await checkoutModal.getByRole('button', { name: /Confirm Payment/ }).click();
       await paymentDonePromise;
-      await checkoutModal.getByRole('button', { name: 'Done', exact: true }).click();
+      // FactorPOS fast checkout: nothing to show, so the completion screen closes itself.
       await expect(checkoutModal).not.toBeVisible({ timeout: 10_000 });
       await expect(page.getByTestId('cart-item')).toHaveCount(0, { timeout: 10_000 });
       expect(orderCreateRequests).toBe(1);
@@ -576,7 +575,7 @@ test.describe('POS Keyboard Shortcuts & Rapid Cashier Ergonomics', () => {
       );
       await checkoutModal.getByRole('button', { name: /Confirm Payment/ }).click();
       await enterPaymentDonePromise;
-      await checkoutModal.getByRole('button', { name: 'Done', exact: true }).click();
+      // FactorPOS fast checkout: nothing to show, so the completion screen closes itself.
       await expect(checkoutModal).not.toBeVisible({ timeout: 10_000 });
       await expect(page.getByTestId('cart-item')).toHaveCount(0, { timeout: 10_000 });
       expect(orderCreateRequests).toBe(2);

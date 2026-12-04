@@ -2407,6 +2407,8 @@
     "printerTextSizeNormal": "Звичайний",
     "printerTextSizeLarge": "Великий",
     "printerTextSizeExtraLarge": "Дуже великий",
+    "printerTextOnly": "Лише текст (швидше)",
+    "printerTextOnlyHint": "Друкувати все звичайним текстом, без зображень. Арабський текст пропускається, суми виводяться в SAR. Перед роботою на касі надрукуйте пробний рахунок.",
     "printColumnsShort": "Стовпців: {cols}",
     "printKotOnPlace": "Друкувати KOT під час оформлення замовлення",
     "printMethod": "Спосіб друку",

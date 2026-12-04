@@ -2407,6 +2407,8 @@
     "printerTextSizeNormal": "सामान्य",
     "printerTextSizeLarge": "बड़ा",
     "printerTextSizeExtraLarge": "बहुत बड़ा",
+    "printerTextOnly": "केवल टेक्स्ट (तेज़)",
+    "printerTextOnlyHint": "सब कुछ चित्र के बजाय सादे टेक्स्ट में प्रिंट करें। अरबी टेक्स्ट हटा दिया जाता है और राशि SAR में दिखती है। काउंटर पर इस्तेमाल से पहले एक बिल प्रिंट करके जाँचें।",
     "printColumnsShort": "{cols} कॉलम",
     "printKotOnPlace": "ऑर्डर दिए जाने पर KOT प्रिंट करें",
     "printMethod": "प्रिंट विधि",

@@ -308,3 +308,21 @@ export function capabilitiesForPrinter(
     return capabilities;
   return { ...capabilities, raster: { ...capabilities.raster, widthDots: configuredDots } };
 }
+
+/** FactorPOS per-printer "text only" (printers.text_only): stored as 0/1. */
+export function printerTextOnly(printer: { text_only?: unknown } | null | undefined): boolean {
+  const value = printer?.text_only;
+  return value === true || value === 1 || value === '1';
+}
+
+/**
+ * FactorPOS: with "text only" no line is printed as an image. Lines the printer cannot
+ * print as text (Arabic, ر.س) fall back to the profile's text rules instead.
+ */
+export function withTextOnly(
+  capabilities: ThermalPrinterCapabilities,
+  textOnly: boolean,
+): ThermalPrinterCapabilities {
+  if (!textOnly || !capabilities.raster.enabled) return capabilities;
+  return { ...capabilities, raster: { ...capabilities.raster, enabled: false } };
+}

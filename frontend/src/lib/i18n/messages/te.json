@@ -2407,6 +2407,8 @@
     "printerTextSizeNormal": "సాధారణం",
     "printerTextSizeLarge": "పెద్దది",
     "printerTextSizeExtraLarge": "చాలా పెద్దది",
+    "printerTextOnly": "కేవలం పాఠ్యం (వేగంగా)",
+    "printerTextOnlyHint": "అన్నింటినీ చిత్రంగా కాకుండా సాదా పాఠ్యంగా ముద్రిస్తుంది. అరబిక్ పాఠ్యం వదిలివేయబడుతుంది, మొత్తాలు SAR లో కనిపిస్తాయి. కౌంటర్ వద్ద వాడే ముందు ఒక బిల్లును పరీక్షగా ముద్రించండి.",
     "printColumnsShort": "{cols} నిలువు వరుసలు",
     "printKotOnPlace": "ఆర్డర్ వేసినప్పుడు KOT ప్రింట్ చేయండి",
     "printMethod": "ప్రింట్ పద్ధతి",

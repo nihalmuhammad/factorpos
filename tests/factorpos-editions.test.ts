@@ -78,8 +78,8 @@ async function main() {
   assertEqualOrThrow(editionFeatures('zatca').fastCheckout, true, 'ZATCA has the fast checkout');
   assertEqualOrThrow(
     editionFeatures('kot').fastCheckout,
-    false,
-    'KOT keeps printing before closing',
+    true,
+    'KOT has the fast checkout too: the KOT and bill print after the sale closes',
   );
 
   setEditionForTests(null);

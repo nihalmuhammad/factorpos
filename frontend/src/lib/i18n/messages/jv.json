@@ -2407,6 +2407,8 @@
     "printerTextSizeNormal": "Standar",
     "printerTextSizeLarge": "Gedhe",
     "printerTextSizeExtraLarge": "Banget gedhe",
+    "printerTextOnly": "Teks wae (luwih cepet)",
+    "printerTextOnlyHint": "Nyithak kabeh dadi teks biasa, dudu gambar. Teks Arab diilangi lan jumlah ditampilake nganggo SAR. Jajal siji struk sadurunge dienggo ing kasir.",
     "printColumnsShort": "Kolom: {cols}",
     "printKotOnPlace": "Cetak KOT nalika pesenan digawe",
     "printMethod": "Cara Cetak",

@@ -2407,6 +2407,8 @@
     "printerTextSizeNormal": "Standart",
     "printerTextSizeLarge": "Büyük",
     "printerTextSizeExtraLarge": "Çok büyük",
+    "printerTextOnly": "Yalnızca metin (daha hızlı)",
+    "printerTextOnlyHint": "Her şeyi resim olarak değil, düz metin olarak yazdırır. Arapça metin çıkarılır ve tutarlar SAR olarak görünür. Kasada kullanmadan önce bir fiş deneyin.",
     "printColumnsShort": "{cols} Sütun",
     "printKotOnPlace": "Sipariş Alındığında Otomatik Mutfak Fişi Yazdır (KOT)",
     "printMethod": "Yazdırma Yöntemi",

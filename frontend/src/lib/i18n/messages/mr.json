@@ -2407,6 +2407,8 @@
     "printerTextSizeNormal": "सामान्य",
     "printerTextSizeLarge": "मोठा",
     "printerTextSizeExtraLarge": "खूप मोठा",
+    "printerTextOnly": "फक्त मजकूर (जलद)",
+    "printerTextOnlyHint": "सर्व काही चित्राऐवजी साध्या मजकुरात छापा. अरबी मजकूर वगळला जातो आणि रक्कम SAR मध्ये दिसते. काउंटरवर वापरण्यापूर्वी एक बिल छापून तपासा.",
     "printColumnsShort": "{cols} कॉलम",
     "printKotOnPlace": "ऑर्डर दिल्यावर KOT प्रिंट करा",
     "printMethod": "प्रिंट पद्धत",

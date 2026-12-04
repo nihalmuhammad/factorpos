@@ -2407,6 +2407,8 @@
     "printerTextSizeNormal": "ਸਧਾਰਨ",
     "printerTextSizeLarge": "ਵੱਡਾ",
     "printerTextSizeExtraLarge": "ਬਹੁਤ ਵੱਡਾ",
+    "printerTextOnly": "ਸਿਰਫ਼ ਲਿਖਤ (ਤੇਜ਼)",
+    "printerTextOnlyHint": "ਸਭ ਕੁਝ ਤਸਵੀਰ ਦੀ ਥਾਂ ਸਾਦੀ ਲਿਖਤ ਵਿੱਚ ਛਾਪੋ। ਅਰਬੀ ਲਿਖਤ ਹਟ ਜਾਂਦੀ ਹੈ ਅਤੇ ਰਕਮ SAR ਵਿੱਚ ਦਿਖਦੀ ਹੈ। ਕਾਊਂਟਰ 'ਤੇ ਵਰਤਣ ਤੋਂ ਪਹਿਲਾਂ ਇੱਕ ਬਿੱਲ ਛਾਪ ਕੇ ਜਾਂਚੋ।",
     "printColumnsShort": "{cols} ਕਾਲਮ",
     "printKotOnPlace": "ਜਦੋਂ ਆਰਡਰ ਦਿੱਤਾ ਜਾਵੇ ਤਾਂ KOT ਪ੍ਰਿੰਟ ਕਰੋ",
     "printMethod": "ਪ੍ਰਿੰਟ ਵਿਧੀ",

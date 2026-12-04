@@ -2407,6 +2407,8 @@
     "printerTextSizeNormal": "Standar",
     "printerTextSizeLarge": "Besar",
     "printerTextSizeExtraLarge": "Sangat besar",
+    "printerTextOnly": "Hanya teks (lebih cepat)",
+    "printerTextOnlyHint": "Cetak semuanya sebagai teks biasa, bukan gambar. Teks Arab dihilangkan dan jumlah ditampilkan dalam SAR. Uji satu struk sebelum dipakai di kasir.",
     "printColumnsShort": "{cols} kolom",
     "printKotOnPlace": "Cetak KOT saat pesanan dibuat",
     "printMethod": "Metode Cetak",

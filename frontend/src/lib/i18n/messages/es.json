@@ -2407,6 +2407,8 @@
     "printerTextSizeNormal": "Estándar",
     "printerTextSizeLarge": "Grande",
     "printerTextSizeExtraLarge": "Extra grande",
+    "printerTextOnly": "Solo texto (más rápido)",
+    "printerTextOnlyHint": "Imprimir todo como texto plano, nunca como imagen. El texto árabe se omite y los importes se muestran en SAR. Prueba una factura antes de usarlo en caja.",
     "printColumnsShort": "{cols} columnas",
     "printKotOnPlace": "Imprimir KOT al tomar el pedido",
     "printMethod": "Método de impresión",

@@ -10679,6 +10679,16 @@ export const FACTORPOS_MIGRATIONS: { id: string; up: () => void }[] = [
     id: '2026-12-02-zatca-chain-per-environment',
     up: () => migrateZatcaChainPerEnvironment(db),
   },
+  {
+    // Per-printer "text only": never print lines as images (Arabic, ر.س). Faster on a
+    // slow USB thermal printer; Arabic text is left out and amounts print as SAR.
+    id: '2026-12-03-printer-text-only',
+    up: () => {
+      if (!hasColumn('printers', 'text_only')) {
+        db.exec('ALTER TABLE printers ADD COLUMN text_only INTEGER NOT NULL DEFAULT 0');
+      }
+    },
+  },
 ];
 
 /** Exported for the migration test, which runs it on a copy of a simulation-era database. */

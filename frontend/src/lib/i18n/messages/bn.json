@@ -2407,6 +2407,8 @@
     "printerTextSizeNormal": "স্বাভাবিক",
     "printerTextSizeLarge": "বড়",
     "printerTextSizeExtraLarge": "অতি বড়",
+    "printerTextOnly": "শুধু লেখা (দ্রুত)",
+    "printerTextOnlyHint": "সবকিছু ছবির বদলে সাধারণ লেখায় প্রিন্ট করুন। আরবি লেখা বাদ যায় এবং টাকার পরিমাণ SAR-এ দেখায়। কাউন্টারে ব্যবহারের আগে একটি বিল প্রিন্ট করে দেখুন।",
     "printColumnsShort": "{cols} কলাম",
     "printKotOnPlace": "অর্ডার দেওয়া হলে KOT প্রিন্ট করুন",
     "printMethod": "প্রিন্ট পদ্ধতি",

@@ -2407,6 +2407,8 @@
     "printerTextSizeNormal": "Karaniwan",
     "printerTextSizeLarge": "Malaki",
     "printerTextSizeExtraLarge": "Napakalaki",
+    "printerTextOnly": "Teksto lang (mas mabilis)",
+    "printerTextOnlyHint": "I-print ang lahat bilang simpleng teksto, hindi bilang larawan. Inaalis ang tekstong Arabic at ipinapakita ang halaga sa SAR. Subukan muna ang isang resibo bago gamitin sa kahera.",
     "printColumnsShort": "{cols} mga column",
     "printKotOnPlace": "I-print ang KOT kapag nailagay ang order",
     "printMethod": "Paraan ng Pag-print",

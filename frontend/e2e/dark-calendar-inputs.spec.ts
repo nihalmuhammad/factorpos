@@ -416,10 +416,8 @@ test('dark mode themes POS OrderDetailsDrawer, ScheduledOrdersDrawer reschedule,
   expect(createOrderRes.status()).toBe(201);
   const createdOrderId = Number((await createOrderRes.json()).order.id);
   createdOrderIds.push(createdOrderId);
-  await page
-    .getByTestId('prepaid-checkout-modal')
-    .getByRole('button', { name: 'Done', exact: true })
-    .click();
+  // FactorPOS fast checkout: an exact cash sale closes the completion screen itself.
+  await expect(page.getByTestId('prepaid-checkout-modal')).not.toBeVisible();
 
   // Open ScheduledOrdersDrawer and enter Reschedule mode
   await page.getByTestId('pos-scheduled-orders-btn').click();

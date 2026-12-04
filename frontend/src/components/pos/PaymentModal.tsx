@@ -109,6 +109,12 @@ interface Props {
   onRegisterDismissHandler?: (handler: (() => boolean) | undefined) => void;
   onPrintBill?: (bill: Bill, reservedWindow?: Window | null) => Promise<void> | void;
   reservePrintWindow?: () => Window | null | undefined;
+  /**
+   * Finish straight after a full payment (as if Done was pressed) when the
+   * completion screen has nothing to show: no change due, no loyalty points and
+   * no customer to share the receipt with.
+   */
+  closeWhenNothingToShow?: boolean;
 }
 
 interface Payment {
@@ -219,6 +225,7 @@ export default function PaymentModal({
   onRegisterDismissHandler,
   onPrintBill,
   reservePrintWindow,
+  closeWhenNothingToShow = false,
 }: Props) {
   const remaining = Number(bill.balance);
   const cartCustomerId = useCartStore((s) => s.customerId);
@@ -1842,6 +1849,10 @@ export default function PaymentModal({
         ...updatedBill,
         order: updatedBill.order ?? detailOrder ?? bill.order,
       });
+      if (closeWhenNothingToShow && settledChange <= 0 && earned <= 0 && !cartCustomer?.phone) {
+        onPaid();
+        return;
+      }
       setPaidChangeAmount(settledChange);
       setPaidAmount(settledNow);
       setJustPaid(true);

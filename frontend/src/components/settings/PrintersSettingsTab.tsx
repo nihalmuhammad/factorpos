@@ -50,6 +50,7 @@ export type HwPrinter = {
   cash_drawer_pulse_enabled: number;
   paper_width: string;
   text_size?: PrinterTextSize;
+  text_only?: boolean;
   is_default: number;
   configured_profile_id?: string | null;
   profile_id?: string;
@@ -78,6 +79,7 @@ export type PrinterForm = {
   port: string;
   paper_width: string;
   text_size: PrinterTextSize;
+  text_only: boolean;
   profile_id: string;
 };
 
@@ -148,6 +150,7 @@ const emptyPrinterForm: PrinterForm = {
   port: '9100',
   paper_width: 'cols-42',
   text_size: 'normal',
+  text_only: false,
   profile_id: '',
 };
 
@@ -345,6 +348,7 @@ export function PrintersSettingsTab({
       port: String(p.port || 9100),
       paper_width: normalizePrinterWidthValue(p.paper_width),
       text_size: p.text_size ?? 'normal',
+      text_only: p.text_only === true,
       profile_id: p.configured_profile_id || '',
     });
     setPaperWidthTouched(false);
@@ -371,6 +375,7 @@ export function PrintersSettingsTab({
             ? undefined
             : printerForm.paper_width,
         text_size: printerForm.text_size,
+        text_only: printerForm.text_only,
         profile_id: printerForm.profile_id || null,
       };
       if (editingPrinterId) {
@@ -916,6 +921,22 @@ export function PrintersSettingsTab({
                     <option value="extra_large">{t('printerTextSizeExtraLarge')}</option>
                   </select>
                 </div>
+
+                <label className="flex items-start gap-2 text-sm sm:col-span-2">
+                  <input
+                    type="checkbox"
+                    data-testid="printer-text-only"
+                    checked={printerForm.text_only}
+                    onChange={(e) => setPrinterForm((p) => ({ ...p, text_only: e.target.checked }))}
+                    className="mt-0.5 size-4 accent-brand"
+                  />
+                  <span>
+                    <span className="block font-medium">{t('printerTextOnly')}</span>
+                    <span className="block text-xs text-muted-foreground">
+                      {t('printerTextOnlyHint')}
+                    </span>
+                  </span>
+                </label>
               </div>
 
               <div className="mt-4 flex gap-2">
