@@ -2712,7 +2712,7 @@
     "posSort_name": "ตามตัวอักษร (A–Z)",
     "posSort_price_asc": "ราคา: ต่ำไปสูง",
     "posSort_price_desc": "ราคา: สูงไปต่ำ",
-    "posSort_best_sellers": "ขายดีที่สุด (30 วันล่าสุด)",
+    "posSort_best_sellers": "ขายดีที่สุดก่อน (อัตโนมัติ)",
     "kotTillLayoutLabel": "เลย์เอาต์แคชเชียร์ครัว",
     "kotTillLayoutHint": "เมนูสีแสดงเฉพาะชื่อ สินค้าขายดีขึ้นก่อน ทานที่ร้าน / กลับบ้าน / ด่วน ไม่มีช่องค้นหาลูกค้า",
     "kotTillLayoutOn": "เปิด",

@@ -2712,7 +2712,7 @@
     "posSort_name": "Alphabétique (A–Z)",
     "posSort_price_asc": "Prix : croissant",
     "posSort_price_desc": "Prix : décroissant",
-    "posSort_best_sellers": "Meilleures ventes (30 derniers jours)",
+    "posSort_best_sellers": "Les plus vendus en premier (automatique)",
     "kotTillLayoutLabel": "Disposition caisse cuisine",
     "kotTillLayoutHint": "Menu coloré sans images, meilleures ventes en premier, Sur place / À emporter / Rapide, sans recherche client.",
     "kotTillLayoutOn": "Activée",

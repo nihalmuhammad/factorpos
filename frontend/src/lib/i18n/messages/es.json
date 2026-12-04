@@ -2712,7 +2712,7 @@
     "posSort_name": "Alfabético (A–Z)",
     "posSort_price_asc": "Precio: de menor a mayor",
     "posSort_price_desc": "Precio: de mayor a menor",
-    "posSort_best_sellers": "Más vendidos (últimos 30 días)",
+    "posSort_best_sellers": "Más vendidos primero (automático)",
     "kotTillLayoutLabel": "Diseño de caja de cocina",
     "kotTillLayoutHint": "Menú de colores solo con nombres, más vendidos primero, En local / Para llevar / Exprés, sin búsqueda de clientes.",
     "kotTillLayoutOn": "Activado",

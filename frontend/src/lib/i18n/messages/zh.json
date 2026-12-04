@@ -2712,7 +2712,7 @@
     "posSort_name": "按名称（A–Z）",
     "posSort_price_asc": "价格：从低到高",
     "posSort_price_desc": "价格：从高到低",
-    "posSort_best_sellers": "畅销优先（近30天）",
+    "posSort_best_sellers": "销量最高优先（自动）",
     "kotTillLayoutLabel": "厨房收银布局",
     "kotTillLayoutHint": "仅显示名称的彩色菜单，畅销优先，堂食 / 外带 / 快速结账，不显示客户搜索。",
     "kotTillLayoutOn": "开启",

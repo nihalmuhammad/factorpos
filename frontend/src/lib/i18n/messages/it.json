@@ -2712,7 +2712,7 @@
     "posSort_name": "Alfabetico (A–Z)",
     "posSort_price_asc": "Prezzo: crescente",
     "posSort_price_desc": "Prezzo: decrescente",
-    "posSort_best_sellers": "Più venduti (ultimi 30 giorni)",
+    "posSort_best_sellers": "Più venduti per primi (automatico)",
     "kotTillLayoutLabel": "Layout cassa cucina",
     "kotTillLayoutHint": "Menu colorato solo con nomi, più venduti in alto, Al tavolo / Asporto / Veloce, senza ricerca clienti.",
     "kotTillLayoutOn": "Attivo",

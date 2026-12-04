@@ -1,4 +1,6 @@
 import express, { Express, Request, Response, NextFunction } from 'express';
+import { currentEdition } from './edition';
+import { KOT_TILL_LAYOUT_SETTING, kotTillLayoutOn } from '../shared/edition';
 import cors from 'cors';
 import expressRateLimit from 'express-rate-limit';
 import jwt from 'jsonwebtoken';
@@ -275,7 +277,10 @@ export function startServerApp(): Promise<void> {
         currency_position: snapshot.currencyPosition,
         currency_fraction_digits: snapshot.currencyFractionDigits,
         kds_enabled: settings.kds_enabled !== 'false',
-        ...readPosSortSettings(settings),
+        ...readPosSortSettings(
+          settings,
+          kotTillLayoutOn(currentEdition(), settings[KOT_TILL_LAYOUT_SETTING]),
+        ),
       });
     });
 
@@ -559,6 +564,10 @@ export function startServerApp(): Promise<void> {
     );
     app.get('/api/products', serverAppApiRateLimit, requireServerAppAuth, (req, res) =>
       forwardToMainApi(req, res, '/products'),
+    );
+    // FactorPOS: most sold items first on a KOT till's waiter app.
+    app.get('/api/products/sales-rank', serverAppApiRateLimit, requireServerAppAuth, (req, res) =>
+      forwardToMainApi(req, res, '/products/sales-rank'),
     );
     app.get('/api/products/:id/image', serverAppApiRateLimit, (req, res) => {
       if (!isServerAppEnabled()) return res.status(404).json({ error: 'Not found' });

@@ -2712,7 +2712,7 @@
     "posSort_name": "Alfabetisch (A–Z)",
     "posSort_price_asc": "Prijs: laag naar hoog",
     "posSort_price_desc": "Prijs: hoog naar laag",
-    "posSort_best_sellers": "Bestsellers (laatste 30 dagen)",
+    "posSort_best_sellers": "Meest verkocht eerst (automatisch)",
     "kotTillLayoutLabel": "Indeling keukenkassa",
     "kotTillLayoutHint": "Gekleurd menu met alleen namen, bestsellers eerst, Hier eten / Afhalen / Snel, zonder klant zoeken.",
     "kotTillLayoutOn": "Aan",

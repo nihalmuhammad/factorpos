@@ -2712,7 +2712,7 @@
     "posSort_name": "Alfabetik (A–Z)",
     "posSort_price_asc": "Fiyat: düşükten yükseğe",
     "posSort_price_desc": "Fiyat: yüksekten düşüğe",
-    "posSort_best_sellers": "En çok satanlar (son 30 gün)",
+    "posSort_best_sellers": "En çok satanlar önce (otomatik)",
     "kotTillLayoutLabel": "Mutfak kasası düzeni",
     "kotTillLayoutHint": "Yalnızca adlı renkli menü, en çok satanlar önce, Masada / Paket / Ekspres, müşteri araması yok.",
     "kotTillLayoutOn": "Açık",

@@ -2712,7 +2712,7 @@
     "posSort_name": "Abjad (A–Z)",
     "posSort_price_asc": "Harga: rendah ke tinggi",
     "posSort_price_desc": "Harga: tinggi ke rendah",
-    "posSort_best_sellers": "Terlaris (30 hari terakhir)",
+    "posSort_best_sellers": "Terlaris di atas (otomatis)",
     "kotTillLayoutLabel": "Tata letak kasir dapur",
     "kotTillLayoutHint": "Menu berwarna hanya nama, terlaris di atas, Makan di tempat / Bawa pulang / Ekspres, tanpa cari pelanggan.",
     "kotTillLayoutOn": "Aktif",

@@ -1601,10 +1601,8 @@ async function initialize(): Promise<void> {
       startPostHog();
       googleDrive.start();
       localBackup.start();
-      // FactorPOS (KOT edition): build the Windows print helper ahead of the first KOT.
-      if (editionFeatures(currentEdition()).kotTill) {
-        setTimeout(() => void warmUpWindowsPrintHelper(), 5_000).unref?.();
-      }
+      // FactorPOS: build the Windows print helper ahead of the first KOT (both editions).
+      setTimeout(() => void warmUpWindowsPrintHelper(), 5_000).unref?.();
       // FactorPOS: report signed ZATCA documents (ZATCA edition only).
       if (editionFeatures(currentEdition()).zatca) zatcaReporting.start();
 

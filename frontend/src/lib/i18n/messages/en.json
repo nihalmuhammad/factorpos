@@ -2712,7 +2712,7 @@
     "posSort_name": "Alphabetical (A–Z)",
     "posSort_price_asc": "Price: low to high",
     "posSort_price_desc": "Price: high to low",
-    "posSort_best_sellers": "Best sellers (last 30 days)",
+    "posSort_best_sellers": "Most sold first (automatic)",
     "kotTillLayoutLabel": "KOT till layout",
     "kotTillLayoutHint": "Coloured name-only menu, best sellers first, Dine in / Takeaway / Express, no customer search.",
     "kotTillLayoutOn": "On",

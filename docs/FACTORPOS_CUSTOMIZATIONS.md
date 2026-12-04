@@ -135,11 +135,14 @@ it on.
   (`nameToCardColor`, the letter tile's hue, darker for white text), 5–6 per row
   (`ProductGrid` `colourCards`).
 - **No customer search** on the POS top bar (`PosTopbar` `showCustomerSearch`).
-- **Best sellers first:** item order `best_sellers` ranks by quantity sold in the
-  last 30 days (`GET /api/products/sales-rank`, `readSalesRank`; cancelled
-  orders and voided/refunded items don't count), refreshed every 10 minutes. It
-  is the default item order while no other order is chosen. ZATCA tills don't
-  offer it (the settings route refuses it there).
+- **Most sold first, automatically:** inside each category, items are ordered by
+  quantity sold in the last 30 days (`GET /api/products/sales-rank`,
+  `readSalesRank`; cancelled orders and voided/refunded items don't count),
+  refreshed every 10 minutes, on the POS and on the waiter app (Server App,
+  `/api/products/sales-rank`). It isn't a Settings choice
+  (`POS_ITEM_SORT_CHOICES`); Settings shows "Most sold first (automatic)" while
+  the layout is on, and the owner's chosen order applies again when it's off
+  (`readPosSortSettings(settings, mostSoldFirst)`).
 - **Order type tabs:** Dine in (blue) / Takeaway (green) / Express (red), no
   Delivery or Online (`KotOrderTypeTabs`). Place Order takes the tab's colour.
   The chosen tab stays after a sale (`cart.keepOrderType`).
@@ -176,9 +179,9 @@ once, so the KOT edition got it too (December 2026).
 - `PrepaidCheckoutModal` takes `closeWhenNothingToShow`: with no change due, no
   customer to share with and no loyalty points, it closes straight after the
   payment instead of waiting for Done.
-- KOT tills compile the Windows print helper at startup (5 s after launch, in
-  the background; `warmUpWindowsPrintHelper`) when it isn't saved yet, so the
-  first KOT of the day doesn't wait for it.
+- Both editions compile the Windows print helper at startup (5 s after launch,
+  in the background; `warmUpWindowsPrintHelper`) when it isn't saved yet, so
+  the first print of the day doesn't wait for it.
 - `PaymentModal` (paying a table's open bill) takes the same
   `closeWhenNothingToShow`: it finishes as if Done was pressed, so the bill
   prints straight away.

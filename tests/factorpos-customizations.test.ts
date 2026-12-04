@@ -342,19 +342,27 @@ test('best sellers: most sold in 30 days first, ties keep the saved order', () =
   assert.equal(ids(sortProducts(products, 'best_sellers', { b: 1, c: 1 })), 'bca');
   assert.equal(ids(sortProducts(products, 'best_sellers', null)), 'abc', 'no data: saved order');
   const { readPosSortSettings } = require('../main/lib/pos-sort');
-  assert.equal(readPosSortSettings({}, 'best_sellers').item_sort, 'best_sellers', 'KOT default');
-  assert.equal(readPosSortSettings({ pos_item_sort: 'name' }, 'best_sellers').item_sort, 'name');
-  assert.equal(readPosSortSettings({}).item_sort, 'saved', 'other tills unchanged');
+  assert.equal(
+    readPosSortSettings({ pos_item_sort: 'name' }, true).item_sort,
+    'best_sellers',
+    'KOT till: always most sold first',
+  );
+  assert.equal(readPosSortSettings({ pos_item_sort: 'name' }).item_sort, 'name');
+  assert.equal(readPosSortSettings({ pos_item_sort: 'best_sellers' }).item_sort, 'saved');
+  const { isPosItemSortChoice } = require('../shared/pos-sort');
+  assert.equal(isPosItemSortChoice('best_sellers'), false, 'not offered in Settings');
+  assert.match(
+    read('main/server-app.ts'),
+    /readPosSortSettings\(\s*settings,\s*kotTillLayoutOn\(currentEdition\(\), settings\[KOT_TILL_LAYOUT_SETTING\]\),?\s*\)/,
+    'the waiter app follows the same rule',
+  );
+  assert.match(read('main/server-app.ts'), /app\.get\('\/api\/products\/sales-rank'/);
+  assert.match(read('frontend/src/app/server-standalone/page.tsx'), /salesRank=\{salesRank\}/);
   const products_route = read('main/routes/products.ts');
   assert.match(products_route, /router\.get\('\/sales-rank'/);
   assert.match(
-    read('main/routes/settings.ts'),
-    /value === 'best_sellers' &&\s*!editionFeatures\(currentEdition\(\)\)\.kotTill/,
-    'ZATCA tills cannot choose best sellers',
-  );
-  assert.match(
     read('frontend/src/app/(dashboard)/settings/page.tsx'),
-    /option !== 'best_sellers' \|\| edition === 'kot'/,
+    /POS_ITEM_SORT_CHOICES\.map/,
   );
   assert.ok(
     products_route.indexOf("router.get('/sales-rank'") <
@@ -363,7 +371,7 @@ test('best sellers: most sold in 30 days first, ties keep the saved order', () =
   );
   assert.match(
     read('main/routes/settings.ts'),
-    /kotTillLayoutOn\(currentEdition\(\), settings\[KOT_TILL_LAYOUT_SETTING\]\)\s*\? 'best_sellers'\s*: 'saved'/,
+    /readPosSortSettings\(\s*settings,\s*kotTillLayoutOn\(currentEdition\(\), settings\[KOT_TILL_LAYOUT_SETTING\]\),?\s*\)/,
   );
   const { kotTillLayoutOn } = require('../shared/edition');
   assert.equal(kotTillLayoutOn('kot', undefined), true, 'on by default on a KOT till');
@@ -444,8 +452,8 @@ test('the Windows print helper is built ahead of the first KOT', async () => {
   );
   assert.match(
     read('main/index.ts'),
-    /if \(editionFeatures\(currentEdition\(\)\)\.kotTill\) \{\s*setTimeout\(\(\) => void warmUpWindowsPrintHelper\(\), 5_000\)/,
-    'warm-up runs on KOT tills only',
+    /\n      setTimeout\(\(\) => void warmUpWindowsPrintHelper\(\), 5_000\)/,
+    'warm-up runs on both editions',
   );
 });
 

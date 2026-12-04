@@ -2712,7 +2712,7 @@
     "posSort_name": "По алфавиту (А–Я)",
     "posSort_price_asc": "Цена: по возрастанию",
     "posSort_price_desc": "Цена: по убыванию",
-    "posSort_best_sellers": "Хиты продаж (за 30 дней)",
+    "posSort_best_sellers": "Сначала самые продаваемые (автоматически)",
     "kotTillLayoutLabel": "Раскладка кухонной кассы",
     "kotTillLayoutHint": "Цветное меню только с названиями, хиты продаж сверху, В зале / С собой / Экспресс, без поиска клиентов.",
     "kotTillLayoutOn": "Вкл.",

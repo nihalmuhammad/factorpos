@@ -2712,7 +2712,7 @@
     "posSort_name": "Alfabética (A–Z)",
     "posSort_price_asc": "Preço: menor para maior",
     "posSort_price_desc": "Preço: maior para menor",
-    "posSort_best_sellers": "Mais vendidos (últimos 30 dias)",
+    "posSort_best_sellers": "Mais vendidos primeiro (automático)",
     "kotTillLayoutLabel": "Layout do caixa de cozinha",
     "kotTillLayoutHint": "Menu colorido só com nomes, mais vendidos primeiro, No local / Para viagem / Expresso, sem busca de clientes.",
     "kotTillLayoutOn": "Ligado",

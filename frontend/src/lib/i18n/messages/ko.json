@@ -2712,7 +2712,7 @@
     "posSort_name": "이름순(A–Z)",
     "posSort_price_asc": "가격: 낮은 순",
     "posSort_price_desc": "가격: 높은 순",
-    "posSort_best_sellers": "베스트셀러 (최근 30일)",
+    "posSort_best_sellers": "많이 팔린 순 (자동)",
     "kotTillLayoutLabel": "주방 계산대 레이아웃",
     "kotTillLayoutHint": "이름만 있는 컬러 메뉴, 베스트셀러 우선, 매장 / 포장 / 익스프레스, 고객 검색 없음.",
     "kotTillLayoutOn": "켜기",

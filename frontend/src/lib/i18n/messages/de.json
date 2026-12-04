@@ -2712,7 +2712,7 @@
     "posSort_name": "Alphabetisch (A–Z)",
     "posSort_price_asc": "Preis: aufsteigend",
     "posSort_price_desc": "Preis: absteigend",
-    "posSort_best_sellers": "Bestseller (letzte 30 Tage)",
+    "posSort_best_sellers": "Meistverkaufte zuerst (automatisch)",
     "kotTillLayoutLabel": "Küchenkassen-Layout",
     "kotTillLayoutHint": "Farbiges Menü nur mit Namen, Bestseller zuerst, Vor Ort / Mitnahme / Schnellkasse, ohne Kundensuche.",
     "kotTillLayoutOn": "Ein",

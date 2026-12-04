@@ -2712,7 +2712,7 @@
     "posSort_name": "依名稱（A–Z）",
     "posSort_price_asc": "價格：由低到高",
     "posSort_price_desc": "價格：由高到低",
-    "posSort_best_sellers": "暢銷優先（近30天）",
+    "posSort_best_sellers": "銷量最高優先（自動）",
     "kotTillLayoutLabel": "廚房收銀版面",
     "kotTillLayoutHint": "僅顯示名稱的彩色菜單，暢銷優先，內用 / 外帶 / 快速結帳，不顯示顧客搜尋。",
     "kotTillLayoutOn": "開啟",

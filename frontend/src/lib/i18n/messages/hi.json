@@ -2712,7 +2712,7 @@
     "posSort_name": "वर्णानुक्रम (A–Z)",
     "posSort_price_asc": "कीमत: कम से ज़्यादा",
     "posSort_price_desc": "कीमत: ज़्यादा से कम",
-    "posSort_best_sellers": "सबसे ज़्यादा बिकने वाले (पिछले 30 दिन)",
+    "posSort_best_sellers": "सबसे ज़्यादा बिकने वाले पहले (स्वचालित)",
     "kotTillLayoutLabel": "किचन काउंटर लेआउट",
     "kotTillLayoutHint": "सिर्फ़ नाम वाला रंगीन मेन्यू, सबसे ज़्यादा बिकने वाले पहले, डाइन इन / टेकअवे / एक्सप्रेस, ग्राहक खोज नहीं।",
     "kotTillLayoutOn": "चालू",

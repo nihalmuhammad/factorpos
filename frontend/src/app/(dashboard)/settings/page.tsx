@@ -18,7 +18,7 @@ import { clearKdsThemeOverride } from '@/lib/i18n/server-language';
 import { useThemeMode, type ThemeMode } from '@/store/theme';
 import { useOrdersLayoutPreference } from '@/hooks/useOrdersLayout';
 import { usePosSortPreference } from '@/hooks/usePosSort';
-import { POS_CATEGORY_SORTS, POS_ITEM_SORTS } from '@/lib/pos-sort';
+import { POS_CATEGORY_SORTS, POS_ITEM_SORT_CHOICES } from '@/lib/pos-sort';
 import { CustomerDisplayCard } from '@/components/settings/CustomerDisplayCard';
 import type {
   KotLanguagePolicy,
@@ -5045,30 +5045,36 @@ export default function SettingsPage() {
                     </label>
                     <label className="flex items-center justify-between gap-4 text-sm text-foreground">
                       {t('posItemSortLabel')}
-                      <select
-                        value={itemSort}
-                        disabled={!isAdmin}
-                        onChange={(e) =>
-                          void savePosSort('pos_item_sort', e.target.value as typeof itemSort)
-                        }
-                        className="w-56 px-3 py-1.5 text-sm border border-border rounded-lg outline-none focus:ring-1 focus:ring-brand bg-card"
-                      >
-                        {POS_ITEM_SORTS.filter(
-                          // FactorPOS: best sellers is a KOT till option.
-                          (option) => option !== 'best_sellers' || edition === 'kot',
-                        ).map((option) => (
-                          <option key={option} value={option}>
-                            {t(
-                              `posSort_${option}` as
-                                | 'posSort_saved'
-                                | 'posSort_name'
-                                | 'posSort_price_asc'
-                                | 'posSort_price_desc'
-                                | 'posSort_best_sellers',
-                            )}
-                          </option>
-                        ))}
-                      </select>
+                      {kotTillLayout ? (
+                        // FactorPOS: on a KOT till the most sold items are always first.
+                        <span
+                          data-testid="pos-item-sort-automatic"
+                          className="w-56 px-3 py-1.5 text-sm text-muted-foreground"
+                        >
+                          {t('posSort_best_sellers')}
+                        </span>
+                      ) : (
+                        <select
+                          value={itemSort === 'best_sellers' ? 'saved' : itemSort}
+                          disabled={!isAdmin}
+                          onChange={(e) =>
+                            void savePosSort('pos_item_sort', e.target.value as typeof itemSort)
+                          }
+                          className="w-56 px-3 py-1.5 text-sm border border-border rounded-lg outline-none focus:ring-1 focus:ring-brand bg-card"
+                        >
+                          {POS_ITEM_SORT_CHOICES.map((option) => (
+                            <option key={option} value={option}>
+                              {t(
+                                `posSort_${option}` as
+                                  | 'posSort_saved'
+                                  | 'posSort_name'
+                                  | 'posSort_price_asc'
+                                  | 'posSort_price_desc',
+                              )}
+                            </option>
+                          ))}
+                        </select>
+                      )}
                     </label>
                     {edition === 'kot' && (
                       <label className="flex items-center justify-between gap-4 text-sm text-foreground">

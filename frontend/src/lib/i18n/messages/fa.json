@@ -2712,7 +2712,7 @@
     "posSort_name": "الفبایی",
     "posSort_price_asc": "قیمت: کم به زیاد",
     "posSort_price_desc": "قیمت: زیاد به کم",
-    "posSort_best_sellers": "پرفروش‌ترین‌ها (۳۰ روز اخیر)",
+    "posSort_best_sellers": "پرفروش‌ترین‌ها اول (خودکار)",
     "kotTillLayoutLabel": "چیدمان صندوق آشپزخانه",
     "kotTillLayoutHint": "منوی رنگی فقط با نام، پرفروش‌ها اول، سالن / بیرون‌بر / سریع، بدون جستجوی مشتری.",
     "kotTillLayoutOn": "روشن",

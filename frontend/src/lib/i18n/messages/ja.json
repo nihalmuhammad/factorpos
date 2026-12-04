@@ -2712,7 +2712,7 @@
     "posSort_name": "名前順（A–Z）",
     "posSort_price_asc": "価格: 安い順",
     "posSort_price_desc": "価格: 高い順",
-    "posSort_best_sellers": "売れ筋順（過去30日）",
+    "posSort_best_sellers": "よく売れる順（自動）",
     "kotTillLayoutLabel": "キッチンレジ表示",
     "kotTillLayoutHint": "名前だけの色分けメニュー、売れ筋順、店内 / 持ち帰り / エクスプレス、顧客検索なし。",
     "kotTillLayoutOn": "オン",

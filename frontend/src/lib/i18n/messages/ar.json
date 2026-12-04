@@ -2712,7 +2712,7 @@
     "posSort_name": "أبجدي (أ–ي)",
     "posSort_price_asc": "السعر: من الأقل إلى الأعلى",
     "posSort_price_desc": "السعر: من الأعلى إلى الأقل",
-    "posSort_best_sellers": "الأكثر مبيعًا (آخر 30 يومًا)",
+    "posSort_best_sellers": "الأكثر مبيعًا أولًا (تلقائي)",
     "kotTillLayoutLabel": "تخطيط نقطة بيع المطبخ",
     "kotTillLayoutHint": "قائمة ملوّنة بالأسماء فقط، الأكثر مبيعًا أولًا، داخل المطعم / سفري / سريع، بدون بحث العملاء.",
     "kotTillLayoutOn": "تشغيل",

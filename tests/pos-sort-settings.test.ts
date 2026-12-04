@@ -122,13 +122,16 @@ async function main() {
       });
 
     db.prepare("DELETE FROM settings WHERE key IN ('pos_category_sort','pos_item_sort')").run();
+    // FactorPOS: steps 1-5 cover the owner's chosen order, so the KOT till layout
+    // (which always puts the most sold items first) is off until step 6.
+    db.prepare(
+      "INSERT OR REPLACE INTO settings (key, value, updated_at) VALUES ('kot_till_layout', 'off', datetime('now'))",
+    ).run();
 
-    // FactorPOS: a KOT till (the default edition) that never chose an item order
-    // shows best sellers first; categories keep the saved order.
-    console.log('1. Read route defaults to the saved categories and best-selling items');
+    console.log('1. Read route defaults to the saved order');
     let res = await httpRequest(baseUrl, '/api/settings/pos-sort');
     assert.equal(res.status, 200);
-    assert.deepEqual(res.data, { category_sort: 'saved', item_sort: 'best_sellers' });
+    assert.deepEqual(res.data, { category_sort: 'saved', item_sort: 'saved' });
 
     console.log('2. Invalid values are refused and never persisted');
     for (const value of ['bogus', 'price_asc', '', 42, null]) {
@@ -148,7 +151,7 @@ async function main() {
       assert.equal(res.status, 200, `category accepts ${value}`);
       assert.equal(readStored('pos_category_sort'), value);
     }
-    for (const value of ['saved', 'name', 'price_asc', 'best_sellers', 'price_desc']) {
+    for (const value of ['saved', 'name', 'price_asc', 'price_desc']) {
       res = await put('pos_item_sort', value);
       assert.equal(res.status, 200, `item accepts ${value}`);
       assert.equal(readStored('pos_item_sort'), value);
@@ -165,12 +168,14 @@ async function main() {
     assert.equal(res.status, 403);
     assert.equal(readStored('pos_item_sort'), 'price_desc', 'refused write did not persist');
 
-    console.log('5. Corrupt stored values fall back to the defaults');
+    console.log('5. Corrupt stored values fall back to the saved order');
     db.prepare(
       "UPDATE settings SET value = 'garbage' WHERE key IN ('pos_category_sort','pos_item_sort')",
     ).run();
     res = await httpRequest(baseUrl, '/api/settings/pos-sort');
-    assert.deepEqual(res.data, { category_sort: 'saved', item_sort: 'best_sellers' });
+    assert.deepEqual(res.data, { category_sort: 'saved', item_sort: 'saved' });
+    res = await put('pos_item_sort', 'best_sellers');
+    assert.equal(res.status, 400, 'most sold first is automatic, not a choice');
 
     console.log('6. FactorPOS sales rank counts 30 days of real sales only');
     const { readSalesRank } = require('../main/routes/products');
@@ -202,19 +207,23 @@ async function main() {
     assert.equal(rank['rank-wings'], 3, 'voided items are not sales');
     assert.equal(rank['rank-rice'], 1, 'cancelled orders and older sales do not count');
 
-    console.log('7. A ZATCA till keeps the saved order and cannot pick best sellers');
+    console.log('7. A KOT till with its layout on always lists the most sold first');
+    await put('pos_item_sort', 'price_desc');
+    res = await put('kot_till_layout', 'on');
+    assert.equal(res.status, 200);
+    res = await httpRequest(baseUrl, '/api/settings/pos-sort');
+    assert.equal(res.data.item_sort, 'best_sellers', 'overrides the stored order');
     const { setEditionForTests } = require('../main/edition');
     setEditionForTests('zatca');
     try {
-      db.prepare("DELETE FROM settings WHERE key IN ('pos_category_sort','pos_item_sort')").run();
       res = await httpRequest(baseUrl, '/api/settings/pos-sort');
-      assert.deepEqual(res.data, { category_sort: 'saved', item_sort: 'saved' });
-      res = await put('pos_item_sort', 'best_sellers');
-      assert.equal(res.status, 400);
-      assert.equal(readStored('pos_item_sort'), undefined);
+      assert.equal(res.data.item_sort, 'price_desc', 'a ZATCA till keeps the chosen order');
     } finally {
       setEditionForTests(null);
     }
+    res = await put('kot_till_layout', 'off');
+    res = await httpRequest(baseUrl, '/api/settings/pos-sort');
+    assert.equal(res.data.item_sort, 'price_desc', 'layout off: the chosen order again');
 
     console.log('\npos-sort-settings: all assertions passed');
   } finally {

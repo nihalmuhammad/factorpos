@@ -2712,7 +2712,7 @@
     "posSort_name": "Theo bảng chữ cái (A–Z)",
     "posSort_price_asc": "Giá: thấp đến cao",
     "posSort_price_desc": "Giá: cao đến thấp",
-    "posSort_best_sellers": "Bán chạy nhất (30 ngày qua)",
+    "posSort_best_sellers": "Bán chạy nhất lên đầu (tự động)",
     "kotTillLayoutLabel": "Bố cục quầy bếp",
     "kotTillLayoutHint": "Thực đơn màu chỉ có tên, món bán chạy lên đầu, Tại chỗ / Mang đi / Nhanh, không tìm khách hàng.",
     "kotTillLayoutOn": "Bật",

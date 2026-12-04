@@ -69,9 +69,10 @@ import { getHttpRequestSignal, trackHttpRequestWork } from '../shutdown';
 import { asyncHandler } from '../middleware/async-handler';
 import { normalizeOptionalPhone } from '../lib/phone';
 import { MAX_PDF_HTML_BYTES, renderHtmlToPdfBuffer } from '../services/html-to-pdf';
-import { isPosCategorySort, isPosItemSort, readPosSortSettings } from '../lib/pos-sort';
+import { isPosCategorySort, readPosSortSettings } from '../lib/pos-sort';
+import { isPosItemSortChoice } from '../../shared/pos-sort';
 import { currentEdition } from '../edition';
-import { KOT_TILL_LAYOUT_SETTING, editionFeatures, kotTillLayoutOn } from '../../shared/edition';
+import { KOT_TILL_LAYOUT_SETTING, kotTillLayoutOn } from '../../shared/edition';
 import {
   CORE_BILL_TEMPLATES,
   effectiveBillTemplateValue,
@@ -846,9 +847,7 @@ router.get(
       res.json(
         readPosSortSettings(
           settings,
-          kotTillLayoutOn(currentEdition(), settings[KOT_TILL_LAYOUT_SETTING])
-            ? 'best_sellers'
-            : 'saved',
+          kotTillLayoutOn(currentEdition(), settings[KOT_TILL_LAYOUT_SETTING]),
         ),
       );
     } catch (error) {
@@ -2443,18 +2442,11 @@ router.put(
       if (req.params.key === 'pos_category_sort' && !isPosCategorySort(value)) {
         return res.status(400).json({ error: 'pos_category_sort must be "saved" or "name"' });
       }
-      if (req.params.key === 'pos_item_sort' && !isPosItemSort(value)) {
+      // FactorPOS: most sold first is automatic on KOT tills, not a choice here.
+      if (req.params.key === 'pos_item_sort' && !isPosItemSortChoice(value)) {
         return res.status(400).json({
-          error:
-            'pos_item_sort must be "saved", "name", "price_asc", "price_desc" or "best_sellers"',
+          error: 'pos_item_sort must be "saved", "name", "price_asc" or "price_desc"',
         });
-      }
-      if (
-        req.params.key === 'pos_item_sort' &&
-        value === 'best_sellers' &&
-        !editionFeatures(currentEdition()).kotTill
-      ) {
-        return res.status(400).json({ error: 'best_sellers is available on KOT tills only' });
       }
       if (req.params.key === KOT_TILL_LAYOUT_SETTING && value !== 'on' && value !== 'off') {
         return res.status(400).json({ error: 'kot_till_layout must be "on" or "off"' });

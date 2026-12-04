@@ -2712,7 +2712,7 @@
     "posSort_name": "বর্ণানুক্রমিক (A–Z)",
     "posSort_price_asc": "দাম: কম থেকে বেশি",
     "posSort_price_desc": "দাম: বেশি থেকে কম",
-    "posSort_best_sellers": "সর্বাধিক বিক্রিত (গত ৩০ দিন)",
+    "posSort_best_sellers": "সর্বাধিক বিক্রিত আগে (স্বয়ংক্রিয়)",
     "kotTillLayoutLabel": "কিচেন কাউন্টার লেআউট",
     "kotTillLayoutHint": "শুধু নামের রঙিন মেনু, সর্বাধিক বিক্রিত আগে, ডাইন ইন / টেকঅ্যাওয়ে / এক্সপ্রেস, গ্রাহক খোঁজা নেই।",
     "kotTillLayoutOn": "চালু",

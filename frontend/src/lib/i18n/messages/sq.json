@@ -2712,7 +2712,7 @@
     "posSort_name": "Alfabetike (A–Zh)",
     "posSort_price_asc": "Çmimi: nga më i ulëti",
     "posSort_price_desc": "Çmimi: nga më i larti",
-    "posSort_best_sellers": "Më të shiturat (30 ditët e fundit)",
+    "posSort_best_sellers": "Më të shiturat në krye (automatikisht)",
     "kotTillLayoutLabel": "Pamja e arkës së kuzhinës",
     "kotTillLayoutHint": "Menu me ngjyra vetëm me emra, më të shiturat të parat, Në lokal / Për të marrë / Ekspres, pa kërkim klienti.",
     "kotTillLayoutOn": "Ndezur",

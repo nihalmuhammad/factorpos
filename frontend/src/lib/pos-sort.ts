@@ -2,6 +2,7 @@ import type { Category, Product } from '@/lib/types';
 import {
   POS_CATEGORY_SORTS,
   POS_ITEM_SORTS,
+  POS_ITEM_SORT_CHOICES,
   isPosCategorySort,
   isPosItemSort,
   type PosCategorySort,
@@ -11,6 +12,7 @@ import {
 export {
   POS_CATEGORY_SORTS,
   POS_ITEM_SORTS,
+  POS_ITEM_SORT_CHOICES,
   isPosCategorySort,
   isPosItemSort,
   type PosCategorySort,
