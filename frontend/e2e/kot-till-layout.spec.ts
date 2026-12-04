@@ -52,6 +52,17 @@ test('KOT till layout: colour cards, Express pays now and stays selected', async
 
     await coffee.click();
     await expect(page.getByTestId('cart-item')).toHaveCount(1);
+    // Type the quantity instead of tapping the item 15 times.
+    const qty = page.getByTestId('cart-item').getByTestId('cart-item-qty');
+    await qty.click();
+    await qty.fill('15');
+    await qty.press('Enter');
+    await expect(qty).toHaveValue('15');
+    await expect(page.getByTestId('cart-item')).toHaveCount(1);
+    await expect(page.getByTestId('prepaid-checkout-modal')).toHaveCount(0);
+    const created = page.waitForResponse(
+      (res) => res.request().method() === 'POST' && new URL(res.url()).pathname === '/api/orders',
+    );
     await page.getByTestId('pos-place-order-btn').click();
 
     const checkout = page.getByTestId('prepaid-checkout-modal');
@@ -60,6 +71,8 @@ test('KOT till layout: colour cards, Express pays now and stays selected', async
       (res) => res.request().method() === 'POST' && /\/api\/bills\/\d+\/payments$/.test(res.url()),
     );
     await checkout.getByTestId('prepaid-exact-cash-btn').click();
+    const order = (await (await created).json()).order;
+    expect(order.items.map((item: { quantity: number }) => item.quantity)).toEqual([15]);
     expect((await paid).ok()).toBeTruthy();
     await expect(checkout).not.toBeVisible({ timeout: 10_000 });
 

@@ -113,9 +113,12 @@ const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffec
 function ItemQuantityControl({
   item,
   updateQuantity,
+  typeWholeQuantity = false,
 }: {
   item: CartItem;
   updateQuantity: (cartItemId: string, quantity: number) => void;
+  /** FactorPOS KOT till: whole-unit quantities can be typed (e.g. 15 chapati). */
+  typeWholeQuantity?: boolean;
 }) {
   const t = useTranslations('pos');
   const step = fractionalQuantityStep(item.product);
@@ -125,6 +128,17 @@ function ItemQuantityControl({
     setLastQuantity(item.quantity);
     setDraft(String(item.quantity));
   }
+
+  const commitWholeDraft = () => {
+    const parsed = Number(draft);
+    // Whole units only, at least 1; anything else keeps the current quantity.
+    if (!Number.isInteger(parsed) || parsed < 1) {
+      setDraft(String(item.quantity));
+      return;
+    }
+    if (parsed !== item.quantity) updateQuantity(item.id, parsed);
+    setDraft(String(parsed));
+  };
 
   const commitDraft = () => {
     if (step == null) return;
@@ -159,12 +173,31 @@ function ItemQuantityControl({
         >
           <Minus size={13} />
         </button>
-        <span
-          data-testid="cart-item-qty"
-          className="min-w-6 px-1 text-center text-xs font-semibold tabular-nums text-foreground"
-        >
-          {item.quantity}
-        </span>
+        {typeWholeQuantity ? (
+          <input
+            type="number"
+            inputMode="numeric"
+            min={1}
+            step={1}
+            value={draft}
+            data-testid="cart-item-qty"
+            onChange={(e) => setDraft(e.target.value)}
+            onFocus={(e) => e.currentTarget.select()}
+            onBlur={commitWholeDraft}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') e.currentTarget.blur();
+            }}
+            aria-label={t('quantity')}
+            className="w-10 rounded border-0 bg-transparent px-0.5 text-center text-sm font-semibold tabular-nums text-foreground outline-none focus:bg-card focus:ring-1 focus:ring-brand/40 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+          />
+        ) : (
+          <span
+            data-testid="cart-item-qty"
+            className="min-w-6 px-1 text-center text-xs font-semibold tabular-nums text-foreground"
+          >
+            {item.quantity}
+          </span>
+        )}
         <button
           type="button"
           onClick={() => stepBy(1)}
@@ -1019,7 +1052,11 @@ export default function CartPanel({
                         </button>
                       )}
                       <div className="inline-flex items-center rounded-full border border-border bg-muted/50 p-0.5">
-                        <ItemQuantityControl item={item} updateQuantity={cart.updateQuantity} />
+                        <ItemQuantityControl
+                          item={item}
+                          updateQuantity={cart.updateQuantity}
+                          typeWholeQuantity={kotTill}
+                        />
                       </div>
                     </div>
                   </div>

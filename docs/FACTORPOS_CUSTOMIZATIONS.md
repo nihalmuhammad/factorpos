@@ -149,6 +149,9 @@ it on.
 - **Express:** a takeaway sale with `cart.express`; it always uses the pay-first
   checkout (`shouldTakePaymentNow`), even on a pay-later till, never holds and
   needs no table. Recorded and printed as Takeaway.
+- **Typed quantity:** the cart quantity is a number box (`ItemQuantityControl`
+  `typeWholeQuantity`): type 15 and press Enter or tap away. Whole units, at
+  least 1; − / + stay.
 - **Cash – exact:** a big button on the pay-first screen pays the exact total in
   cash and finishes. Enter/Space still never confirm a payment.
 

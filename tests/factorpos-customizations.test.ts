@@ -402,6 +402,11 @@ test('KOT till: order type stays after a sale; Express is takeaway paid now', ()
   assert.match(page, /showCustomerSearch=\{!kotTill\}/);
   assert.match(page, /colourCards=\{kotTill\}/);
   assert.match(page, /exactCashButton=\{kotTill\}/);
+  assert.match(
+    read('frontend/src/components/pos/CartPanel.tsx'),
+    /typeWholeQuantity=\{kotTill\}/,
+    'KOT till: whole quantities can be typed (15 chapati)',
+  );
   const tabs = read('frontend/src/components/pos/KotOrderTypeTabs.tsx');
   assert.match(
     tabs,
