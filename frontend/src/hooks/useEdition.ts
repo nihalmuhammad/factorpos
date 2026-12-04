@@ -16,6 +16,7 @@ export function useEdition(): { edition: FactorposEdition } & EditionFeatures {
   const layout = useAuthStore((s) => s.currentTenant?.kot_till_layout);
   const edition = normalizeEdition(raw);
   const features = editionFeatures(edition);
-  // Older servers don't send kot_till_layout: follow the edition.
-  return { edition, ...features, kotTill: features.kotTill && layout !== false };
+  // The KOT till layout is on only when the server says so (it always sends the flag);
+  // no tenant, or an older server, keeps the standard POS.
+  return { edition, ...features, kotTill: features.kotTill && layout === true };
 }
