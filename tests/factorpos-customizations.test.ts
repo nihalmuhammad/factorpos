@@ -347,6 +347,15 @@ test('best sellers: most sold in 30 days first, ties keep the saved order', () =
   assert.equal(readPosSortSettings({}).item_sort, 'saved', 'other tills unchanged');
   const products_route = read('main/routes/products.ts');
   assert.match(products_route, /router\.get\('\/sales-rank'/);
+  assert.match(
+    read('main/routes/settings.ts'),
+    /value === 'best_sellers' &&\s*!editionFeatures\(currentEdition\(\)\)\.kotTill/,
+    'ZATCA tills cannot choose best sellers',
+  );
+  assert.match(
+    read('frontend/src/app/(dashboard)/settings/page.tsx'),
+    /option !== 'best_sellers' \|\| edition === 'kot'/,
+  );
   assert.ok(
     products_route.indexOf("router.get('/sales-rank'") <
       products_route.indexOf("router.get('/:id'"),
@@ -435,7 +444,8 @@ test('the Windows print helper is built ahead of the first KOT', async () => {
   );
   assert.match(
     read('main/index.ts'),
-    /setTimeout\(\(\) => void warmUpWindowsPrintHelper\(\), 5_000\)/,
+    /if \(editionFeatures\(currentEdition\(\)\)\.kotTill\) \{\s*setTimeout\(\(\) => void warmUpWindowsPrintHelper\(\), 5_000\)/,
+    'warm-up runs on KOT tills only',
   );
 });
 

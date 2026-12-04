@@ -5053,7 +5053,10 @@ export default function SettingsPage() {
                         }
                         className="w-56 px-3 py-1.5 text-sm border border-border rounded-lg outline-none focus:ring-1 focus:ring-brand bg-card"
                       >
-                        {POS_ITEM_SORTS.map((option) => (
+                        {POS_ITEM_SORTS.filter(
+                          // FactorPOS: best sellers is a KOT till option.
+                          (option) => option !== 'best_sellers' || edition === 'kot',
+                        ).map((option) => (
                           <option key={option} value={option}>
                             {t(
                               `posSort_${option}` as

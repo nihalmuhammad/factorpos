@@ -71,7 +71,7 @@ import { normalizeOptionalPhone } from '../lib/phone';
 import { MAX_PDF_HTML_BYTES, renderHtmlToPdfBuffer } from '../services/html-to-pdf';
 import { isPosCategorySort, isPosItemSort, readPosSortSettings } from '../lib/pos-sort';
 import { currentEdition } from '../edition';
-import { KOT_TILL_LAYOUT_SETTING, kotTillLayoutOn } from '../../shared/edition';
+import { KOT_TILL_LAYOUT_SETTING, editionFeatures, kotTillLayoutOn } from '../../shared/edition';
 import {
   CORE_BILL_TEMPLATES,
   effectiveBillTemplateValue,
@@ -2448,6 +2448,13 @@ router.put(
           error:
             'pos_item_sort must be "saved", "name", "price_asc", "price_desc" or "best_sellers"',
         });
+      }
+      if (
+        req.params.key === 'pos_item_sort' &&
+        value === 'best_sellers' &&
+        !editionFeatures(currentEdition()).kotTill
+      ) {
+        return res.status(400).json({ error: 'best_sellers is available on KOT tills only' });
       }
       if (req.params.key === KOT_TILL_LAYOUT_SETTING && value !== 'on' && value !== 'off') {
         return res.status(400).json({ error: 'kot_till_layout must be "on" or "off"' });

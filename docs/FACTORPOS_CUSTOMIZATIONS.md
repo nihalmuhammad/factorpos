@@ -138,7 +138,8 @@ it on.
 - **Best sellers first:** item order `best_sellers` ranks by quantity sold in the
   last 30 days (`GET /api/products/sales-rank`, `readSalesRank`; cancelled
   orders and voided/refunded items don't count), refreshed every 10 minutes. It
-  is the default item order while no other order is chosen.
+  is the default item order while no other order is chosen. ZATCA tills don't
+  offer it (the settings route refuses it there).
 - **Order type tabs:** Dine in (blue) / Takeaway (green) / Express (red), no
   Delivery or Online (`KotOrderTypeTabs`). Place Order takes the tab's colour.
   The chosen tab stays after a sale (`cart.keepOrderType`).
@@ -175,9 +176,9 @@ once, so the KOT edition got it too (December 2026).
 - `PrepaidCheckoutModal` takes `closeWhenNothingToShow`: with no change due, no
   customer to share with and no loyalty points, it closes straight after the
   payment instead of waiting for Done.
-- The Windows print helper is compiled at startup (5 s after launch, in the
-  background; `warmUpWindowsPrintHelper`) when it isn't saved yet, so the first
-  KOT of the day doesn't wait for it.
+- KOT tills compile the Windows print helper at startup (5 s after launch, in
+  the background; `warmUpWindowsPrintHelper`) when it isn't saved yet, so the
+  first KOT of the day doesn't wait for it.
 - `PaymentModal` (paying a table's open bill) takes the same
   `closeWhenNothingToShow`: it finishes as if Done was pressed, so the bill
   prints straight away.

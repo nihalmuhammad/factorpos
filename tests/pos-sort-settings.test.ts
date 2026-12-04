@@ -202,6 +202,20 @@ async function main() {
     assert.equal(rank['rank-wings'], 3, 'voided items are not sales');
     assert.equal(rank['rank-rice'], 1, 'cancelled orders and older sales do not count');
 
+    console.log('7. A ZATCA till keeps the saved order and cannot pick best sellers');
+    const { setEditionForTests } = require('../main/edition');
+    setEditionForTests('zatca');
+    try {
+      db.prepare("DELETE FROM settings WHERE key IN ('pos_category_sort','pos_item_sort')").run();
+      res = await httpRequest(baseUrl, '/api/settings/pos-sort');
+      assert.deepEqual(res.data, { category_sort: 'saved', item_sort: 'saved' });
+      res = await put('pos_item_sort', 'best_sellers');
+      assert.equal(res.status, 400);
+      assert.equal(readStored('pos_item_sort'), undefined);
+    } finally {
+      setEditionForTests(null);
+    }
+
     console.log('\npos-sort-settings: all assertions passed');
   } finally {
     if (server) server.close();
