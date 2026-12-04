@@ -67,6 +67,7 @@ test('KOT till layout: colour cards, Express pays now and stays selected', async
 
     const checkout = page.getByTestId('prepaid-checkout-modal');
     await expect(checkout).toBeVisible({ timeout: 10_000 });
+    await expect(checkout.getByText('Express', { exact: true })).toBeVisible();
     const paid = page.waitForResponse(
       (res) => res.request().method() === 'POST' && /\/api\/bills\/\d+\/payments$/.test(res.url()),
     );

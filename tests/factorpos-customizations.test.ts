@@ -403,6 +403,12 @@ test('KOT till: order type stays after a sale; Express is takeaway paid now', ()
   assert.match(page, /colourCards=\{kotTill\}/);
   assert.match(page, /exactCashButton=\{kotTill\}/);
   assert.match(
+    page,
+    /const effectiveItemSort = kotTill \? 'best_sellers' : itemSort;/,
+    'the KOT menu opens most sold first without waiting for the sort setting',
+  );
+  assert.match(read('frontend/src/hooks/useSalesRank.ts'), /SALES_RANK_STORAGE_KEY/);
+  assert.match(
     read('frontend/src/components/pos/CartPanel.tsx'),
     /typeWholeQuantity=\{kotTill\}/,
     'KOT till: whole quantities can be typed (15 chapati)',

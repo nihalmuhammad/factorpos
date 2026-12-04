@@ -1439,7 +1439,12 @@ export default function PrepaidCheckoutModal({
           : undefined;
 
   const headerChips: CheckoutHeaderChipItem[] = [
-    { key: 'type', label: t(ORDER_TYPE_KEYS[cart.orderType]), variant: 'brand' },
+    {
+      key: 'type',
+      // FactorPOS KOT till: an Express sale says Express here (it is stored as takeaway).
+      label: t(cart.express ? 'orderTypeExpress' : ORDER_TYPE_KEYS[cart.orderType]),
+      variant: 'brand',
+    },
     ...(cart.orderType === 'online' && cart.onlinePlatform?.trim()
       ? [{ key: 'platform', label: cart.onlinePlatform.trim(), variant: 'neutral' as const }]
       : []),

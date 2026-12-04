@@ -138,7 +138,8 @@ it on.
 - **Most sold first, automatically:** inside each category, items are ordered by
   quantity sold in the last 30 days (`GET /api/products/sales-rank`,
   `readSalesRank`; cancelled orders and voided/refunded items don't count),
-  refreshed every 10 minutes, on the POS and on the waiter app (Server App,
+  refreshed every 10 minutes (the last ranking is kept on the till, so the menu
+  opens already sorted), on the POS and on the waiter app (Server App,
   `/api/products/sales-rank`). It isn't a Settings choice
   (`POS_ITEM_SORT_CHOICES`); Settings shows "Most sold first (automatic)" while
   the layout is on, and the owner's chosen order applies again when it's off
@@ -148,7 +149,8 @@ it on.
   The chosen tab stays after a sale (`cart.keepOrderType`).
 - **Express:** a takeaway sale with `cart.express`; it always uses the pay-first
   checkout (`shouldTakePaymentNow`), even on a pay-later till, never holds and
-  needs no table. Recorded and printed as Takeaway.
+  needs no table. Recorded and printed as Takeaway; the pay screen's badge says
+  Express.
 - **Typed quantity:** the cart quantity is a number box (`ItemQuantityControl`
   `typeWholeQuantity`): type 15 and press Enter or tap away. Whole units, at
   least 1; − / + stay.

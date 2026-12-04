@@ -315,7 +315,10 @@ export default function POSPage() {
   const canUseShift = tenantCan(currentTenant, 'cash.shifts.view');
 
   const { categorySort, itemSort } = usePosSortPreference();
-  const salesRank = useSalesRank(itemSort === 'best_sellers');
+  // FactorPOS: a KOT till always lists the most sold first (the server says the same),
+  // so the menu doesn't wait for the sort setting and opens in that order.
+  const effectiveItemSort = kotTill ? 'best_sellers' : itemSort;
+  const salesRank = useSalesRank(effectiveItemSort === 'best_sellers');
   // FactorPOS KOT till: the selected order type (and Express) stays after a sale.
   useEffect(() => {
     useCartStore.getState().setKeepOrderType(kotTill);
@@ -4553,7 +4556,7 @@ export default function POSPage() {
             onScaledProduct={(product, quantity) => cart.addItem(product, quantity)}
             sidebarOpen={leftSidebarOpen}
             categorySort={categorySort}
-            itemSort={itemSort}
+            itemSort={effectiveItemSort}
             colourCards={kotTill}
             salesRank={salesRank}
             collapseCategories
