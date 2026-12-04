@@ -70,6 +70,8 @@ import { asyncHandler } from '../middleware/async-handler';
 import { normalizeOptionalPhone } from '../lib/phone';
 import { MAX_PDF_HTML_BYTES, renderHtmlToPdfBuffer } from '../services/html-to-pdf';
 import { isPosCategorySort, isPosItemSort, readPosSortSettings } from '../lib/pos-sort';
+import { currentEdition } from '../edition';
+import { KOT_TILL_LAYOUT_SETTING, kotTillLayoutOn } from '../../shared/edition';
 import {
   CORE_BILL_TEMPLATES,
   effectiveBillTemplateValue,
@@ -840,7 +842,15 @@ router.get(
   requireAnyPermission('settings.view', 'orders.read', 'orders.create'),
   (_req: Request, res: Response) => {
     try {
-      res.json(readPosSortSettings(getAllSettings(getDatabase())));
+      const settings = getAllSettings(getDatabase());
+      res.json(
+        readPosSortSettings(
+          settings,
+          kotTillLayoutOn(currentEdition(), settings[KOT_TILL_LAYOUT_SETTING])
+            ? 'best_sellers'
+            : 'saved',
+        ),
+      );
     } catch (error) {
       res.locals.postHogError = error;
       console.error('[API] Internal error:', error);
@@ -2064,6 +2074,7 @@ const ALLOWED_WILDCARD_KEYS = new Set([
   'orders_layout',
   'pos_category_sort',
   'pos_item_sort',
+  KOT_TILL_LAYOUT_SETTING,
   'require_open_shift',
   'one_shift_per_staff',
   'auto_lock_minutes',
@@ -2434,8 +2445,11 @@ router.put(
       }
       if (req.params.key === 'pos_item_sort' && !isPosItemSort(value)) {
         return res.status(400).json({
-          error: 'pos_item_sort must be "saved", "name", "price_asc" or "price_desc"',
+          error: 'pos_item_sort must be "saved", "name", "price_asc", "price_desc" or "best_sellers"',
         });
+      }
+      if (req.params.key === KOT_TILL_LAYOUT_SETTING && value !== 'on' && value !== 'off') {
+        return res.status(400).json({ error: 'kot_till_layout must be "on" or "off"' });
       }
       let valueToPersist: unknown = value;
       if (req.params.key === 'auto_lock_minutes') {

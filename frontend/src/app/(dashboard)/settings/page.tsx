@@ -1997,7 +1997,20 @@ export default function SettingsPage() {
   const [billForm, setBillForm] = useState<BillTemplateForm>(initBillTemplate);
   const [savedBillForm, setSavedBillForm] = useState<BillTemplateForm>(initBillTemplate);
   const billFormRef = useRef(billForm);
-  const { edition, zatca: editionZatca } = useEdition(); // FactorPOS
+  const { edition, zatca: editionZatca, kotTill: kotTillLayout } = useEdition(); // FactorPOS
+  // FactorPOS: switch the KOT till layout; the POS follows the tenant flag at once.
+  const saveKotTillLayout = async (on: boolean) => {
+    try {
+      await api.put('/settings/kot_till_layout', { value: on ? 'on' : 'off' });
+      useAuthStore.setState((state) =>
+        state.currentTenant
+          ? { currentTenant: { ...state.currentTenant, kot_till_layout: on } }
+          : {},
+      );
+    } catch {
+      toast.error(t('saveFailed'));
+    }
+  };
   const [billTemplateCards, setBillTemplateCards] = useState<TemplateCard[]>(() =>
     TEMPLATE_CARDS.filter((card) =>
       billTemplateAllowed(edition, { source: card.selectionSource, id: card.id }),
@@ -5047,12 +5060,33 @@ export default function SettingsPage() {
                                 | 'posSort_saved'
                                 | 'posSort_name'
                                 | 'posSort_price_asc'
-                                | 'posSort_price_desc',
+                                | 'posSort_price_desc'
+                                | 'posSort_best_sellers',
                             )}
                           </option>
                         ))}
                       </select>
                     </label>
+                    {edition === 'kot' && (
+                      <label className="flex items-center justify-between gap-4 text-sm text-foreground">
+                        <span>
+                          <span className="block">{t('kotTillLayoutLabel')}</span>
+                          <span className="block text-xs text-muted-foreground">
+                            {t('kotTillLayoutHint')}
+                          </span>
+                        </span>
+                        <select
+                          data-testid="kot-till-layout-select"
+                          value={kotTillLayout ? 'on' : 'off'}
+                          disabled={!isAdmin}
+                          onChange={(e) => void saveKotTillLayout(e.target.value === 'on')}
+                          className="w-56 px-3 py-1.5 text-sm border border-border rounded-lg outline-none focus:ring-1 focus:ring-brand bg-card"
+                        >
+                          <option value="on">{t('kotTillLayoutOn')}</option>
+                          <option value="off">{t('kotTillLayoutOff')}</option>
+                        </select>
+                      </label>
+                    )}
                   </div>
                 </div>
               </SettingsTabShell>

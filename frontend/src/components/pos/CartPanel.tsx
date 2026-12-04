@@ -39,6 +39,8 @@ import { tenantCan } from '@/lib/permissions';
 import { CartPriceOverrideModal } from '@/components/pos/CartPriceOverrideModal';
 import { OrderDetailsDrawer } from '@/components/pos/OrderDetailsDrawer';
 import { CHECKOUT_PRIMARY_CTA_CLASS } from './checkout-ui';
+import KotOrderTypeTabs, { KOT_TAB_STYLES, currentKotTab } from './KotOrderTypeTabs';
+import { useEdition } from '@/hooks/useEdition';
 import { calculateAppliedCharges } from '@/lib/charges';
 import { chargesForOrderType, useChargesStore } from '@/store/charges';
 import { getCurrencyFractionDigits } from '@countries';
@@ -254,6 +256,11 @@ export default function CartPanel({
     return () => onModalOpenChange?.(false);
   }, [priceOverrideOpen, effectiveDetailsDrawerOpen, onModalOpenChange]);
   const billingType = usePosSettingsStore((s) => s.billingType);
+  const { kotTill } = useEdition();
+  // FactorPOS KOT till: Place Order takes the colour of the selected tab.
+  const placeOrderClass = kotTill
+    ? `${KOT_TAB_STYLES[currentKotTab(cart.orderType, cart.express)].cta} shadow-xs disabled:border disabled:border-border disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none disabled:opacity-100`
+    : CHECKOUT_PRIMARY_CTA_CLASS;
   const t = useTranslations('pos');
   const tCommon = useTranslations('common');
   const tOrders = useTranslations('orders');
@@ -527,6 +534,13 @@ export default function CartPanel({
             </div>
           )}
 
+        {kotTill ? (
+          <KotOrderTypeTabs
+            isRestaurant={isRestaurant}
+            existingOrder={existingOrder}
+            ariaLabel={tPrintKot('type')}
+          />
+        ) : (
         <TooltipProvider delayDuration={150}>
           <div
             ref={orderTypeTrackRef}
@@ -587,6 +601,7 @@ export default function CartPanel({
             })}
           </div>
         </TooltipProvider>
+        )}
 
         {!existingOrder && cart.orderType === 'dine_in' && (
           <div
@@ -1282,7 +1297,8 @@ export default function CartPanel({
             <Button
               onClick={onPlaceOrder}
               disabled={submitting || cart.items.length === 0 || Boolean(scheduleErrorMessage)}
-              className={`flex-1 min-w-0 px-3 ${CHECKOUT_PRIMARY_CTA_CLASS}`}
+              className={`flex-1 min-w-0 px-3 ${placeOrderClass}`}
+              data-testid="pos-place-order-btn"
             >
               <span className="truncate">{submitting ? t('placing') : t('placeOrderButton')}</span>
               {!submitting && (

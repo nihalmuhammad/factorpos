@@ -2,7 +2,9 @@
  * The PowerShell helper that sends raw ESC/POS to a Windows print queue (winspool), kept
  * apart from thermal.ts so it can be exercised on a Windows machine without the database.
  */
+import { execFile } from 'child_process';
 import * as crypto from 'crypto';
+import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
@@ -272,4 +274,73 @@ export function windowsPrintHelperDllPath(): string {
     .slice(0, 16);
   // %TEMP% is per user; if it is cleared, the next print saves the helper again.
   return path.join(os.tmpdir(), `factorpos-raw-printer-${digest}.dll`);
+}
+
+/**
+ * FactorPOS: compiles and saves the print helper DLL without printing, so the first
+ * KOT after the till starts doesn't wait for the C# compile.
+ */
+export const WINSPOOL_HELPER_WARMUP_SCRIPT = `
+$ErrorActionPreference = 'Stop'
+$dll = $env:FLO_HELPER_DLL
+if ([string]::IsNullOrEmpty($dll)) { Write-Output 'FLO_WARMUP=skipped'; exit 0 }
+if ([System.IO.File]::Exists($dll)) { Write-Output 'FLO_WARMUP=cached'; exit 0 }
+$helperSource = @'
+${WINSPOOL_HELPER_SOURCE}
+'@
+$tmp = $dll + '.' + [guid]::NewGuid().ToString('N') + '.tmp'
+$params = New-Object System.CodeDom.Compiler.CompilerParameters
+$params.GenerateInMemory = $false
+$params.GenerateExecutable = $false
+$params.OutputAssembly = $tmp
+[void]$params.ReferencedAssemblies.Add('System.dll')
+$provider = New-Object Microsoft.CSharp.CSharpCodeProvider
+$compiled = $provider.CompileAssemblyFromSource($params, $helperSource)
+if ($compiled.Errors.HasErrors) { Write-Output 'FLO_WARMUP=failed'; exit 1 }
+try { [System.IO.File]::Move($tmp, $dll) } catch { }
+if ([System.IO.File]::Exists($tmp)) { try { [System.IO.File]::Delete($tmp) } catch { } }
+Write-Output 'FLO_WARMUP=saved'
+exit 0
+`;
+
+/**
+ * Runs WINSPOOL_HELPER_WARMUP_SCRIPT in the background on Windows when the helper
+ * isn't saved yet. Never throws; a failure only means the first print compiles.
+ */
+export async function warmUpWindowsPrintHelper(
+  deps: {
+    platform?: NodeJS.Platform;
+    exists?: (file: string) => boolean;
+    run?: (args: string[], env: NodeJS.ProcessEnv) => Promise<string>;
+  } = {},
+): Promise<'skipped' | 'cached' | 'saved' | 'failed'> {
+  const platform = deps.platform ?? process.platform;
+  if (platform !== 'win32') return 'skipped';
+  const dll = windowsPrintHelperDllPath();
+  const exists = deps.exists ?? ((file: string) => fs.existsSync(file));
+  if (exists(dll)) return 'cached';
+  const run =
+    deps.run ??
+    ((args: string[], env: NodeJS.ProcessEnv) =>
+      new Promise<string>((resolve, reject) => {
+        execFile(
+          'powershell',
+          args,
+          { encoding: 'utf8', timeout: 60_000, windowsHide: true, env },
+          (error, stdout) => (error ? reject(error) : resolve(String(stdout))),
+        );
+      }));
+  const startedAt = Date.now();
+  try {
+    const stdout = await run(windowsPowerShellCommandArgs(WINSPOOL_HELPER_WARMUP_SCRIPT), {
+      ...process.env,
+      FLO_HELPER_DLL: dll,
+    });
+    const result = /FLO_WARMUP=(saved|cached)/.exec(stdout)?.[1] as 'saved' | 'cached' | undefined;
+    console.log(`[Printer] Print helper warm-up: ${result ?? 'unknown'} in ${Date.now() - startedAt} ms`);
+    return result ?? 'failed';
+  } catch (error) {
+    console.warn('[Printer] Print helper warm-up failed; the first print will compile it:', error);
+    return 'failed';
+  }
 }

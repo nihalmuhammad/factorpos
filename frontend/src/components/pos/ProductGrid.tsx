@@ -6,7 +6,7 @@ import toast from 'react-hot-toast';
 import type { Category, Product, ProductVariant } from '@/lib/types';
 import { useCartStore } from '@/store/cart';
 import { usePosSettingsStore } from '@/store/pos-settings';
-import { nameToColor } from '@/lib/image-utils';
+import { nameToCardColor, nameToColor } from '@/lib/image-utils';
 import TagBadge from './DietaryBadge';
 import { productNeedsCustomizer } from '@/lib/product-variants';
 import api from '@/lib/api';
@@ -298,6 +298,13 @@ interface Props {
   onScaledProduct: (product: Product, quantity: number) => void;
   formatPrice?: (amount: number) => string;
   showImages?: boolean;
+  /**
+   * FactorPOS KOT till: name-only cards filled with the product's colour (no image
+   * area), so more items fit and each stays easy to tell apart.
+   */
+  colourCards?: boolean;
+  /** FactorPOS: quantity sold per product id, for the `best_sellers` item order. */
+  salesRank?: Readonly<Record<string, number>> | null;
   gridClassName?: string;
   searchPlaceholder?: string;
   disabled?: boolean;
@@ -321,6 +328,8 @@ export default function ProductGrid({
   onScaledProduct,
   formatPrice,
   showImages,
+  colourCards = false,
+  salesRank = null,
   gridClassName,
   searchPlaceholder,
   disabled = false,
@@ -331,7 +340,7 @@ export default function ProductGrid({
   const searchInputRef = useRef<HTMLInputElement>(null);
   const cart = useCartStore();
   const { showProductImages: showProductImagesSetting } = usePosSettingsStore();
-  const showProductImages = showImages ?? showProductImagesSetting;
+  const showProductImages = !colourCards && (showImages ?? showProductImagesSetting);
   const t = useTranslations('pos');
   const tCommon = useTranslations('common');
   const validateSelectionQuantity = (product: Product, quantity: number) => {
@@ -393,7 +402,10 @@ export default function ProductGrid({
 
   const filterCategoryId = selectedCategory ? activeSubcategoryId || String(activeRootId) : null;
 
-  const sortedProducts = useMemo(() => sortProducts(products, itemSort), [products, itemSort]);
+  const sortedProducts = useMemo(
+    () => sortProducts(products, itemSort, salesRank),
+    [products, itemSort, salesRank],
+  );
 
   const filtered = sortedProducts.filter((p) => {
     const matchCat =
@@ -535,7 +547,16 @@ export default function ProductGrid({
         className="flex-1 min-h-0 overflow-y-auto pb-20 md:pb-0"
       >
         <div
-          className={`grid gap-3 ${gridClassName ?? (sidebarOpen ? 'grid-cols-4' : 'grid-cols-5')}`}
+          className={`grid ${colourCards ? 'gap-2' : 'gap-3'} ${
+            gridClassName ??
+            (colourCards
+              ? sidebarOpen
+                ? 'grid-cols-5'
+                : 'grid-cols-6'
+              : sidebarOpen
+                ? 'grid-cols-4'
+                : 'grid-cols-5')
+          }`}
         >
           {filtered.map((product) => {
             const inCartQty = cartQuantities.get(product.id) || 0;
@@ -552,7 +573,13 @@ export default function ProductGrid({
                   if (!validateSelectionQuantity(product, quantity)) return;
                   onProductClick(product, quantity);
                 }}
-                className="min-h-36 bg-card rounded-xl p-2.5 border border-border hover:border-brand/40 active:border-brand active:bg-muted/40 hover:shadow-md transition-all text-start relative cursor-pointer overflow-hidden touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-50 disabled:cursor-not-allowed"
+                data-colour-card={colourCards ? 'true' : undefined}
+                style={colourCards ? { backgroundColor: nameToCardColor(product.name) } : undefined}
+                className={
+                  colourCards
+                    ? 'min-h-20 rounded-xl p-2.5 text-start relative cursor-pointer overflow-hidden touch-manipulation text-white shadow-sm transition-all hover:brightness-110 active:brightness-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-brand disabled:opacity-50 disabled:cursor-not-allowed'
+                    : 'min-h-36 bg-card rounded-xl p-2.5 border border-border hover:border-brand/40 active:border-brand active:bg-muted/40 hover:shadow-md transition-all text-start relative cursor-pointer overflow-hidden touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-50 disabled:cursor-not-allowed'
+                }
               >
                 {!!product.track_inventory && (
                   <>
@@ -605,11 +632,19 @@ export default function ProductGrid({
                   </div>
                 )}
 
-                <h3 className="font-medium text-foreground text-sm line-clamp-2 leading-snug">
+                <h3
+                  className={
+                    colourCards
+                      ? 'font-bold text-white text-[15px] line-clamp-2 leading-snug'
+                      : 'font-medium text-foreground text-sm line-clamp-2 leading-snug'
+                  }
+                >
                   {product.name}
                 </h3>
                 <div className="flex items-center justify-between mt-1">
-                  <p className="text-brand font-bold">{fmt(Number(product.price))}</p>
+                  <p className={colourCards ? 'text-white/90 font-semibold' : 'text-brand font-bold'}>
+                    {fmt(Number(product.price))}
+                  </p>
                   <div className="flex items-center gap-1 shrink-0">
                     {!showProductImages && product.tags && product.tags.length > 0 && (
                       <TagBadge tag={product.tags[0]} />

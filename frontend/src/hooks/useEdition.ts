@@ -13,6 +13,9 @@ import {
 
 export function useEdition(): { edition: FactorposEdition } & EditionFeatures {
   const raw = useAuthStore((s) => s.currentTenant?.edition);
+  const layout = useAuthStore((s) => s.currentTenant?.kot_till_layout);
   const edition = normalizeEdition(raw);
-  return { edition, ...editionFeatures(edition) };
+  const features = editionFeatures(edition);
+  // Older servers don't send kot_till_layout: follow the edition.
+  return { edition, ...features, kotTill: features.kotTill && layout !== false };
 }

@@ -288,7 +288,7 @@ test('pay-first checkout finishes before printing; failed prints keep a Reprint 
   assert.match(page, /data-testid="pos-support-error-reprint"/);
   assert.match(
     page,
-    /closeWhenNothingToShow=\{fastCheckout\}\s*onClose=\{closePrepaidCheckoutModal\}/,
+    /closeWhenNothingToShow=\{fastCheckout\}\s*exactCashButton=\{kotTill\}\s*onClose=\{closePrepaidCheckoutModal\}/,
   );
   assert.match(page, /if \(fastCheckout\) \{/, 'background printing follows fastCheckout');
   assert.match(
@@ -322,6 +322,114 @@ test('the table picker fits a 21-table shop on one screen (up to 6 per row)', ()
   assert.match(picker, /grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6/);
   assert.match(picker, /lg:max-w-5xl/);
   assert.match(picker, /numeric: true/, 'tables sort T1, T2 … T10, not T1, T10, T2');
+});
+
+test('KOT till layout is the KOT edition only', () => {
+  const { editionFeatures } = require('../shared/edition');
+  assert.equal(editionFeatures('kot').kotTill, true);
+  assert.equal(editionFeatures('zatca').kotTill, false);
+});
+
+test('best sellers: most sold in 30 days first, ties keep the saved order', () => {
+  const { sortProducts } = require('../frontend/src/lib/pos-sort');
+  const products = [
+    { id: 'a', name: 'A' },
+    { id: 'b', name: 'B' },
+    { id: 'c', name: 'C' },
+  ];
+  const ids = (list: { id: string }[]) => list.map((p) => p.id).join('');
+  assert.equal(ids(sortProducts(products, 'best_sellers', { c: 9, b: 2 })), 'cba');
+  assert.equal(ids(sortProducts(products, 'best_sellers', { b: 1, c: 1 })), 'bca');
+  assert.equal(ids(sortProducts(products, 'best_sellers', null)), 'abc', 'no data: saved order');
+  const { readPosSortSettings } = require('../main/lib/pos-sort');
+  assert.equal(readPosSortSettings({}, 'best_sellers').item_sort, 'best_sellers', 'KOT default');
+  assert.equal(readPosSortSettings({ pos_item_sort: 'name' }, 'best_sellers').item_sort, 'name');
+  assert.equal(readPosSortSettings({}).item_sort, 'saved', 'other tills unchanged');
+  const products_route = read('main/routes/products.ts');
+  assert.match(products_route, /router\.get\('\/sales-rank'/);
+  assert.ok(
+    products_route.indexOf("router.get('/sales-rank'") <
+      products_route.indexOf("router.get('/:id'"),
+    'the sales-rank route is matched before /:id',
+  );
+  assert.match(read('main/routes/settings.ts'), /kotTill \? 'best_sellers' : 'saved'/);
+});
+
+test('KOT till: order type stays after a sale; Express is takeaway paid now', () => {
+  const { useCartStore } = require('../frontend/src/store/cart');
+  const cart = useCartStore.getState();
+  cart.setKeepOrderType(true);
+  cart.setExpress(true);
+  assert.equal(useCartStore.getState().orderType, 'takeaway', 'Express is a takeaway sale');
+  useCartStore.getState().clearCart();
+  assert.equal(useCartStore.getState().express, true, 'Express stays selected');
+  useCartStore.getState().setOrderType('dine_in');
+  assert.equal(useCartStore.getState().express, false, 'another tab leaves Express');
+  useCartStore.getState().setKeepOrderType(false);
+  useCartStore.getState().setOrderType('takeaway');
+  useCartStore.getState().clearCart();
+  assert.equal(useCartStore.getState().orderType, 'dine_in', 'other tills reset to dine in');
+  const page = read('frontend/src/app/(dashboard)/pos/page.tsx');
+  assert.match(
+    page,
+    /const shouldTakePaymentNow = billingIsPrepaid \|\| \(kotTill && cart\.express\);/,
+  );
+  assert.match(page, /setKeepOrderType\(kotTill\)/);
+  assert.match(page, /showCustomerSearch=\{!kotTill\}/);
+  assert.match(page, /colourCards=\{kotTill\}/);
+  assert.match(page, /exactCashButton=\{kotTill\}/);
+  const tabs = read('frontend/src/components/pos/KotOrderTypeTabs.tsx');
+  assert.match(
+    tabs,
+    /\['dine_in', 'takeaway', 'express'\]/,
+    'no Delivery or Online on the KOT till',
+  );
+  assert.match(tabs, /express: \{\s*selected: 'bg-red-600/, 'Express is red');
+  assert.match(
+    read('frontend/src/components/pos/ProductGrid.tsx'),
+    /nameToCardColor\(product\.name\)/,
+  );
+  assert.match(
+    read('frontend/src/components/pos/PrepaidCheckoutModal.tsx'),
+    /const rows: Payment\[\] = \[\{ method: 'cash', amount: exact \}\];/,
+  );
+});
+
+test('the Windows print helper is built ahead of the first KOT', async () => {
+  const { warmUpWindowsPrintHelper } = require('../main/printers/windows-raw-print-helper');
+  assert.equal(await warmUpWindowsPrintHelper({ platform: 'darwin' }), 'skipped');
+  assert.equal(await warmUpWindowsPrintHelper({ platform: 'win32', exists: () => true }), 'cached');
+  let env: Record<string, string | undefined> = {};
+  const saved = await warmUpWindowsPrintHelper({
+    platform: 'win32',
+    exists: () => false,
+    run: async (_args: string[], runEnv: Record<string, string | undefined>) => {
+      env = runEnv;
+      return 'FLO_WARMUP=saved\n';
+    },
+  });
+  assert.equal(saved, 'saved');
+  assert.match(String(env.FLO_HELPER_DLL), /factorpos-raw-printer-[0-9a-f]{16}\.dll$/);
+  assert.equal(
+    await warmUpWindowsPrintHelper({
+      platform: 'win32',
+      exists: () => false,
+      run: async () => {
+        throw new Error('powershell missing');
+      },
+    }),
+    'failed',
+  );
+  const { WINSPOOL_HELPER_WARMUP_SCRIPT } = require('../main/printers/windows-raw-print-helper');
+  assert.doesNotMatch(
+    WINSPOOL_HELPER_WARMUP_SCRIPT,
+    /\[FloRawPrinter\]::SendRaw/,
+    'warm-up never prints',
+  );
+  assert.match(
+    read('main/index.ts'),
+    /setTimeout\(\(\) => void warmUpWindowsPrintHelper\(\), 5_000\)/,
+  );
 });
 
 test('FactorPOS never contacts FloCafe cloud or telemetry inside the app', () => {

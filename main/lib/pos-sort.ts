@@ -16,8 +16,14 @@ export {
   type PosItemSort,
 };
 
-/** Falls back to the saved order when a stored value is missing or unrecognised. */
-export function readPosSortSettings(settings: Record<string, string | undefined>): {
+/**
+ * Falls back to the saved order when a stored value is missing or unrecognised.
+ * FactorPOS: a KOT till that never chose an item order gets best sellers first.
+ */
+export function readPosSortSettings(
+  settings: Record<string, string | undefined>,
+  defaultItemSort: PosItemSort = 'saved',
+): {
   category_sort: PosCategorySort;
   item_sort: PosItemSort;
 } {
@@ -25,6 +31,6 @@ export function readPosSortSettings(settings: Record<string, string | undefined>
   const item = settings.pos_item_sort;
   return {
     category_sort: isPosCategorySort(category) ? category : 'saved',
-    item_sort: isPosItemSort(item) ? item : 'saved',
+    item_sort: isPosItemSort(item) ? item : defaultItemSort,
   };
 }
