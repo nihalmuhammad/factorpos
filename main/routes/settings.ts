@@ -2445,7 +2445,8 @@ router.put(
       }
       if (req.params.key === 'pos_item_sort' && !isPosItemSort(value)) {
         return res.status(400).json({
-          error: 'pos_item_sort must be "saved", "name", "price_asc", "price_desc" or "best_sellers"',
+          error:
+            'pos_item_sort must be "saved", "name", "price_asc", "price_desc" or "best_sellers"',
         });
       }
       if (req.params.key === KOT_TILL_LAYOUT_SETTING && value !== 'on' && value !== 'off') {

@@ -337,7 +337,9 @@ export async function warmUpWindowsPrintHelper(
       FLO_HELPER_DLL: dll,
     });
     const result = /FLO_WARMUP=(saved|cached)/.exec(stdout)?.[1] as 'saved' | 'cached' | undefined;
-    console.log(`[Printer] Print helper warm-up: ${result ?? 'unknown'} in ${Date.now() - startedAt} ms`);
+    console.log(
+      `[Printer] Print helper warm-up: ${result ?? 'unknown'} in ${Date.now() - startedAt} ms`,
+    );
     return result ?? 'failed';
   } catch (error) {
     console.warn('[Printer] Print helper warm-up failed; the first print will compile it:', error);
