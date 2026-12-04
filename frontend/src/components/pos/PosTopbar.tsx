@@ -55,6 +55,8 @@ interface Props {
   paymentQueueCount?: number;
   paymentQueueBlockedCount?: number;
   onShowPaymentQueue?: () => void;
+  /** FactorPOS KOT till hides the phone/name customer search to save space. */
+  showCustomerSearch?: boolean;
 }
 
 export default function PosTopbar({
@@ -86,6 +88,7 @@ export default function PosTopbar({
   paymentQueueCount = 0,
   paymentQueueBlockedCount = 0,
   onShowPaymentQueue,
+  showCustomerSearch = true,
 }: Props) {
   const t = useTranslations('pos');
   const tSettings = useTranslations('settings');
@@ -99,7 +102,9 @@ export default function PosTopbar({
     <div className="flex flex-col gap-1.5 border-b bg-card shrink-0 px-3 py-2 sm:px-4 sm:py-2.5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <div className="flex-1 min-w-0">
-          <CustomerSearch variant="topbar" onModalOpenChange={onCustomerModalOpenChange} />
+          {showCustomerSearch && (
+            <CustomerSearch variant="topbar" onModalOpenChange={onCustomerModalOpenChange} />
+          )}
         </div>
 
         <div className="flex flex-wrap items-center justify-end gap-2">

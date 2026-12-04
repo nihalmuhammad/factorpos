@@ -68,6 +68,7 @@ import {
   parseProductAnalyticsLevel,
 } from '../services/posthog-identity';
 import { currentEdition } from '../edition';
+import { kotTillLayoutOn } from '../../shared/edition';
 
 const router = Router();
 
@@ -156,6 +157,8 @@ function buildLocalTenant(db: ReturnType<typeof getDatabase>, userId: string, us
     business_type: s.business_type || 'restaurant',
     // FactorPOS: 'kot' or 'zatca', fixed by the installer (main/edition.ts).
     edition: currentEdition(),
+    // FactorPOS: KOT till layout on/off (settings `kot_till_layout`).
+    kot_till_layout: kotTillLayoutOn(currentEdition(), s.kot_till_layout),
     country: snapshot?.country || '',
     currency: snapshot?.currency || '',
     currency_symbol: snapshot?.currencySymbol || '',

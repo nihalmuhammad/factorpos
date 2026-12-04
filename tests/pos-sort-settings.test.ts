@@ -122,6 +122,11 @@ async function main() {
       });
 
     db.prepare("DELETE FROM settings WHERE key IN ('pos_category_sort','pos_item_sort')").run();
+    // FactorPOS: steps 1-5 cover the owner's chosen order, so the KOT till layout
+    // (which always puts the most sold items first) is off until step 6.
+    db.prepare(
+      "INSERT OR REPLACE INTO settings (key, value, updated_at) VALUES ('kot_till_layout', 'off', datetime('now'))",
+    ).run();
 
     console.log('1. Read route defaults to the saved order');
     let res = await httpRequest(baseUrl, '/api/settings/pos-sort');
@@ -169,6 +174,56 @@ async function main() {
     ).run();
     res = await httpRequest(baseUrl, '/api/settings/pos-sort');
     assert.deepEqual(res.data, { category_sort: 'saved', item_sort: 'saved' });
+    res = await put('pos_item_sort', 'best_sellers');
+    assert.equal(res.status, 400, 'most sold first is automatic, not a choice');
+
+    console.log('6. FactorPOS sales rank counts 30 days of real sales only');
+    const { readSalesRank } = require('../main/routes/products');
+    const ts = (daysAgo: number) =>
+      new Date(Date.now() - daysAgo * 86_400_000)
+        .toISOString()
+        .replace('T', ' ')
+        .replace(/\..*$/, '');
+    const addOrder = (number: string, status: string, daysAgo: number) =>
+      Number(
+        db
+          .prepare('INSERT INTO orders (order_number, status, created_at) VALUES (?, ?, ?)')
+          .run(number, status, ts(daysAgo)).lastInsertRowid,
+      );
+    const addItem = (orderId: number, productId: string, quantity: number, status = 'active') =>
+      db
+        .prepare(
+          `INSERT INTO order_items (order_id, product_id, product_name, quantity, unit_price, subtotal, total, status)
+           VALUES (?, ?, ?, ?, 10, ?, ?, ?)`,
+        )
+        .run(orderId, productId, productId, quantity, quantity * 10, quantity * 10, status);
+    const recent = addOrder('RANK-1', 'completed', 2);
+    addItem(recent, 'rank-wings', 3);
+    addItem(recent, 'rank-rice', 1);
+    addItem(recent, 'rank-wings', 2, 'voided');
+    addItem(addOrder('RANK-2', 'cancelled', 1), 'rank-rice', 50);
+    addItem(addOrder('RANK-3', 'completed', 45), 'rank-rice', 50);
+    const rank = readSalesRank(db);
+    assert.equal(rank['rank-wings'], 3, 'voided items are not sales');
+    assert.equal(rank['rank-rice'], 1, 'cancelled orders and older sales do not count');
+
+    console.log('7. A KOT till with its layout on always lists the most sold first');
+    await put('pos_item_sort', 'price_desc');
+    res = await put('kot_till_layout', 'on');
+    assert.equal(res.status, 200);
+    res = await httpRequest(baseUrl, '/api/settings/pos-sort');
+    assert.equal(res.data.item_sort, 'best_sellers', 'overrides the stored order');
+    const { setEditionForTests } = require('../main/edition');
+    setEditionForTests('zatca');
+    try {
+      res = await httpRequest(baseUrl, '/api/settings/pos-sort');
+      assert.equal(res.data.item_sort, 'price_desc', 'a ZATCA till keeps the chosen order');
+    } finally {
+      setEditionForTests(null);
+    }
+    res = await put('kot_till_layout', 'off');
+    res = await httpRequest(baseUrl, '/api/settings/pos-sort');
+    assert.equal(res.data.item_sort, 'price_desc', 'layout off: the chosen order again');
 
     console.log('\npos-sort-settings: all assertions passed');
   } finally {

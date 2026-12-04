@@ -122,6 +122,41 @@ an empty cart is still cleared.
 The table picker (`TablePickerModal`) shows up to 6 tables per row on a wide
 till screen (3 on phones), so the pilot shop's 21 tables fit without scrolling.
 
+## KOT till layout
+
+KOT edition only (`kotTill` in `shared/edition.ts`), on unless the owner sets
+Settings → POS Menu Sorting → **KOT till layout** to Off (`kot_till_layout`;
+`shared/edition.ts` `kotTillLayoutOn`, sent to the POS as
+`tenant.kot_till_layout`). The browser-test server turns it off so upstream
+specs keep testing FloCafe's POS; `frontend/e2e/kot-till-layout.spec.ts` turns
+it on.
+
+- **Product cards:** name and price only, filled with the product's colour
+  (`nameToCardColor`, the letter tile's hue, darker for white text), 5–6 per row
+  (`ProductGrid` `colourCards`).
+- **No customer search** on the POS top bar (`PosTopbar` `showCustomerSearch`).
+- **Most sold first, automatically:** inside each category, items are ordered by
+  quantity sold in the last 30 days (`GET /api/products/sales-rank`,
+  `readSalesRank`; cancelled orders and voided/refunded items don't count),
+  refreshed every 10 minutes (the last ranking is kept on the till, so the menu
+  opens already sorted), on the POS and on the waiter app (Server App,
+  `/api/products/sales-rank`). It isn't a Settings choice
+  (`POS_ITEM_SORT_CHOICES`); Settings shows "Most sold first (automatic)" while
+  the layout is on, and the owner's chosen order applies again when it's off
+  (`readPosSortSettings(settings, mostSoldFirst)`).
+- **Order type tabs:** Dine in (blue) / Takeaway (green) / Express (red), no
+  Delivery or Online (`KotOrderTypeTabs`). Place Order takes the tab's colour.
+  The chosen tab stays after a sale (`cart.keepOrderType`).
+- **Express:** a takeaway sale with `cart.express`; it always uses the pay-first
+  checkout (`shouldTakePaymentNow`), even on a pay-later till, never holds and
+  needs no table. Recorded and printed as Takeaway; the pay screen's badge says
+  Express.
+- **Typed quantity:** the cart quantity is a number box (`ItemQuantityControl`
+  `typeWholeQuantity`): type 15 and press Enter or tap away. Whole units, at
+  least 1; − / + stay.
+- **Cash – exact:** a big button on the pay-first screen pays the exact total in
+  cash and finishes. Enter/Space still never confirm a payment.
+
 ## Checkout speed
 
 A pay-first bill took about 17 seconds on a pilot till; about 10 of them were
@@ -149,6 +184,9 @@ once, so the KOT edition got it too (December 2026).
 - `PrepaidCheckoutModal` takes `closeWhenNothingToShow`: with no change due, no
   customer to share with and no loyalty points, it closes straight after the
   payment instead of waiting for Done.
+- Both editions compile the Windows print helper at startup (5 s after launch,
+  in the background; `warmUpWindowsPrintHelper`) when it isn't saved yet, so
+  the first print of the day doesn't wait for it.
 - `PaymentModal` (paying a table's open bill) takes the same
   `closeWhenNothingToShow`: it finishes as if Done was pressed, so the bill
   prints straight away.

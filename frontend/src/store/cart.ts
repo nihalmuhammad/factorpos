@@ -11,6 +11,13 @@ export type CartOrderType = 'dine_in' | 'takeaway' | 'delivery' | 'online';
 interface CartState {
   items: CartItem[];
   orderType: CartOrderType;
+  /**
+   * FactorPOS KOT till "Express": a takeaway sale that always takes payment now
+   * (the pay-first flow), never holds and needs no table.
+   */
+  express: boolean;
+  /** FactorPOS KOT till: the order type (and Express) stay selected after a sale. */
+  keepOrderType: boolean;
   tableId: string | null;
   heldOrderId: string | null;
   customerId: number | string | null;
@@ -51,6 +58,8 @@ interface CartState {
   clearPriceOverrides: () => void;
   updateQuantity: (cartItemId: string, quantity: number) => void;
   clearCart: () => void;
+  setExpress: (express: boolean) => void;
+  setKeepOrderType: (keep: boolean) => void;
   loadItems: (
     items: CartItem[],
     tableId: string | null,
@@ -89,6 +98,8 @@ interface CartState {
 export const useCartStore = create<CartState>((set, get) => ({
   items: [],
   orderType: 'dine_in',
+  express: false,
+  keepOrderType: false,
   tableId: null,
   heldOrderId: null,
   customerId: null,
@@ -277,6 +288,7 @@ export const useCartStore = create<CartState>((set, get) => ({
   },
 
   clearCart: () => {
+    const { keepOrderType, orderType, express } = get();
     set({
       items: [],
       tableId: null,
@@ -285,7 +297,8 @@ export const useCartStore = create<CartState>((set, get) => ({
       customer: null,
       customerSource: null,
       guestCount: 1,
-      orderType: 'dine_in',
+      orderType: keepOrderType ? orderType : 'dine_in',
+      express: keepOrderType ? express : false,
       deliveryAddress: '',
       expectedPaymentMethod: '',
       expectedPaymentMethodId: null,
@@ -324,9 +337,16 @@ export const useCartStore = create<CartState>((set, get) => ({
     });
   },
 
+  setExpress: (express) =>
+    set((state) => ({
+      express,
+      ...(express && state.orderType !== 'takeaway' ? { orderType: 'takeaway' as const } : {}),
+    })),
+  setKeepOrderType: (keep) => set({ keepOrderType: keep }),
   setOrderType: (type) =>
     set((state) => ({
       orderType: type,
+      express: false,
       deliveryAddress: type !== 'delivery' ? '' : state.deliveryAddress,
       expectedPaymentMethod: type !== 'delivery' ? '' : state.expectedPaymentMethod,
       expectedPaymentMethodId: type !== 'delivery' ? null : state.expectedPaymentMethodId,

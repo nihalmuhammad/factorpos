@@ -52,3 +52,6 @@ code-review/
 specs/
 test-results/
 playwright-report/
+
+# FactorPOS: screenshots written by e2e/pos-keyboard-shortcuts.spec.ts runs
+data/flocafe-pos-keyboard-shortcuts-r1/

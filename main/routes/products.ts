@@ -19,6 +19,7 @@ import * as https from 'https';
 import * as net from 'net';
 import { asyncHandler } from '../middleware/async-handler';
 import { ACTIVE_CATEGORIES_CTE_CLAUSES } from './categories';
+import { SALES_RANK_DAYS } from '../../shared/pos-sort';
 
 const MAX_FETCH_BYTES = 10 * 1024 * 1024;
 export const MAX_IMAGE_DATA_URI_LENGTH = 50_000;
@@ -1195,6 +1196,42 @@ function validateAddonGroupIds(
 
   return { ids: uniqueIds };
 }
+
+/**
+ * FactorPOS: quantity sold per product over the last SALES_RANK_DAYS days, for the
+ * POS "best sellers" order. Cancelled orders and voided/refunded items don't count.
+ */
+export function readSalesRank(
+  db: ReturnType<typeof getDatabase>,
+  nowMs: number = Date.now(),
+): Record<string, number> {
+  const since = new Date(nowMs - SALES_RANK_DAYS * 24 * 60 * 60 * 1000)
+    .toISOString()
+    .replace('T', ' ')
+    .replace(/\..*$/, '');
+  const rows = db
+    .prepare(
+      `SELECT oi.product_id AS product_id, SUM(oi.quantity) AS sold
+       FROM orders o
+       JOIN order_items oi ON oi.order_id = o.id
+       WHERE o.created_at >= ? AND o.status != 'cancelled'
+         AND COALESCE(oi.status, 'active') NOT IN ('cancelled', 'voided', 'void_adjustment', 'refunded')
+       GROUP BY oi.product_id`,
+    )
+    .all(since) as { product_id: string; sold: number }[];
+  const rank: Record<string, number> = {};
+  for (const row of rows) rank[String(row.product_id)] = Number(row.sold) || 0;
+  return rank;
+}
+
+router.get('/sales-rank', requirePermission('catalog.view'), (_req: Request, res: Response) => {
+  try {
+    res.json({ days: SALES_RANK_DAYS, sold: readSalesRank(getDatabase()) });
+  } catch (error: any) {
+    console.error('[API] Internal error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
 
 // Bulk product list; computes has_image in SQL to avoid loading Base64 blobs into memory.
 router.get('/', requirePermission('catalog.view'), (req: Request, res: Response) => {

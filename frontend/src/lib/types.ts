@@ -20,6 +20,8 @@ export interface Tenant {
   business_type: 'restaurant';
   /** FactorPOS edition of this till ('kot' or 'zatca'); missing on older servers. */
   edition?: 'kot' | 'zatca';
+  /** FactorPOS: KOT till layout on (KOT edition, not turned off in settings). */
+  kot_till_layout?: boolean;
   service_model?: 'qsr' | 'finedine';
   country: string;
   currency: string;

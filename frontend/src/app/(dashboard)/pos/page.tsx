@@ -49,6 +49,7 @@ import Link from 'next/link';
 import { ShiftOpenModal } from '@/components/dashboard/ShiftOpenModal';
 import { ShiftCloseModal } from '@/components/dashboard/ShiftCloseModal';
 import { useCashSession } from '@/hooks/useCashSession';
+import { useSalesRank } from '@/hooks/useSalesRank';
 import { useEdition } from '@/hooks/useEdition';
 import { usePosSortPreference } from '@/hooks/usePosSort';
 import { tenantCan } from '@/lib/permissions';
@@ -306,7 +307,7 @@ export default function POSPage() {
   const currencyFmt = useFormatCurrency();
   const { confirm, ConfirmDialog, isConfirmOpen } = useConfirm();
   // FactorPOS: background printing and the short completion screen (ZATCA edition).
-  const { fastCheckout } = useEdition();
+  const { fastCheckout, kotTill } = useEdition();
   const cashDrawer = useCashDrawerMovements();
   const shift = useCashSession();
   // Shift actions follow the same owner/manager/cashier group as the
@@ -314,6 +315,14 @@ export default function POSPage() {
   const canUseShift = tenantCan(currentTenant, 'cash.shifts.view');
 
   const { categorySort, itemSort } = usePosSortPreference();
+  // FactorPOS: a KOT till always lists the most sold first (the server says the same),
+  // so the menu doesn't wait for the sort setting and opens in that order.
+  const effectiveItemSort = kotTill ? 'best_sellers' : itemSort;
+  const salesRank = useSalesRank(effectiveItemSort === 'best_sellers');
+  // FactorPOS KOT till: the selected order type (and Express) stays after a sale.
+  useEffect(() => {
+    useCartStore.getState().setKeepOrderType(kotTill);
+  }, [kotTill]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [tables, setTables] = useState<Table[]>([]);
@@ -1254,7 +1263,9 @@ export default function POSPage() {
   );
   const { printBill, printKot } = usePrinterStore();
   const billingIsPrepaid = billingType === 'prepaid';
-  const shouldTakePaymentNow = billingIsPrepaid;
+  // FactorPOS KOT till: Express always takes payment now (the pay-first flow),
+  // whatever the till's billing type, and never holds.
+  const shouldTakePaymentNow = billingIsPrepaid || (kotTill && cart.express);
 
   const printKotIfEnabled = async (
     order: Order,
@@ -4462,6 +4473,7 @@ export default function POSPage() {
         </div>
       )}
       <PosTopbar
+        showCustomerSearch={!kotTill}
         products={products}
         onTopItemSelect={handleProductClick}
         showTableButton={isRestaurant && cart.orderType === 'dine_in' && tablesRequired}
@@ -4544,7 +4556,9 @@ export default function POSPage() {
             onScaledProduct={(product, quantity) => cart.addItem(product, quantity)}
             sidebarOpen={leftSidebarOpen}
             categorySort={categorySort}
-            itemSort={itemSort}
+            itemSort={effectiveItemSort}
+            colourCards={kotTill}
+            salesRank={salesRank}
             collapseCategories
           />
         </div>
@@ -4864,6 +4878,7 @@ export default function POSPage() {
             }
           }}
           closeWhenNothingToShow={fastCheckout}
+          exactCashButton={kotTill}
           onClose={closePrepaidCheckoutModal}
           onConfirm={(...args) => {
             const originContext = readLiveSupportContext();

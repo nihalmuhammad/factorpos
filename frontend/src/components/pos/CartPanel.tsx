@@ -39,6 +39,8 @@ import { tenantCan } from '@/lib/permissions';
 import { CartPriceOverrideModal } from '@/components/pos/CartPriceOverrideModal';
 import { OrderDetailsDrawer } from '@/components/pos/OrderDetailsDrawer';
 import { CHECKOUT_PRIMARY_CTA_CLASS } from './checkout-ui';
+import KotOrderTypeTabs, { KOT_TAB_STYLES, currentKotTab } from './KotOrderTypeTabs';
+import { useEdition } from '@/hooks/useEdition';
 import { calculateAppliedCharges } from '@/lib/charges';
 import { chargesForOrderType, useChargesStore } from '@/store/charges';
 import { getCurrencyFractionDigits } from '@countries';
@@ -111,9 +113,12 @@ const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffec
 function ItemQuantityControl({
   item,
   updateQuantity,
+  typeWholeQuantity = false,
 }: {
   item: CartItem;
   updateQuantity: (cartItemId: string, quantity: number) => void;
+  /** FactorPOS KOT till: whole-unit quantities can be typed (e.g. 15 chapati). */
+  typeWholeQuantity?: boolean;
 }) {
   const t = useTranslations('pos');
   const step = fractionalQuantityStep(item.product);
@@ -123,6 +128,17 @@ function ItemQuantityControl({
     setLastQuantity(item.quantity);
     setDraft(String(item.quantity));
   }
+
+  const commitWholeDraft = () => {
+    const parsed = Number(draft);
+    // Whole units only, at least 1; anything else keeps the current quantity.
+    if (!Number.isInteger(parsed) || parsed < 1) {
+      setDraft(String(item.quantity));
+      return;
+    }
+    if (parsed !== item.quantity) updateQuantity(item.id, parsed);
+    setDraft(String(parsed));
+  };
 
   const commitDraft = () => {
     if (step == null) return;
@@ -157,12 +173,31 @@ function ItemQuantityControl({
         >
           <Minus size={13} />
         </button>
-        <span
-          data-testid="cart-item-qty"
-          className="min-w-6 px-1 text-center text-xs font-semibold tabular-nums text-foreground"
-        >
-          {item.quantity}
-        </span>
+        {typeWholeQuantity ? (
+          <input
+            type="number"
+            inputMode="numeric"
+            min={1}
+            step={1}
+            value={draft}
+            data-testid="cart-item-qty"
+            onChange={(e) => setDraft(e.target.value)}
+            onFocus={(e) => e.currentTarget.select()}
+            onBlur={commitWholeDraft}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') e.currentTarget.blur();
+            }}
+            aria-label={t('quantity')}
+            className="w-10 rounded border-0 bg-transparent px-0.5 text-center text-sm font-semibold tabular-nums text-foreground outline-none focus:bg-card focus:ring-1 focus:ring-brand/40 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+          />
+        ) : (
+          <span
+            data-testid="cart-item-qty"
+            className="min-w-6 px-1 text-center text-xs font-semibold tabular-nums text-foreground"
+          >
+            {item.quantity}
+          </span>
+        )}
         <button
           type="button"
           onClick={() => stepBy(1)}
@@ -254,6 +289,11 @@ export default function CartPanel({
     return () => onModalOpenChange?.(false);
   }, [priceOverrideOpen, effectiveDetailsDrawerOpen, onModalOpenChange]);
   const billingType = usePosSettingsStore((s) => s.billingType);
+  const { kotTill } = useEdition();
+  // FactorPOS KOT till: Place Order takes the colour of the selected tab.
+  const placeOrderClass = kotTill
+    ? `${KOT_TAB_STYLES[currentKotTab(cart.orderType, cart.express)].cta} shadow-xs disabled:border disabled:border-border disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none disabled:opacity-100`
+    : CHECKOUT_PRIMARY_CTA_CLASS;
   const t = useTranslations('pos');
   const tCommon = useTranslations('common');
   const tOrders = useTranslations('orders');
@@ -527,66 +567,74 @@ export default function CartPanel({
             </div>
           )}
 
-        <TooltipProvider delayDuration={150}>
-          <div
-            ref={orderTypeTrackRef}
-            role="group"
-            aria-label={tPrintKot('type')}
-            data-testid="pos-order-type-tabs"
-            data-compact={isOrderTypeCompact ? 'true' : 'false'}
-            className="flex h-7 w-full min-w-0 items-center gap-0.5 rounded-lg bg-muted p-0.5"
-          >
-            {visibleOrderTypes.map((type) => {
-              const Icon = orderTypeIcons[type];
-              const label = orderTypeLabels[type];
-              const isSelected = cart.orderType === type;
-              const isCompactIconOnly = isOrderTypeCompact && !isSelected;
-              const isLabelTruncated = !isCompactIconOnly && Boolean(truncatedOrderTypes[type]);
-              const showTooltip = isCompactIconOnly || isLabelTruncated;
-              return (
-                <Tooltip key={type} open={showTooltip ? undefined : false}>
-                  <TooltipTrigger asChild>
-                    <button
-                      type="button"
-                      aria-pressed={isSelected}
-                      disabled={Boolean(existingOrder && existingOrder.type !== type)}
-                      onClick={() => cart.setOrderType(type)}
-                      className={`touch-target relative h-6 min-h-6 ${
-                        isCompactIconOnly
-                          ? 'flex-none min-w-8 px-2.5'
-                          : isOrderTypeCompact
-                            ? 'flex-1 min-w-0 gap-1.5 px-2'
-                            : 'flex-auto min-w-0 gap-0.5 px-0.5'
-                      } whitespace-nowrap rounded-md text-xs font-medium transition-colors disabled:opacity-40 disabled:cursor-not-allowed aria-pressed:forced-colors:outline-1 aria-pressed:forced-colors:outline-[Highlight] ${
-                        isSelected
-                          ? 'bg-card text-brand shadow-sm'
-                          : 'text-muted-foreground hover:text-foreground'
-                      }`}
-                    >
-                      <Icon size={ORDER_TYPE_ICON_PX} aria-hidden="true" className="shrink-0" />
-                      <span
-                        ref={(node) => {
-                          orderTypeLabelRefs.current[type] = node;
-                        }}
-                        className={isCompactIconOnly ? 'sr-only' : 'min-w-0 truncate'}
+        {kotTill ? (
+          <KotOrderTypeTabs
+            isRestaurant={isRestaurant}
+            existingOrder={existingOrder}
+            ariaLabel={tPrintKot('type')}
+          />
+        ) : (
+          <TooltipProvider delayDuration={150}>
+            <div
+              ref={orderTypeTrackRef}
+              role="group"
+              aria-label={tPrintKot('type')}
+              data-testid="pos-order-type-tabs"
+              data-compact={isOrderTypeCompact ? 'true' : 'false'}
+              className="flex h-7 w-full min-w-0 items-center gap-0.5 rounded-lg bg-muted p-0.5"
+            >
+              {visibleOrderTypes.map((type) => {
+                const Icon = orderTypeIcons[type];
+                const label = orderTypeLabels[type];
+                const isSelected = cart.orderType === type;
+                const isCompactIconOnly = isOrderTypeCompact && !isSelected;
+                const isLabelTruncated = !isCompactIconOnly && Boolean(truncatedOrderTypes[type]);
+                const showTooltip = isCompactIconOnly || isLabelTruncated;
+                return (
+                  <Tooltip key={type} open={showTooltip ? undefined : false}>
+                    <TooltipTrigger asChild>
+                      <button
+                        type="button"
+                        aria-pressed={isSelected}
+                        disabled={Boolean(existingOrder && existingOrder.type !== type)}
+                        onClick={() => cart.setOrderType(type)}
+                        className={`touch-target relative h-6 min-h-6 ${
+                          isCompactIconOnly
+                            ? 'flex-none min-w-8 px-2.5'
+                            : isOrderTypeCompact
+                              ? 'flex-1 min-w-0 gap-1.5 px-2'
+                              : 'flex-auto min-w-0 gap-0.5 px-0.5'
+                        } whitespace-nowrap rounded-md text-xs font-medium transition-colors disabled:opacity-40 disabled:cursor-not-allowed aria-pressed:forced-colors:outline-1 aria-pressed:forced-colors:outline-[Highlight] ${
+                          isSelected
+                            ? 'bg-card text-brand shadow-sm'
+                            : 'text-muted-foreground hover:text-foreground'
+                        }`}
                       >
-                        {label}
-                      </span>
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent
-                    side="bottom"
-                    sideOffset={4}
-                    aria-hidden="true"
-                    hidden={!showTooltip}
-                  >
-                    {label}
-                  </TooltipContent>
-                </Tooltip>
-              );
-            })}
-          </div>
-        </TooltipProvider>
+                        <Icon size={ORDER_TYPE_ICON_PX} aria-hidden="true" className="shrink-0" />
+                        <span
+                          ref={(node) => {
+                            orderTypeLabelRefs.current[type] = node;
+                          }}
+                          className={isCompactIconOnly ? 'sr-only' : 'min-w-0 truncate'}
+                        >
+                          {label}
+                        </span>
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent
+                      side="bottom"
+                      sideOffset={4}
+                      aria-hidden="true"
+                      hidden={!showTooltip}
+                    >
+                      {label}
+                    </TooltipContent>
+                  </Tooltip>
+                );
+              })}
+            </div>
+          </TooltipProvider>
+        )}
 
         {!existingOrder && cart.orderType === 'dine_in' && (
           <div
@@ -1004,7 +1052,11 @@ export default function CartPanel({
                         </button>
                       )}
                       <div className="inline-flex items-center rounded-full border border-border bg-muted/50 p-0.5">
-                        <ItemQuantityControl item={item} updateQuantity={cart.updateQuantity} />
+                        <ItemQuantityControl
+                          item={item}
+                          updateQuantity={cart.updateQuantity}
+                          typeWholeQuantity={kotTill}
+                        />
                       </div>
                     </div>
                   </div>
@@ -1282,7 +1334,8 @@ export default function CartPanel({
             <Button
               onClick={onPlaceOrder}
               disabled={submitting || cart.items.length === 0 || Boolean(scheduleErrorMessage)}
-              className={`flex-1 min-w-0 px-3 ${CHECKOUT_PRIMARY_CTA_CLASS}`}
+              className={`flex-1 min-w-0 px-3 ${placeOrderClass}`}
+              data-testid="pos-place-order-btn"
             >
               <span className="truncate">{submitting ? t('placing') : t('placeOrderButton')}</span>
               {!submitting && (

@@ -40,6 +40,7 @@ import {
   resolveUpdateChannel,
 } from './update-channel';
 import { computeTaxPackUpdates, fetchRemoteTaxPackCatalog } from './tax-packs/catalog';
+import { warmUpWindowsPrintHelper } from './printers/windows-raw-print-helper';
 import { startServer, stopServer, getLocalIP, isServerRunning, getServerPort } from './server';
 import { cloudSync } from './services/cloud-sync';
 import { factorposTicketRelay } from './services/factorpos-ticket-relay';
@@ -1600,6 +1601,8 @@ async function initialize(): Promise<void> {
       startPostHog();
       googleDrive.start();
       localBackup.start();
+      // FactorPOS: build the Windows print helper ahead of the first KOT (both editions).
+      setTimeout(() => void warmUpWindowsPrintHelper(), 5_000).unref?.();
       // FactorPOS: report signed ZATCA documents (ZATCA edition only).
       if (editionFeatures(currentEdition()).zatca) zatcaReporting.start();
 

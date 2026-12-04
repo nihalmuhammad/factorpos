@@ -118,6 +118,11 @@ interface Props {
    * receipt prints by itself.
    */
   closeWhenNothingToShow?: boolean;
+  /**
+   * FactorPOS KOT till: a big "Cash – exact" button that pays the exact total in cash
+   * and finishes in one tap. Keyboard Enter/Space still never confirm a payment.
+   */
+  exactCashButton?: boolean;
   onClose: () => void;
   onConfirm: (
     payments: PrepaidPayment[],
@@ -171,6 +176,7 @@ export default function PrepaidCheckoutModal({
   onPrintBill,
   reservePrintWindow,
   closeWhenNothingToShow = false,
+  exactCashButton = false,
   onClose,
   onConfirm,
 }: Props) {
@@ -947,6 +953,35 @@ export default function PrepaidCheckoutModal({
             !(discountApproverId ?? managerApprovers.selectedApproverId)),
         )));
 
+  // FactorPOS: same guards as Confirm, minus "tendered covers the total" (the button
+  // tenders exactly that). Not offered with store credit applied or during recovery.
+  const exactCashDisabled =
+    processing ||
+    Boolean(failure?.terminal) ||
+    Boolean(recovery) ||
+    taxLoading ||
+    !preview ||
+    hasInvalidFixedDiscount ||
+    walletAmt > 0 ||
+    remainingMinor <= 0 ||
+    Boolean(
+      preview.discountAmount > 0 &&
+      discountNeedsApprovalPin &&
+      (!discountPin ||
+        managerApprovers.loading ||
+        managerApprovers.loadFailed ||
+        managerApprovers.approvers.length === 0 ||
+        !(discountApproverId ?? managerApprovers.selectedApproverId)),
+    );
+
+  const handleExactCash = () => {
+    if (exactCashDisabled || inFlightRef.current) return;
+    const exact = formatInput(toDisplayUnit(remainingMinor / minorFactor));
+    const rows: Payment[] = [{ method: 'cash', amount: exact }];
+    setPayments(rows);
+    handleConfirm(rows);
+  };
+
   const confirmLabel = processing
     ? t('processingPayment')
     : recovery
@@ -1404,7 +1439,12 @@ export default function PrepaidCheckoutModal({
           : undefined;
 
   const headerChips: CheckoutHeaderChipItem[] = [
-    { key: 'type', label: t(ORDER_TYPE_KEYS[cart.orderType]), variant: 'brand' },
+    {
+      key: 'type',
+      // FactorPOS KOT till: an Express sale says Express here (it is stored as takeaway).
+      label: t(cart.express ? 'orderTypeExpress' : ORDER_TYPE_KEYS[cart.orderType]),
+      variant: 'brand',
+    },
     ...(cart.orderType === 'online' && cart.onlinePlatform?.trim()
       ? [{ key: 'platform', label: cart.onlinePlatform.trim(), variant: 'neutral' as const }]
       : []),
@@ -2185,6 +2225,18 @@ export default function PrepaidCheckoutModal({
               }}
               statusBanner={stationStatusBanner}
             >
+              {exactCashButton && (
+                <Button
+                  type="button"
+                  data-testid="prepaid-exact-cash-btn"
+                  onClick={handleExactCash}
+                  disabled={exactCashDisabled}
+                  className="mb-2 h-14 w-full shrink-0 rounded-xl bg-emerald-600 text-lg font-bold text-white hover:bg-emerald-700 active:bg-emerald-700 disabled:bg-muted disabled:text-muted-foreground"
+                  size="lg"
+                >
+                  {t('exactCashPay', { amount: currencyFmt(remaining) })}
+                </Button>
+              )}
               <Button
                 onClick={handlePrimarySubmit}
                 disabled={confirmDisabled}

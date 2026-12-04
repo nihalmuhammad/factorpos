@@ -234,6 +234,9 @@ function seedPosFixture() {
     // product carries a real tax_category_id expecting real tax, so it must
     // turn taxes on itself rather than rely on a global default.
     ['taxes_enabled', 'true'],
+    // FactorPOS: upstream specs exercise FloCafe's POS; kot-till-layout.spec.ts turns
+    // the KOT till layout on for itself.
+    ['kot_till_layout', 'off'],
   ]) {
     db.prepare('INSERT OR REPLACE INTO settings (key, value, updated_at) VALUES (?, ?, ?)').run(
       key,

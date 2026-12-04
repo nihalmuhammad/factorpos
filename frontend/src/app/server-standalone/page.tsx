@@ -218,6 +218,8 @@ export default function ServerStandalonePage() {
   const [user, setUser] = useState<User | null>(null);
   const [disabled, setDisabled] = useState(false);
   const [regional, setRegional] = useState<ServerAppInfo | null>(null);
+  // FactorPOS: quantity sold per product (30 days) for a KOT till's most-sold-first menu.
+  const [salesRank, setSalesRank] = useState<Record<string, number> | null>(null);
 
   const [categories, setCategories] = useState<Category[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
@@ -339,6 +341,15 @@ export default function ServerStandalonePage() {
     const loadedTables = tablesRes.data.tables || [];
     setTables(loadedTables);
     setTablesLoaded(true);
+    // Best effort: without a ranking the menu keeps its saved order.
+    api
+      .get('/api/products/sales-rank')
+      .then(({ data }) => {
+        if (session === authSessionSeqRef.current && data?.sold && typeof data.sold === 'object') {
+          setSalesRank(data.sold);
+        }
+      })
+      .catch(() => {});
     if (!selectedTableIdRef.current && loadedTables[0]) {
       selectedTableIdRef.current = loadedTables[0].id;
       setSelectedTableId(loadedTables[0].id);
@@ -1853,6 +1864,7 @@ export default function ServerStandalonePage() {
               currency={regional?.currency || ''}
               categorySort={regional?.category_sort}
               itemSort={regional?.item_sort}
+              salesRank={salesRank}
               disabled={sending}
               onProductClick={(product, quantity) => {
                 if (sendInFlightRef.current) return;

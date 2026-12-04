@@ -51,7 +51,10 @@ export function compressImage(file: File, quality = 0.8): Promise<string | null>
       canvas.width = size;
       canvas.height = size;
       const ctx = canvas.getContext('2d');
-      if (!ctx) { resolve(null); return; }
+      if (!ctx) {
+        resolve(null);
+        return;
+      }
 
       ctx.drawImage(img, offsetX, offsetY, size, size, 0, 0, size, size);
 
@@ -98,6 +101,15 @@ export function nameToColor(name: string): string {
   }
   const hue = Math.abs(hash) % 360;
   return `hsl(${hue}, 45%, 65%)`;
+}
+
+/**
+ * FactorPOS name-only product card: the same hue as the letter tile from
+ * `nameToColor`, darker so white text stays readable on a till screen.
+ */
+export function nameToCardColor(name: string): string {
+  const hue = Number(/hsl\((\d+)/.exec(nameToColor(name))?.[1] ?? 0);
+  return `hsl(${hue}, 50%, 38%)`;
 }
 
 /** Checks whether Base64 data URI is within character size limit (50K chars). */

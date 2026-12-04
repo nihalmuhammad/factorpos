@@ -56,12 +56,27 @@ export interface EditionFeatures {
    * to get the KOT and bill out fast.
    */
   fastCheckout: boolean;
+  /**
+   * FactorPOS KOT till layout: name-only coloured product cards, best sellers first,
+   * no customer search on the POS, Dine in / Takeaway / Express tabs that stay put
+   * after a sale, exact-cash finish. KOT edition only.
+   */
+  kotTill: boolean;
 }
 
 export function editionFeatures(edition: FactorposEdition): EditionFeatures {
   return edition === 'zatca'
-    ? { showsOrderToken: false, zatca: true, fastCheckout: true }
-    : { showsOrderToken: true, zatca: false, fastCheckout: true };
+    ? { showsOrderToken: false, zatca: true, fastCheckout: true, kotTill: false }
+    : { showsOrderToken: true, zatca: false, fastCheckout: true, kotTill: true };
+}
+
+/**
+ * FactorPOS: the KOT till layout (EditionFeatures.kotTill) is on for KOT tills unless
+ * the owner turned it off (settings `kot_till_layout` = 'off').
+ */
+export const KOT_TILL_LAYOUT_SETTING = 'kot_till_layout';
+export function kotTillLayoutOn(edition: FactorposEdition, setting: unknown): boolean {
+  return editionFeatures(edition).kotTill && setting !== 'off';
 }
 
 /** Short product name for titles: "FactorPOS" or "FactorPOS ZATCA". */
