@@ -51,7 +51,10 @@ export function compressImage(file: File, quality = 0.8): Promise<string | null>
       canvas.width = size;
       canvas.height = size;
       const ctx = canvas.getContext('2d');
-      if (!ctx) { resolve(null); return; }
+      if (!ctx) {
+        resolve(null);
+        return;
+      }
 
       ctx.drawImage(img, offsetX, offsetY, size, size, 0, 0, size, size);
 

@@ -642,7 +642,9 @@ export default function ProductGrid({
                   {product.name}
                 </h3>
                 <div className="flex items-center justify-between mt-1">
-                  <p className={colourCards ? 'text-white/90 font-semibold' : 'text-brand font-bold'}>
+                  <p
+                    className={colourCards ? 'text-white/90 font-semibold' : 'text-brand font-bold'}
+                  >
                     {fmt(Number(product.price))}
                   </p>
                   <div className="flex items-center gap-1 shrink-0">
