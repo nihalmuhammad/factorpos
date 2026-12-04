@@ -22,14 +22,12 @@ function readStoredRank(): Record<string, number> | null {
 }
 
 export function useSalesRank(enabled: boolean): Readonly<Record<string, number>> | null {
-  const [sold, setSold] = useState<Record<string, number> | null>(() =>
-    enabled ? readStoredRank() : null,
-  );
+  // The last ranking saved on this till, read once, so the menu opens sorted.
+  const [sold, setSold] = useState<Record<string, number> | null>(readStoredRank);
 
   useEffect(() => {
     if (!enabled) return;
     let cancelled = false;
-    setSold((current) => current ?? readStoredRank());
     const load = () => {
       api
         .get('/products/sales-rank')
@@ -52,5 +50,5 @@ export function useSalesRank(enabled: boolean): Readonly<Record<string, number>>
     };
   }, [enabled]);
 
-  return sold;
+  return enabled ? sold : null;
 }
