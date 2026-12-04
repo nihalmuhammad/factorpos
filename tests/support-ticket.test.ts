@@ -105,6 +105,17 @@ async function main() {
         payload.diagnostics.app_version.length > 0,
       'diagnostics embed the app version',
     );
+    assert(
+      payload.diagnostics.google_drive &&
+        typeof payload.diagnostics.google_drive.configured === 'boolean' &&
+        'last_error' in payload.diagnostics.google_drive &&
+        'last_failure' in payload.diagnostics.google_drive,
+      'diagnostics carry the Google Drive status, so a Drive ticket says why it failed',
+    );
+    assert(
+      !('account_email' in payload.diagnostics.google_drive),
+      'Drive diagnostics leave out the connected account email',
+    );
 
     console.log('\n2. A known operation failure is linked through a validated support context');
     const operationId = require('crypto').randomUUID();

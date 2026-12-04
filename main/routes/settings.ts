@@ -21,6 +21,7 @@ import {
   DRIVE_RESTORE_CONFIRMATION,
   getGoogleDriveErrorCode,
   googleDrive,
+  noteDriveFailure,
 } from '../services/google-drive';
 import {
   requireAnyPermission,
@@ -1444,7 +1445,11 @@ router.post(
 
 // Google Drive endpoints return only redacted status or an allowlisted error code.
 function googleDriveErrorResponse(res: Response, error: unknown): Response {
-  const code = getGoogleDriveErrorCode(error);
+  const code = noteDriveFailure(
+    String(res.req?.path || 'request').replace(/^\/google-drive\/?/, '') || 'status',
+    error,
+    getGoogleDriveErrorCode(error),
+  );
   let status = 502;
   if (code === 'menu_pdf_too_large') status = 413;
   else if (code === 'menu_not_published') status = 404;
