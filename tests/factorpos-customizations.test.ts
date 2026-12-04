@@ -352,7 +352,14 @@ test('best sellers: most sold in 30 days first, ties keep the saved order', () =
       products_route.indexOf("router.get('/:id'"),
     'the sales-rank route is matched before /:id',
   );
-  assert.match(read('main/routes/settings.ts'), /kotTill \? 'best_sellers' : 'saved'/);
+  assert.match(
+    read('main/routes/settings.ts'),
+    /kotTillLayoutOn\(currentEdition\(\), settings\[KOT_TILL_LAYOUT_SETTING\]\)\s*\? 'best_sellers'\s*: 'saved'/,
+  );
+  const { kotTillLayoutOn } = require('../shared/edition');
+  assert.equal(kotTillLayoutOn('kot', undefined), true, 'on by default on a KOT till');
+  assert.equal(kotTillLayoutOn('kot', 'off'), false, 'the owner can turn it off');
+  assert.equal(kotTillLayoutOn('zatca', 'on'), false, 'never on a ZATCA till');
 });
 
 test('KOT till: order type stays after a sale; Express is takeaway paid now', () => {
