@@ -5,6 +5,7 @@ import { rateLimit } from '../middleware/security';
 import { requirePermission } from '../services/authorization';
 import { asyncHandler } from '../middleware/async-handler';
 import { cloudSync } from '../services/cloud-sync';
+import { googleDrive } from '../services/google-drive';
 import { factorposTicketRelay } from '../services/factorpos-ticket-relay';
 import { getDatabase } from '../db';
 import { getHttpRequestSignal } from '../shutdown';
@@ -118,6 +119,13 @@ export function buildSystemDiagnostics(req: Request, category: string) {
         pending_events: status.outbox_pending,
         failed_events: status.outbox_failed,
       };
+    })(),
+    google_drive: (() => {
+      try {
+        return googleDrive.ticketDiagnostics();
+      } catch {
+        return null;
+      }
     })(),
     submitted_by_role: profile.submitted_by_role,
   };

@@ -1333,6 +1333,12 @@ async function main(): Promise<void> {
     'duplicate upload is surfaced as a conflict',
   );
   assert.equal(
+    gd.getLastDriveFailure()?.operation,
+    'manual backup',
+    'a failed backup is remembered for support tickets even though it returns a status',
+  );
+  assert.equal(gd.getLastDriveFailure()?.code, 'duplicate_upload');
+  assert.equal(
     gd.googleDrive.getJob('duplicate-job')?.state,
     'failed',
     'duplicate upload pauses the persisted job',
@@ -2221,6 +2227,162 @@ async function main(): Promise<void> {
   encryptionAvailable = true;
   console.log(
     '   ✓ getStatus() surfaces secure_storage_available for the "can\'t store tokens safely" UI state',
+  );
+
+  // ── Drive failures reach the log and support tickets ───────────────
+  const warnings: string[] = [];
+  const originalWarn = console.warn;
+  console.warn = (...args: unknown[]) => {
+    warnings.push(args.map(String).join(' '));
+  };
+  try {
+    gd.resetLastDriveFailureForTests();
+    const providerError = Object.assign(
+      new Error(
+        'Request failed: token ya29.a0AfH6SMBexampletoken https://oauth2.googleapis.com/token?code=abc ' +
+          'x'.repeat(45),
+      ),
+      { response: { status: 403, data: { error: 'access_denied' } } },
+    );
+    const code = gd.noteDriveFailure('connect', providerError);
+    assert.equal(code, 'permission_denied', 'noteDriveFailure returns the classified code');
+    assert.equal(warnings.length, 1, 'one log line per failure');
+    assert.match(warnings[0], /^\[Google Drive\] connect failed: permission_denied \(HTTP 403\)/);
+    assert.ok(!warnings[0].includes('ya29.a0AfH6'), 'access tokens never reach the log line');
+    assert.ok(!warnings[0].includes('code=abc'), 'query strings never reach the log line');
+    assert.ok(!warnings[0].includes('x'.repeat(45)), 'long token-shaped strings are cut');
+
+    warnings.length = 0;
+    gd.noteDriveFailure('backup', Object.assign(new Error('stopped'), { name: 'AbortError' }));
+    assert.equal(warnings.length, 0, 'a cancelled operation is not logged as a failure');
+    assert.equal(
+      gd.getLastDriveFailure()?.operation,
+      'connect',
+      'cancellation keeps the last real failure',
+    );
+
+    const diagnostics = gd.googleDrive.ticketDiagnostics();
+    assert.equal(diagnostics.configured, true);
+    assert.equal(diagnostics.last_failure?.code, 'permission_denied');
+    assert.equal(diagnostics.last_failure?.http_status, 403);
+    assert.ok(
+      !JSON.stringify(diagnostics).includes('@'),
+      'ticket diagnostics carry no account email',
+    );
+    assert.ok(!('account_email' in diagnostics), 'ticket diagnostics leave out the account email');
+  } finally {
+    console.warn = originalWarn;
+  }
+  console.log('   ✓ Drive failures write one redacted log line and reach ticket diagnostics');
+
+  // ── backup upload: no whole-upload time limit, only a stall check ───
+  {
+    const service = gd.googleDrive as any;
+    const uploadPath = path.join(testDir, 'stall-test.db');
+    fs.writeFileSync(uploadPath, Buffer.alloc(1024));
+    const snapshot = {
+      path: uploadPath,
+      fileName: 'stall-test.db',
+      sha256: 'b'.repeat(64),
+      byteCount: 1024,
+      schemaVersion: 1,
+      appVersion: 'test',
+      backupCreatedAt: new Date().toISOString(),
+    };
+    const pendingUpload = {
+      run_id: 'stall-run',
+      kind: 'manual',
+      destination_folder_id: 'folder-a',
+      attempt_count: 1,
+    };
+    const originalFind = service.findMatchingUploads;
+    service.findMatchingUploads = async () => [];
+    gd.setDriveUploadStallMsForTests(150);
+    const abortedLikeGaxios = () => new Error('The operation was aborted.');
+    try {
+      // Slow but moving: runs well past the stall time in total, with progress in between.
+      let slowCalls = 0;
+      const slowClient = {
+        files: {
+          create: (_params: unknown, options: any) =>
+            new Promise((resolve, reject) => {
+              slowCalls += 1;
+              let ticks = 0;
+              const timer = setInterval(() => {
+                ticks += 1;
+                options.onUploadProgress({ bytesRead: ticks * 100 });
+                if (ticks === 8) {
+                  clearInterval(timer);
+                  resolve({ data: { id: 'uploaded-file-id' } });
+                }
+              }, 80);
+              options.signal.addEventListener('abort', () => {
+                clearInterval(timer);
+                reject(abortedLikeGaxios());
+              });
+            }),
+        },
+      };
+      const uploaded = await service.uploadSnapshot(
+        slowClient,
+        snapshot,
+        pendingUpload,
+        new AbortController().signal,
+      );
+      assert.equal(uploaded.id, 'uploaded-file-id', 'a slow upload that keeps moving completes');
+      assert.equal(slowCalls, 1, 'a moving upload is not cut off and retried');
+
+      // Stalled: no bytes move, so the upload stops and is reported as a retryable connection problem.
+      let stalledCalls = 0;
+      const stalledClient = {
+        files: {
+          create: (_params: unknown, options: any) =>
+            new Promise((_resolve, reject) => {
+              stalledCalls += 1;
+              options.signal.addEventListener('abort', () => reject(abortedLikeGaxios()));
+            }),
+        },
+      };
+      await assert.rejects(
+        service.uploadSnapshot(
+          stalledClient,
+          snapshot,
+          pendingUpload,
+          new AbortController().signal,
+        ),
+        (error: any) => {
+          assert.equal(error.code, 'offline', 'a stalled upload is offline, not unknown');
+          assert.equal(error.retryable, true, 'a stalled upload is retried later');
+          return true;
+        },
+      );
+      assert.equal(stalledCalls, 3, 'a stalled upload is tried three times before giving up');
+
+      // Cancelled by the caller: stays a cancellation, never turned into "offline".
+      const cancel = new AbortController();
+      const cancelledClient = {
+        files: {
+          create: (_params: unknown, options: any) =>
+            new Promise((_resolve, reject) => {
+              options.signal.addEventListener('abort', () =>
+                reject(Object.assign(new Error('aborted'), { name: 'AbortError' })),
+              );
+              setTimeout(() => cancel.abort(), 20);
+            }),
+        },
+      };
+      await assert.rejects(
+        service.uploadSnapshot(cancelledClient, snapshot, pendingUpload, cancel.signal),
+        (error: any) => error.code !== 'offline',
+        'a caller cancellation is not reported as a connection problem',
+      );
+    } finally {
+      gd.setDriveUploadStallMsForTests(null);
+      service.findMatchingUploads = originalFind;
+    }
+  }
+  console.log(
+    '   ✓ backup upload has no whole-upload time limit; a stalled upload retries as offline',
   );
 }
 

@@ -326,6 +326,15 @@ show, but connecting fails with "FloCafe cloud is disabled".
 - Email Error Log was removed (2026-12-02): Submit Ticket carries the sanitized log, so
   there is no second, unaddressed route for logs to leave the till.
 - Support-ticket subjects say FactorPOS (`frontend/src/lib/operation-failure.ts`).
+- Google Drive failures write one line to the app log (`noteDriveFailure` in
+  `main/services/google-drive.ts`: code, HTTP status, provider text with tokens cut),
+  and every ticket's diagnostics carry a `google_drive` block (last error, last attempt,
+  last failure; never the account email). Before this a "Drive failed" ticket had no
+  reason in it, because Drive kept only a code in settings.
+- Google Drive backup uploads have no time limit as a whole (FloCafe gave the whole upload
+  30 seconds, which cut off any real database on a shop connection and showed "unknown").
+  An upload stops only after `DRIVE_UPLOAD_STALL_MS` (2 minutes) with no bytes sent, and a
+  stalled upload is reported as `offline`, so it is retried instead of left as "unknown".
 - Submit Ticket goes to the owner's Google Apps Script web app, which emails the
   address in its `NOTIFY_EMAIL` script property (never in this repository) and logs
   the ticket in a Sheet and Drive
