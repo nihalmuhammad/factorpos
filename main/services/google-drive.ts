@@ -57,6 +57,12 @@ const WEEK_MS = 7 * DAY_MS;
 const SCHEDULE_CHECK_INTERVAL_MS = 60 * 60_000;
 const LOOPBACK_TIMEOUT_MS = 5 * 60_000;
 const DRIVE_REQUEST_TIMEOUT_MS = 30_000;
+// A backup upload stops only after this long with no bytes sent (see uploadSnapshot).
+export const DRIVE_UPLOAD_STALL_MS = 120_000;
+let driveUploadStallMs = DRIVE_UPLOAD_STALL_MS;
+export function setDriveUploadStallMsForTests(ms: number | null): void {
+  driveUploadStallMs = ms ?? DRIVE_UPLOAD_STALL_MS;
+}
 const GOOGLE_DRIVE_SNAPSHOT_TIMEOUT_MS = 30 * 60_000;
 const STAGING_CLEANUP_RETRY_MS = 50;
 const BACKUP_RETRY_BASE_MS = 5 * 60_000;
@@ -446,6 +452,60 @@ export function getGoogleDriveErrorCode(error: unknown): DriveErrorCode {
   )
     return 'offline';
   return 'unknown';
+}
+
+export type DriveFailureNote = {
+  operation: string;
+  code: DriveErrorCode;
+  http_status: number | null;
+  at: string;
+};
+
+let lastDriveFailure: DriveFailureNote | null = null;
+
+const DRIVE_DETAIL_MAX_CHARS = 200;
+
+/** The provider's own words, when they add something to the code. Token-shaped strings are cut. */
+function driveFailureDetail(error: unknown, code: DriveErrorCode): string {
+  const message = (error as { message?: unknown } | null)?.message;
+  if (typeof message !== 'string' || !message.trim()) return '';
+  if (message === SAFE_ERROR_MESSAGES[code]) return '';
+  return message
+    .replace(/\b(ya29|1\/\/)[\w./-]+/g, '[redacted]')
+    .replace(/[A-Za-z0-9_-]{40,}/g, '[redacted]')
+    .replace(/\?[^\s]*/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, DRIVE_DETAIL_MAX_CHARS);
+}
+
+/**
+ * Drive failures are kept in settings only as a code, so a support ticket's log said nothing about
+ * them. This writes one line per failure to the app log and remembers the latest one for tickets.
+ */
+export function noteDriveFailure(
+  operation: string,
+  error: unknown,
+  code: DriveErrorCode = getGoogleDriveErrorCode(error),
+): DriveErrorCode {
+  if (code === 'cancelled') return code;
+  const status = providerStatus(error);
+  const detail = driveFailureDetail(error, code);
+  console.warn(
+    `[Google Drive] ${operation} failed: ${code}${status !== null ? ` (HTTP ${status})` : ''}${
+      detail ? ` - ${detail}` : ''
+    }`,
+  );
+  lastDriveFailure = { operation, code, http_status: status, at: new Date().toISOString() };
+  return code;
+}
+
+export function getLastDriveFailure(): DriveFailureNote | null {
+  return lastDriveFailure;
+}
+
+export function resetLastDriveFailureForTests(): void {
+  lastDriveFailure = null;
 }
 
 function classifyDriveError(error: unknown): DriveError {
@@ -1304,6 +1364,27 @@ class GoogleDriveService {
     try {
       await this.backupNow(undefined, 'automatic');
     } catch {}
+  }
+
+  /**
+   * What a support ticket needs to explain a Drive problem. Reads settings only: no token file,
+   * no marker write, and no account email.
+   */
+  ticketDiagnostics() {
+    const settings = this.readSettings();
+    return {
+      configured: isGoogleDriveConfigured(),
+      account_linked: Boolean(settings.google_drive_account_subject),
+      frequency: settings.google_drive_frequency === 'weekly' ? 'weekly' : 'daily',
+      last_backup_status: settings.google_drive_last_backup_status || null,
+      last_error: settings.google_drive_last_error_code || null,
+      last_attempt_at: settings.google_drive_last_attempt_at || null,
+      last_success_at: settings.google_drive_last_success_at || null,
+      next_retry_at: settings.google_drive_next_retry_at || null,
+      retention_status: settings.google_drive_retention_status || null,
+      revoke_status: settings.google_drive_revoke_status || null,
+      last_failure: getLastDriveFailure(),
+    };
   }
 
   getStatus(): GoogleDriveStatus {
@@ -2693,6 +2774,7 @@ class GoogleDriveService {
           retentionPending = true;
           this.scheduleRetentionRetry();
         } else {
+          noteDriveFailure('backup retention', error, classified.code);
           upsertSettings({
             google_drive_retention_status: 'error',
             google_drive_retention_retry_count: '',
@@ -2718,6 +2800,8 @@ class GoogleDriveService {
       const classified = missingDestination
         ? createDriveError('destination_required')
         : classifyDriveError(error);
+      // Backup failures return a status instead of throwing, so the route never sees them.
+      if (!this.stopping) noteDriveFailure(`${kind} backup`, error, classified.code);
       if (classified.code === 'cancelled' && this.stopping)
         throw createDriveShutdownError('Google Drive backup');
       pending = parsePending(this.readSettings().google_drive_pending_upload);
@@ -2895,7 +2979,20 @@ class GoogleDriveService {
     let lastError: unknown = null;
     for (let attempt = 0; attempt < 3; attempt += 1) {
       this.throwIfStopping(signal);
+      // A whole-database upload on a shop connection takes minutes, so there is no time limit on
+      // the upload as a whole: it stops only when no bytes have moved for DRIVE_UPLOAD_STALL_MS.
+      const stall = new AbortController();
+      let stalled = false;
+      let stallTimer: NodeJS.Timeout | undefined;
+      const armStallTimer = () => {
+        if (stallTimer) clearTimeout(stallTimer);
+        stallTimer = setTimeout(() => {
+          stalled = true;
+          stall.abort();
+        }, driveUploadStallMs);
+      };
       try {
+        armStallTimer();
         const stream = fs.createReadStream(snapshot.path, { flags: 'r' });
         const remoteFileName = this.resolveRemoteFileName(snapshot, pending.kind);
         const response = await driveClient.files.create(
@@ -2911,9 +3008,9 @@ class GoogleDriveService {
           },
           {
             resumable: true,
-            signal: requestSignal(signal, DRIVE_REQUEST_TIMEOUT_MS),
-            timeout: DRIVE_REQUEST_TIMEOUT_MS,
+            signal: AbortSignal.any([signal, stall.signal]),
             onUploadProgress: (event: { bytesRead?: number }) => {
+              armStallTimer();
               if (jobId) {
                 const job = parseJob(this.readSettings().google_drive_job);
                 if (job?.id === jobId)
@@ -2928,6 +3025,7 @@ class GoogleDriveService {
             },
           } as never,
         );
+        if (stallTimer) clearTimeout(stallTimer);
         const id = String((response.data as { id?: string }).id || '');
         if (safeId(id)) return { id };
         const reconciled = await this.findMatchingUploads(
@@ -2940,7 +3038,11 @@ class GoogleDriveService {
         if (reconciled.length === 1 && this.remoteMatchesSnapshot(reconciled[0], snapshot, pending))
           return { id: String(reconciled[0].id) };
         throw createDriveError('upload_failed', true);
-      } catch (error) {
+      } catch (caught) {
+        if (stallTimer) clearTimeout(stallTimer);
+        // A stalled upload is a connection problem to retry, not "unknown": the library reports
+        // it only as "The operation was aborted." with no status or network code.
+        const error = stalled && !signal.aborted ? createDriveError('offline', true) : caught;
         lastError = error;
         const reconciled = await this.findMatchingUploads(
           driveClient,
