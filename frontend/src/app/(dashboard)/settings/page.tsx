@@ -1812,6 +1812,7 @@ export default function SettingsPage() {
     printMethod: printMethod as 'escpos' | 'browser',
     autoPrintKot: posSettings.autoPrintKot,
     autoPrintBill: posSettings.autoPrintBill,
+    autoPrintDeliverySlip: posSettings.autoPrintDeliverySlip,
     whatsappShareEnabled: posSettings.whatsappShareEnabled,
     printerUseUnicode: posSettings.printerUseUnicode,
     printerArabicShaping: posSettings.printerArabicShaping,
@@ -1954,6 +1955,7 @@ export default function SettingsPage() {
       setPrintMethod(formSnapshot.printMethod);
       posSettings.setAutoPrintKot(formSnapshot.autoPrintKot);
       posSettings.setAutoPrintBill(formSnapshot.autoPrintBill);
+      posSettings.setAutoPrintDeliverySlip(formSnapshot.autoPrintDeliverySlip);
       posSettings.setWhatsappShareEnabled(formSnapshot.whatsappShareEnabled);
       posSettings.setPrinterUseUnicode(formSnapshot.printerUseUnicode);
       posSettings.setPrinterArabicShaping(formSnapshot.printerArabicShaping);

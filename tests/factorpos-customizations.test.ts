@@ -850,3 +850,59 @@ function findKey(json: string, key: string): unknown {
   };
   return search(JSON.parse(json));
 }
+
+test('delivery: picking a customer fills their saved address, never over a typed one', () => {
+  const { useCartStore, withSavedAddress } = require('../frontend/src/store/cart');
+  const saved = { id: 'c1', name: 'Ahmed', phone: '055', address: 'Saved street 1' };
+  const cart = () => useCartStore.getState();
+  cart().setKeepOrderType(false);
+  cart().clearCart();
+
+  cart().setOrderType('delivery');
+  cart().setCustomer(saved);
+  assert.equal(cart().deliveryAddress, 'Saved street 1', 'empty box takes the saved address');
+
+  cart().setDeliveryAddress('Office today');
+  cart().setCustomer({ ...saved, address: 'Another saved' });
+  assert.equal(cart().deliveryAddress, 'Office today', 'a typed address is kept');
+
+  cart().clearCart();
+  cart().setCustomer(saved);
+  assert.equal(cart().deliveryAddress, '', 'dine-in carries no address');
+  cart().setOrderType('delivery');
+  assert.equal(cart().deliveryAddress, 'Saved street 1', 'switching to Delivery fills it too');
+  cart().clearCart();
+
+  assert.equal(withSavedAddress('', { address: '  ' }), '', 'a blank saved address is ignored');
+  assert.equal(withSavedAddress('', null), '');
+  assert.equal(withSavedAddress('typed', { address: 'saved' }), 'typed');
+  assert.match(
+    read('main/routes/orders.ts'),
+    /rememberFirstDeliveryAddress\(db, orderCustomerId, deliveryAddress\)/,
+    'the first typed delivery address is saved on the customer',
+  );
+});
+
+test('Auto-print delivery slip is a per-till setting, off by default', () => {
+  assert.match(read('frontend/src/store/pos-settings.ts'), /autoPrintDeliverySlip: false,/);
+  assert.match(
+    read('frontend/src/components/settings/PrintersSettingsTab.tsx'),
+    /markHydrationTouched\('autoPrintDeliverySlip'\)/,
+  );
+  assert.match(
+    read('frontend/src/app/(dashboard)/settings/page.tsx'),
+    /posSettings\.setAutoPrintDeliverySlip\(formSnapshot\.autoPrintDeliverySlip\)/,
+  );
+  const page = read('frontend/src/app/(dashboard)/pos/page.tsx');
+  assert.match(page, /if \(!autoPrintDeliverySlip \|\| order\.type !== 'delivery'\) return;/);
+  assert.equal(
+    (page.match(/await printDeliverySlipIfEnabled\(order, originContext\);/g) || []).length,
+    2,
+    'pay-first tills print it after the bill (background and waited prints)',
+  );
+  assert.match(
+    page,
+    /await printKotIfEnabled\(orderForKot, originContext\);\s*if \(!isSessionCurrent\(\)\) return;\s*await printDeliverySlipIfEnabled\(orderForKot, originContext\);/,
+    'pay-later tills print it when the order is placed',
+  );
+});

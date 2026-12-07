@@ -539,6 +539,8 @@ export const SETTINGS_SEARCH_CATALOG: readonly SettingsSearchEntry[] = [
       'autoPrintKotHint',
       'autoPrintBill',
       'autoPrintBillHint',
+      'autoPrintDeliverySlip',
+      'autoPrintDeliverySlipHint',
       'printKotOnPlace',
       'printBillOnPayment',
     ],

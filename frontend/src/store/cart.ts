@@ -95,6 +95,15 @@ interface CartState {
   itemCount: () => number;
 }
 
+/**
+ * FactorPOS: a delivery order starts from the customer's saved address. A typed
+ * address always wins, so picking a customer never overwrites what staff wrote.
+ */
+export function withSavedAddress(typed: string, customer: Customer | null | undefined): string {
+  if (typed.trim()) return typed;
+  return customer?.address?.trim() || typed;
+}
+
 export const useCartStore = create<CartState>((set, get) => ({
   items: [],
   orderType: 'dine_in',
@@ -347,7 +356,8 @@ export const useCartStore = create<CartState>((set, get) => ({
     set((state) => ({
       orderType: type,
       express: false,
-      deliveryAddress: type !== 'delivery' ? '' : state.deliveryAddress,
+      deliveryAddress:
+        type !== 'delivery' ? '' : withSavedAddress(state.deliveryAddress, state.customer),
       expectedPaymentMethod: type !== 'delivery' ? '' : state.expectedPaymentMethod,
       expectedPaymentMethodId: type !== 'delivery' ? null : state.expectedPaymentMethodId,
       deliveryNote: type !== 'delivery' ? '' : state.deliveryNote,
@@ -363,11 +373,15 @@ export const useCartStore = create<CartState>((set, get) => ({
   setTableId: (id) => set({ tableId: id, heldOrderId: null }),
   setCustomerId: (id) => set({ customerId: id, customerSource: id == null ? null : 'explicit' }),
   setCustomer: (customer) =>
-    set({
+    set((state) => ({
       customer,
       customerId: customer?.id ?? null,
       customerSource: customer ? 'explicit' : null,
-    }),
+      deliveryAddress:
+        state.orderType === 'delivery'
+          ? withSavedAddress(state.deliveryAddress, customer)
+          : state.deliveryAddress,
+    })),
   setReservationCustomer: (customer) =>
     set({
       customer,

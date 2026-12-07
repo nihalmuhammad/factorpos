@@ -494,3 +494,126 @@ test('classic and compact bills never look up or print ZATCA signing data', () =
     assert.ok(!text.includes('SIMULATION'), 'no simulation banner on other formats');
   }
 });
+
+// ── FactorPOS: order type and delivery details (printed text only) ─────────────
+const { saudiOrderTypeLabel, saudiDeliveryDetails } = require('../shared/print/saudi-order-type');
+
+function deliveryOrder(extra: Record<string, unknown> = {}): any {
+  return {
+    ...order(),
+    type: 'delivery',
+    table: null,
+    delivery_address: 'Al Khalidiyah, near Al Rajhi Bank',
+    customer: { name: 'Ahmed', phone: '0550000001', country_code: '+966', address: 'Old saved' },
+    ...extra,
+  };
+}
+
+test('the invoice names the order type in bold, in English and Arabic', () => {
+  const text = escPosToText(formatReceipt(order(), bill(), business(), 'saudi', 48));
+  assert.ok(text.includes('Dine in'), 'dine-in bills say so');
+  const { lines } = renderSaudiReceiptLines(
+    { ...order(), type: 'takeaway', table: null },
+    bill(),
+    business(),
+    { columns: 48, isReprint: false, useUnicode: true, arabicShaping: true, cutMode: 'full' },
+  );
+  const typeLine = lines.find((line: string) => line.includes('Takeaway'));
+  assert.ok(typeLine, 'takeaway line printed');
+  assert.ok(typeLine.includes('سفري'), 'with the Arabic word where Arabic prints');
+  assert.ok(typeLine.includes('{BOLD}') && typeLine.includes('{DOUBLE_HEIGHT}'), 'in bold');
+  const orderNoIndex = lines.findIndex((line: string) => line.includes('Order No:'));
+  assert.equal(lines.indexOf(typeLine), orderNoIndex + 1, 'right under Order No');
+
+  const plain = renderSaudiReceiptLines({ ...order(), type: 'delivery' }, bill(), business(), {
+    columns: 48,
+    isReprint: false,
+    useUnicode: false,
+    arabicShaping: false,
+    cutMode: 'full',
+  }).lines.find((line: string) => line.includes('Delivery'));
+  assert.ok(plain && !plain.includes('توصيل'), 'English only where Arabic cannot print');
+
+  assert.deepEqual(saudiOrderTypeLabel('dine_in'), { en: 'Dine in', ar: 'محلي' });
+  assert.deepEqual(saudiOrderTypeLabel('delivery'), { en: 'Delivery', ar: 'توصيل' });
+  assert.equal(saudiOrderTypeLabel('something-else'), null);
+});
+
+test('a delivery invoice prints who and where it goes, in bold', () => {
+  const { lines } = renderSaudiReceiptLines(
+    deliveryOrder(),
+    bill(),
+    business({ customer_name: 'Ahmed', customer_phone: '+966 0550000001' }),
+    { columns: 48, isReprint: false, useUnicode: true, arabicShaping: true, cutMode: 'full' },
+  );
+  const text = lines.join('\n');
+  assert.ok(text.includes('DELIVER TO'), 'block heading');
+  assert.ok(text.includes('{BOLD}Customer: Ahmed{/BOLD}'));
+  assert.ok(text.includes('{BOLD}Phone: +966 0550000001{/BOLD}'), 'full number for the driver');
+  assert.ok(
+    text.includes('{BOLD}Address: Al Khalidiyah, near Al Rajhi Bank{/BOLD}'),
+    "the order's own address wins over the saved one",
+  );
+
+  const hidden = renderSaudiReceiptLines(
+    deliveryOrder(),
+    bill(),
+    business({ customer_name: 'Ahmed', customer_phone: '+966 05', show_customer_phone: false }),
+    { columns: 48, isReprint: false, useUnicode: true, arabicShaping: true, cutMode: 'full' },
+  ).lines.join('\n');
+  assert.ok(!hidden.includes('Phone:'), 'the phone setting is respected');
+
+  const dineIn = renderSaudiReceiptLines(
+    order(),
+    bill(),
+    business({ customer_name: 'Ahmed', customer_phone: '+966 05' }),
+    { columns: 48, isReprint: false, useUnicode: true, arabicShaping: true, cutMode: 'full' },
+  ).lines.join('\n');
+  assert.ok(!dineIn.includes('DELIVER TO') && !dineIn.includes('Phone:'), 'dine-in unchanged');
+  assert.ok(dineIn.includes('Customer:'), 'dine-in keeps its customer line');
+});
+
+test('delivery details fall back to the saved address and skip empty blocks', () => {
+  assert.deepEqual(
+    saudiDeliveryDetails(deliveryOrder({ delivery_address: '' }), { name: 'A', phone: '' }),
+    { name: 'A', phone: '', address: 'Old saved' },
+  );
+  assert.equal(
+    saudiDeliveryDetails(deliveryOrder({ delivery_address: '', customer: null }), {}),
+    null,
+  );
+  assert.equal(saudiDeliveryDetails(order(), { name: 'A' }), null);
+});
+
+test('browser invoice shows the order type and the delivery block', () => {
+  const html: string = generateSaudiBillHtml(
+    {
+      ...bill(),
+      payment_details: [{ method: 'cash', amount: 400, timestamp: '' }],
+      order: deliveryOrder(),
+    },
+    {
+      paperSize: 'thermal80',
+      businessName: 'nihal cafe',
+      vatNumber: '300000000000003',
+      timezone: 'Asia/Riyadh',
+      qrDataUrl: null,
+    },
+  );
+  assert.ok(html.includes('data-testid="saudi-order-type"'));
+  assert.ok(html.includes('Delivery / <span dir="rtl">توصيل</span>'));
+  assert.ok(html.includes('data-testid="saudi-deliver-to"'));
+  assert.ok(html.includes('Ahmed'));
+  assert.ok(html.includes('+966 0550000001'));
+  assert.ok(html.includes('Al Khalidiyah, near Al Rajhi Bank'));
+
+  const noPhone: string = generateSaudiBillHtml(
+    { ...bill(), payment_details: [], order: deliveryOrder() },
+    {
+      qrDataUrl: null,
+      showCustomerPhone: false,
+      deliveryShowCustomerPhoneAlways: false,
+    },
+  );
+  assert.ok(!noPhone.includes('0550000001'), 'phone hidden when both phone settings are off');
+});

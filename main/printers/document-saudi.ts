@@ -30,6 +30,7 @@ import { displayCellWidth, padToDisplayCells } from '../../shared/print/width';
 import { getLogoRasterBands } from '../../shared/print/image-raster';
 import type { PrintWarning } from '../../shared/print';
 import { isExcludedFromBillReceipt } from '../../shared/order-item-status';
+import { saudiDeliveryDetails, saudiOrderTypeLabel } from '../../shared/print/saudi-order-type';
 import {
   buildEscPos,
   formatVariantItemHeading,
@@ -106,7 +107,10 @@ function parsePayments(raw: unknown): Array<{ method: string; amount: number }> 
     .filter(
       (entry): entry is Record<string, unknown> => Boolean(entry) && typeof entry === 'object',
     )
-    .map((entry) => ({ method: String(entry.method ?? ''), amount: halalas(entry.amount) }));
+    .map((entry) => ({
+      method: String(entry.method ?? ''),
+      amount: halalas(entry.amount),
+    }));
 }
 
 /** dd/mm/yyyy HH:mm:ss in the shop's time zone, Latin digits. */
@@ -326,10 +330,36 @@ export function renderSaudiReceiptLines(
   if (issueDate) lines.push(normalize(row('Date:', issueDate, cols)));
   if (order?.order_number)
     lines.push(normalize(row('Order No:', String(order.order_number), cols)));
+  const orderType = saudiOrderTypeLabel(order?.type);
+  if (orderType) {
+    // English only where the printer cannot print the Arabic word.
+    center(canPrintArabic ? `${orderType.en} / ${orderType.ar}` : orderType.en, [
+      'BOLD',
+      'DOUBLE_HEIGHT',
+    ]);
+  }
   if (business?.show_table_number !== false && order?.table?.name)
     lines.push(normalize(row('Table:', String(order.table.name), cols)));
-  if (business?.show_customer_name !== false && business?.customer_name)
+  const delivery = saudiDeliveryDetails(order, {
+    name: business?.show_customer_name !== false ? business?.customer_name : '',
+    phone: business?.show_customer_phone !== false ? business?.customer_phone : '',
+  });
+  if (delivery) {
+    // FactorPOS: a delivery invoice carries the drop-off details in bold, so it can
+    // go with the food instead of a separate slip. Printed text only, not sent to ZATCA.
+    lines.push(dash);
+    center(canPrintArabic ? 'DELIVER TO / التوصيل إلى' : 'DELIVER TO', ['BOLD']);
+    const boldLines = (text: string) => {
+      for (const part of wrapText(text, cols))
+        pushArabicAware(`{BOLD}${normalize(part)}{/BOLD}`, part, false);
+    };
+    if (delivery.name) boldLines(`Customer: ${delivery.name}`);
+    if (delivery.phone) boldLines(`Phone: ${delivery.phone}`);
+    if (delivery.address)
+      for (const part of delivery.address.split(/\r?\n/)) boldLines(`Address: ${part}`);
+  } else if (business?.show_customer_name !== false && business?.customer_name) {
     lines.push(normalize(row('Customer:', String(business.customer_name), cols)));
+  }
   lines.push(dash);
 
   // Item rows: name | qty | total (and unit price on 40+ columns). Prices include VAT.

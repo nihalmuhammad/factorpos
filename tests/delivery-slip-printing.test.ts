@@ -915,12 +915,18 @@ test('delivery slip: an order-recorded address reaches the slip, and an order wi
 
   // And the browser print path, which resolves its contact in the renderer,
   // follows the same order-then-customer precedence.
+  // FactorPOS: Orders and the POS auto-print share one contact helper.
   const handler = fs.readFileSync(
     path.join(__dirname, '../frontend/src/app/(dashboard)/orders/page.tsx'),
     'utf8',
   );
+  assert.match(handler, /printDeliverySlip\(order, deliverySlipContactFor\(order\)\)/);
+  const contactHelper = fs.readFileSync(
+    path.join(__dirname, '../frontend/src/lib/delivery-slip-contact.ts'),
+    'utf8',
+  );
   assert.match(
-    handler,
+    contactHelper,
     /address: order\.delivery_address \|\| customer\?\.address \|\| ''/,
     'the slip action prefers the order-recorded address and falls back to the customer record',
   );
