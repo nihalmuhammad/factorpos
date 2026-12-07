@@ -458,6 +458,7 @@ export default function SettingsPage() {
   const tCommon = useTranslations('common');
   const tRestore = useTranslations('restore');
   const tUpdate = useTranslations('update');
+  const tAuth = useTranslations('auth');
   const tWhatsappSettings = useTranslations('whatsapp.settings');
   const tCustomerDisplay = useTranslations('customerDisplay');
   const tTax = useTranslations('tax');
@@ -1142,6 +1143,19 @@ export default function SettingsPage() {
     }
   };
 
+  // FactorPOS: say why a backup was refused (wrong Master PIN, too many tries, no PIN)
+  // instead of a bare "Backup failed".
+  const backupFailureMessage = (error: unknown): string => {
+    const response = axios.isAxiosError(error) ? error.response : undefined;
+    const serverError = typeof response?.data?.error === 'string' ? response.data.error : '';
+    if (response?.status === 429) return tAuth('recoverRateLimited');
+    if (response?.status === 403 && serverError === 'Invalid Master PIN')
+      return tAuth('recoverWrongPin');
+    if (response?.status === 409) return t('masterPinRequiredForBackup');
+    if (serverError && serverError !== 'Backup failed') return serverError;
+    return t('backupFailedGeneric');
+  };
+
   const handlePinGateSubmit = async (
     pin: string,
     currentPin?: string,
@@ -1171,8 +1185,8 @@ export default function SettingsPage() {
         setPinGate(null);
         fetchBackups();
         return { success: true };
-      } catch {
-        return { success: false, error: t('backupFailedGeneric') };
+      } catch (error) {
+        return { success: false, error: backupFailureMessage(error) };
       }
     }
 
@@ -1311,8 +1325,8 @@ export default function SettingsPage() {
       try {
         const response = await api.post('/db/backup', {});
         toast.success(`${t('backupCreated')} ${response.data.path}`, { duration: 5000 });
-      } catch {
-        toast.error(t('backupFailed'));
+      } catch (error) {
+        toast.error(backupFailureMessage(error));
       }
       return;
     }
