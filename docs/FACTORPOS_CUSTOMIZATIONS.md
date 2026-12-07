@@ -219,6 +219,34 @@ show, but connecting fails with "FloCafe cloud is disabled".
   as SAR, other Arabic lines are left out, and a bill whose item rows contain
   Arabic is refused, as on a text-only printer. Off by default; meant to be
   tried on a till before use.
+- **Order type on the Saudi invoice**: a bold, double-height line under Order No:
+  Dine in / محلي, Takeaway / سفري, Delivery / توصيل (Online / أونلاين). English
+  only where the printer cannot print Arabic. Thermal (`main/printers/document-saudi.ts`)
+  and browser (`frontend/src/lib/printer/saudi-web-print.ts`) both use
+  `shared/print/saudi-order-type.ts`.
+- **Delivery block on the Saudi invoice**: a delivery order's invoice prints
+  "DELIVER TO / التوصيل إلى" with the customer's name, phone and address in bold,
+  so the invoice can go with the food. The order's address wins over the saved
+  one; the name and phone follow the receipt settings (phone shows on delivery
+  orders by default, in full). Other order types keep the plain Customer line.
+- The order type and delivery block are printed text only: the signed invoice
+  XML, its hash and the QR do not carry them.
+- **Auto-print delivery slip** (per till, Settings → Printers, off by default,
+  `autoPrintDeliverySlip` in the POS settings store): delivery orders print the
+  driver's slip without a tap, after payment on pay-first tills and when the
+  order is placed on pay-later tills (and when a scheduled delivery is released).
+  A failed slip never blocks the sale; Orders → Print delivery slip reprints it.
+
+## Customer delivery address
+
+- On a delivery order, picking a customer (or switching to Delivery with a
+  customer picked) fills an empty delivery address with the customer's saved
+  address; a typed address is never overwritten (`withSavedAddress` in
+  `frontend/src/store/cart.ts`).
+- The first delivery address typed for a customer with no saved address is
+  saved on the customer when the order is created (`rememberFirstDeliveryAddress`
+  in `main/routes/orders.ts`). A saved address is never replaced, and an address
+  over the customer-address length limit is not saved.
 
 ## Google Drive backups
 

@@ -90,6 +90,7 @@ import {
   validateOrderNotes,
   validateItemNotes,
   validateProductQuantity,
+  validateCustomerAddress,
   validateDeliveryAddress,
   validateDeliveryNote,
   resolveExpectedPaymentMethod,
@@ -167,6 +168,27 @@ function isSearchIndexAvailable(dbInstance: ReturnType<typeof getDatabase>): boo
   } catch {
     return false;
   }
+}
+
+/**
+ * FactorPOS: the first delivery address typed for a customer becomes their saved
+ * address, so the next delivery order starts with it. A saved address is never
+ * replaced, and an address too long for the customer record is simply not saved.
+ */
+function rememberFirstDeliveryAddress(
+  db: ReturnType<typeof getDatabase>,
+  customerId: string | number,
+  address: string,
+): void {
+  try {
+    validateCustomerAddress(db, address);
+  } catch {
+    return;
+  }
+  db.prepare(
+    `UPDATE customers SET address = ?, updated_at = ?
+     WHERE id = ? AND (address IS NULL OR TRIM(address) = '')`,
+  ).run(address, now(), customerId);
 }
 
 const router = Router();
@@ -2410,6 +2432,10 @@ router.post(
           );
 
         const orderId = orderResult.lastInsertRowid;
+
+        if (type === 'delivery' && orderCustomerId && deliveryAddress) {
+          rememberFirstDeliveryAddress(db, orderCustomerId, deliveryAddress);
+        }
 
         let subtotal = 0;
         let totalTax = 0;

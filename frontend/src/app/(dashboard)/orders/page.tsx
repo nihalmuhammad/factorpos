@@ -29,6 +29,7 @@ import { useConfirm } from '@/hooks/use-confirm';
 import type { Table, Product, ProductVariant, Customer, Addon } from '@/lib/types';
 import { cartItemToOrderItem } from '@/lib/cart-order-item';
 import type { Order, OrderItem, Bill } from '@/lib/types';
+import { deliverySlipContactFor } from '@/lib/delivery-slip-contact';
 import { getCurrencySymbol, getCountryByCode } from '@/lib/countries';
 import { useCurrencyUnitAdapter } from '@/hooks/useCurrencyUnitAdapter';
 import { getDiscountInputStep, normalizeFixedDiscountValue } from '@/lib/currency-input';
@@ -1607,21 +1608,9 @@ export default function OrdersPage() {
   };
 
   const handlePrintDeliverySlip = async (order: Order) => {
-    const customer = order.customer;
-    const phone = customer?.phone
-      ? customer.country_code && !customer.phone.startsWith(customer.country_code)
-        ? `${customer.country_code} ${customer.phone}`
-        : customer.phone
-      : '';
     setPrintingSlipOrderId(order.id);
     try {
-      const warnings = await printDeliverySlip(order, {
-        name: customer?.name || '',
-        phone,
-        // The order's own address wins; pre-column orders take the fallback,
-        // so that is the common case rather than the rare one.
-        address: order.delivery_address || customer?.address || '',
-      });
+      const warnings = await printDeliverySlip(order, deliverySlipContactFor(order));
       showPrintWarningsToast(warnings);
       toast.success(tOrders('printDeliverySlip'));
       fetchOrders();

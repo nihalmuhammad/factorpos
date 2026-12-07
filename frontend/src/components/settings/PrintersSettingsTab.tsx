@@ -94,6 +94,7 @@ export type PrintingForm = {
   printMethod: 'escpos' | 'browser';
   autoPrintKot: boolean;
   autoPrintBill: boolean;
+  autoPrintDeliverySlip: boolean;
   whatsappShareEnabled: boolean;
   printerUseUnicode: boolean;
   printerArabicShaping: boolean;
@@ -1201,6 +1202,22 @@ export function PrintersSettingsTab({
                   if (!canEditPrintingOptions) return;
                   markHydrationTouched('autoPrintBill');
                   setPrintingForm((p) => ({ ...p, autoPrintBill: v }));
+                }}
+              />
+            </div>
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex-1 min-w-0">
+                <p className="font-medium text-foreground">{t('autoPrintDeliverySlip')}</p>
+                <p className="text-sm text-muted-foreground">{t('autoPrintDeliverySlipHint')}</p>
+              </div>
+              <Toggle
+                value={printingForm.autoPrintDeliverySlip}
+                label={t('autoPrintDeliverySlip')}
+                disabled={!canEditPrintingOptions}
+                onChange={(v) => {
+                  if (!canEditPrintingOptions) return;
+                  markHydrationTouched('autoPrintDeliverySlip');
+                  setPrintingForm((p) => ({ ...p, autoPrintDeliverySlip: v }));
                 }}
               />
             </div>

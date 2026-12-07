@@ -32,6 +32,8 @@ export interface PosSettingsState {
   printerPrintMode: PrinterPrintMode;
   autoPrintKot: boolean;
   autoPrintBill: boolean;
+  /** FactorPOS: print the delivery slip for delivery orders without a tap (this till). */
+  autoPrintDeliverySlip: boolean;
   whatsappShareEnabled: boolean;
   // Web print settings
   defaultPrintMode: 'thermal' | 'web';
@@ -82,6 +84,7 @@ export interface PosSettingsState {
   setPrinterPrintMode: (mode: PrinterPrintMode) => void;
   setAutoPrintKot: (enabled: boolean) => void;
   setAutoPrintBill: (enabled: boolean) => void;
+  setAutoPrintDeliverySlip: (enabled: boolean) => void;
   setWhatsappShareEnabled: (enabled: boolean) => void;
   setDefaultPrintMode: (mode: 'thermal' | 'web') => void;
   setBillTemplate: (t: BillTemplate) => void;
@@ -173,6 +176,7 @@ export const usePosSettingsStore = create<PosSettingsState>()(
       printerPrintMode: 'escpos',
       autoPrintKot: false,
       autoPrintBill: false,
+      autoPrintDeliverySlip: false,
       whatsappShareEnabled: true,
       // Web print defaults
       defaultPrintMode: 'thermal',
@@ -221,6 +225,7 @@ export const usePosSettingsStore = create<PosSettingsState>()(
       setPrinterPrintMode: (mode) => set({ printerPrintMode: mode }),
       setAutoPrintKot: (enabled) => set({ autoPrintKot: enabled }),
       setAutoPrintBill: (enabled) => set({ autoPrintBill: enabled }),
+      setAutoPrintDeliverySlip: (enabled) => set({ autoPrintDeliverySlip: enabled }),
       setWhatsappShareEnabled: (enabled) => set({ whatsappShareEnabled: enabled }),
       setDefaultPrintMode: (mode) => set({ defaultPrintMode: mode }),
       setBillTemplate: (t) => set({ billTemplate: t }),

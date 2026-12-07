@@ -58,7 +58,13 @@ import { useCashDrawerMovements } from '@/hooks/useCashDrawerMovements';
 import { isPrintCancelledOnTenantChangeError, usePrinterStore } from '@/hooks/usePrinter';
 import { printerService } from '@/lib/printer/PrinterService';
 import { showPrintWarningsToast } from '@/lib/printer/warnings-toast';
-import { formatKotErrorToast, formatReceiptErrorToast } from '@/lib/printer/warnings';
+import {
+  formatKotErrorToast,
+  formatReceiptErrorToast,
+  extractPrinterErrorMessage,
+  extractPrintErrorToastOptions,
+} from '@/lib/printer/warnings';
+import { deliverySlipContactFor } from '@/lib/delivery-slip-contact';
 import { AI_HELP_PROVIDERS, copyPrinterDiagnostic } from '@/lib/printer/ai-help';
 import { useBarcodeScanner } from '@/hooks/useBarcodeScanner';
 import { usePosKeyboardShortcuts } from '@/hooks/usePosKeyboardShortcuts';
@@ -287,6 +293,7 @@ export default function POSPage() {
     customerMandatory,
     autoPrintKot,
     autoPrintBill,
+    autoPrintDeliverySlip,
     billingType,
     tablesRequired,
     kotPrintingEnabled,
@@ -1261,11 +1268,37 @@ export default function POSPage() {
     currentTenant?.currency || '',
     getCountryByCode(currentTenant?.country ?? '')?.locale,
   );
-  const { printBill, printKot } = usePrinterStore();
+  const { printBill, printKot, printDeliverySlip } = usePrinterStore();
   const billingIsPrepaid = billingType === 'prepaid';
   // FactorPOS KOT till: Express always takes payment now (the pay-first flow),
   // whatever the till's billing type, and never holds.
   const shouldTakePaymentNow = billingIsPrepaid || (kotTill && cart.express);
+
+  /** FactorPOS: the driver's delivery slip, when this till prints it without a tap.
+   * A failed slip never blocks the sale; Orders → Print delivery slip reprints it. */
+  const printDeliverySlipIfEnabled = async (
+    order: Order,
+    originContext?: SupportErrorContextSnapshot,
+  ) => {
+    if (!autoPrintDeliverySlip || order.type !== 'delivery') return;
+    if (order.release_status && order.release_status !== 'released') return;
+    const origin = originContext || readLiveSupportContext();
+    if (!checkSessionCurrent(origin)) return;
+    try {
+      showPrintWarningsToast(await printDeliverySlip(order, deliverySlipContactFor(order)));
+    } catch (err) {
+      if (isPrintCancelledOnTenantChangeError(err)) return;
+      if (!checkSessionCurrent(origin)) return;
+      console.error('[POS] Delivery slip print failed:', err);
+      toast.error(
+        formatReceiptErrorToast(
+          extractPrinterErrorMessage(err),
+          t('deliverySlipPrintFailed'),
+          extractPrintErrorToastOptions(err),
+        ),
+      );
+    }
+  };
 
   const printKotIfEnabled = async (
     order: Order,
@@ -2547,6 +2580,8 @@ export default function POSPage() {
 
       if (!isSessionCurrent()) return;
       await printKotIfEnabled(orderForKot, originContext);
+      if (!isSessionCurrent()) return;
+      await printDeliverySlipIfEnabled(orderForKot, originContext);
     } catch (error) {
       if (!isSessionCurrent()) return;
       if (error instanceof OrderAttemptStorageError)
@@ -3419,11 +3454,15 @@ export default function POSPage() {
           await printKotIfEnabled(order, originContext);
           if (!isSessionCurrent()) return;
           await printBillForTenant(receiptBill, isPrepaidCheckout, undefined, originContext);
+          if (!isSessionCurrent()) return;
+          await printDeliverySlipIfEnabled(order, originContext);
         })().catch((err) => console.error('[POS] Background printing failed:', err));
       } else {
         await printKotIfEnabled(order, originContext);
         if (!isSessionCurrent()) return;
         await printBillForTenant(receiptBill, isPrepaidCheckout, undefined, originContext);
+        if (!isSessionCurrent()) return;
+        await printDeliverySlipIfEnabled(order, originContext);
         if (!isSessionCurrent()) return;
       }
       return {
@@ -3875,6 +3914,7 @@ export default function POSPage() {
       const originContext = readLiveSupportContext();
       await printKotIfEnabled({ ...releasedOrder, release_status: 'released' }, originContext);
     }
+    await printDeliverySlipIfEnabled({ ...releasedOrder, release_status: 'released' });
   };
 
   const totalActiveScheduled = Math.max(

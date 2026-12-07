@@ -11,6 +11,11 @@ import {
   zatcaReceiptBanner,
   type ZatcaSignedReceipt,
 } from '../../../../shared/print/zatca-qr';
+import {
+  saudiDeliveryDetails,
+  saudiOrderTypeLabel,
+} from '../../../../shared/print/saudi-order-type';
+import { shouldShowCustomerNumber } from '../../../../shared/print/document';
 
 export const SAUDI_TITLE_AR = 'فاتورة ضريبية مبسطة';
 export const SAUDI_TITLE_EN = 'Simplified Tax Invoice';
@@ -24,6 +29,9 @@ export interface SaudiWebInvoiceOptions {
   footerNote?: string;
   timezone?: string;
   showTableNumber?: boolean;
+  showCustomerName?: boolean;
+  showCustomerPhone?: boolean;
+  deliveryShowCustomerPhoneAlways?: boolean;
   isReprint?: boolean;
   /** PNG data URL of the ZATCA QR, or null when the VAT number is missing. */
   qrDataUrl: string | null;
@@ -108,6 +116,23 @@ export function generateSaudiBillHtml(bill: Bill, opts: SaudiWebInvoiceOptions):
   const issuedAt = String(raw.paid_at || raw.created_at || order?.created_at || '');
   const banner = zatcaReceiptBanner(opts.signed);
   const vatNumber = (opts.vatNumber ?? '').trim();
+  const orderType = saudiOrderTypeLabel(order?.type);
+  const customer = order?.customer;
+  const customerPhone = customer?.phone
+    ? customer.country_code && !customer.phone.startsWith(customer.country_code)
+      ? `${customer.country_code} ${customer.phone}`
+      : customer.phone
+    : '';
+  const delivery = saudiDeliveryDetails(order, {
+    name: opts.showCustomerName !== false ? customer?.name : '',
+    phone: shouldShowCustomerNumber({
+      showOnReceipts: opts.showCustomerPhone !== false,
+      alwaysForDeliveryOrders: opts.deliveryShowCustomerPhoneAlways !== false,
+      orderType: String(order?.type ?? ''),
+    })
+      ? customerPhone
+      : '',
+  });
 
   const itemRows = items
     .map((item) => {
@@ -173,6 +198,8 @@ export function generateSaudiBillHtml(bill: Bill, opts: SaudiWebInvoiceOptions):
   .grand-ar td { font-size: 1.2em; font-weight: 800; }
   .qr { display: block; width: 38mm; height: 38mm; margin: 8px auto 4px; image-rendering: pixelated; }
   .note { font-size: 0.9em; margin-top: 6px; }
+  .deliver-to { border-top: 1px solid #000; border-bottom: 1px solid #000; margin-top: 4px; padding: 4px 0; font-weight: 800; font-size: 1.1em; overflow-wrap: anywhere; }
+  .meta td.order-type { text-align: center; font-size: 1.35em; font-weight: 800; padding: 3px 0; }
 </style>
 </head>
 <body>
@@ -190,8 +217,14 @@ export function generateSaudiBillHtml(bill: Bill, opts: SaudiWebInvoiceOptions):
     ${meta('Invoice No', 'رقم الفاتورة', bill.bill_number)}
     ${meta('Date', 'التاريخ', opts.signed ? signedIssueText(opts.signed) : issueDate(issuedAt, opts.timezone ?? ''))}
     ${order?.order_number ? meta('Order No', 'رقم الطلب', order.order_number) : ''}
+    ${orderType ? `<tr><td colspan="2" class="order-type" data-testid="saudi-order-type">${esc(orderType.en)} / <span dir="rtl">${esc(orderType.ar)}</span></td></tr>` : ''}
     ${opts.showTableNumber !== false && order?.table?.name ? meta('Table', 'الطاولة', order.table.name) : ''}
   </table>
+  ${
+    delivery
+      ? `<div class="deliver-to" data-testid="saudi-deliver-to"><div class="center">DELIVER TO / <span dir="rtl">التوصيل إلى</span></div>${delivery.name ? `<div>Customer: <span dir="auto">${esc(delivery.name)}</span></div>` : ''}${delivery.phone ? `<div>Phone: <span dir="ltr">${esc(delivery.phone)}</span></div>` : ''}${delivery.address ? `<div>Address: <span dir="auto">${esc(delivery.address).replace(/\n/g, '<br>')}</span></div>` : ''}</div>`
+      : ''
+  }
   <table class="items" style="margin-top:6px">
     <tr><th>Item / الصنف</th><th class="num">Qty</th><th class="num">Price</th><th class="num">Total</th></tr>
     ${itemRows}
