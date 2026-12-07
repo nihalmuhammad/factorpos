@@ -10689,6 +10689,16 @@ export const FACTORPOS_MIGRATIONS: { id: string; up: () => void }[] = [
       }
     },
   },
+  {
+    // Per-printer "Print QR as image": the Saudi bill sends its ZATCA QR as a picture.
+    // For printers whose own QR command stalls on the signed QR and then hangs.
+    id: '2026-12-07-printer-qr-image',
+    up: () => {
+      if (!hasColumn('printers', 'qr_image')) {
+        db.exec('ALTER TABLE printers ADD COLUMN qr_image INTEGER NOT NULL DEFAULT 0');
+      }
+    },
+  },
 ];
 
 /** Exported for the migration test, which runs it on a copy of a simulation-era database. */

@@ -12,6 +12,7 @@
  * when the printer can represent Arabic (Arabic shaping); otherwise they are left
  * out so the bill never prints "????".
  */
+import QRCode from 'qrcode';
 import { parseDbTimestamp } from '../db';
 import type { PrinterCutMode } from './profiles';
 import {
@@ -19,6 +20,7 @@ import {
   type ThermalPrinterCapabilities,
 } from '../../shared/print/thermal-capabilities';
 import {
+  DEFAULT_RASTER_MAX_BAND_HEIGHT,
   concatBytes,
   encodeGsV0Band,
   rasterCapabilityEnabled,
@@ -159,6 +161,56 @@ export function saudiQrEscPos(payload: string, widthDots = 576): Buffer {
     Buffer.from([0x1d, 0x28, 0x6b, 0x03, 0x00, 0x31, 0x51, 0x30]),
     Buffer.from([0x0a]),
     Buffer.from([0x1b, 0x61, 0x00]),
+  ]);
+}
+
+/**
+ * The same QR as a picture (GS v 0), for printers whose own QR command stalls on a
+ * signed QR (tags 1–9, several hundred bytes) and then hangs until switched off.
+ * Every raster-capable thermal printer prints it. Full paper width, QR centred, a
+ * quiet zone of 4 modules on every side; split into bands the printer accepts.
+ */
+export function saudiQrImageEscPos(
+  payload: string,
+  widthDots = 576,
+  maxBandHeight = DEFAULT_RASTER_MAX_BAND_HEIGHT,
+): Buffer {
+  const qr = QRCode.create(payload, { errorCorrectionLevel: 'M' });
+  const size = qr.modules.size;
+  const moduleSize = Math.max(3, Math.min(6, Math.floor(widthDots / (size + 8))));
+  const qrDots = size * moduleSize;
+  const left = Math.max(0, Math.floor((widthDots - qrDots) / 2));
+  const quiet = 4 * moduleSize;
+  const height = qrDots + 2 * quiet;
+  const pixels = new Uint8Array(widthDots * height);
+  for (let row = 0; row < size; row += 1) {
+    for (let col = 0; col < size; col += 1) {
+      if (!qr.modules.get(row, col)) continue;
+      for (let dy = 0; dy < moduleSize; dy += 1) {
+        const start = (quiet + row * moduleSize + dy) * widthDots + left + col * moduleSize;
+        pixels.fill(1, start, start + moduleSize);
+      }
+    }
+  }
+  const bandHeight = Math.max(1, Math.min(maxBandHeight, height));
+  const bands: Uint8Array[] = [];
+  for (let top = 0; top < height; top += bandHeight) {
+    const heightDots = Math.min(bandHeight, height - top);
+    bands.push(
+      encodeGsV0Band(
+        {
+          widthDots,
+          heightDots,
+          pixels: pixels.subarray(top * widthDots, (top + heightDots) * widthDots),
+        },
+        bandHeight,
+      ),
+    );
+  }
+  return Buffer.concat([
+    Buffer.from([0x1b, 0x61, 0x00]),
+    Buffer.from(concatBytes(bands)),
+    Buffer.from([0x0a]),
   ]);
 }
 
@@ -388,8 +440,13 @@ export function renderSaudiReceiptLines(
     }
   }
   if (qrPayload) {
-    const widthDots = capabilities?.raster.widthDots ?? (cols <= 32 ? 384 : 576);
-    lines.push(`{RAW_BYTES:${saudiQrEscPos(qrPayload, widthDots).toString('base64')}}`);
+    const widthDots = capabilities?.raster.widthDots || (cols <= 32 ? 384 : 576);
+    // FactorPOS: per-printer "Print QR as image" (printers.qr_image) for printers whose
+    // own QR command stalls on the signed QR.
+    const qrBytes = capabilities?.qrImage
+      ? saudiQrImageEscPos(qrPayload, widthDots, capabilities.raster.maxBandHeight || undefined)
+      : saudiQrEscPos(qrPayload, widthDots);
+    lines.push(`{RAW_BYTES:${qrBytes.toString('base64')}}`);
   } else {
     lines.push('{CENTER}Add the VAT number in Settings to print the ZATCA QR{/CENTER}');
   }

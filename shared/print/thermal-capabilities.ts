@@ -47,6 +47,8 @@ export interface ThermalPrinterCapabilities {
   readonly raster: ThermalRasterCapabilities;
   /** Per-printer text enlargement; absent means normal. */
   readonly textSize?: PrinterTextSize;
+  /** FactorPOS: print the ZATCA QR as an image (printers.qr_image); absent = printer's QR command. */
+  readonly qrImage?: boolean;
 }
 
 export const GENERIC_THERMAL_CAPABILITIES: ThermalPrinterCapabilities = {

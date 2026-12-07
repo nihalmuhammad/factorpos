@@ -2411,6 +2411,8 @@
     "printerTextSizeExtraLarge": "Sangat besar",
     "printerTextOnly": "Hanya teks (lebih cepat)",
     "printerTextOnlyHint": "Cetak semuanya sebagai teks biasa, bukan gambar. Teks Arab dihilangkan dan jumlah ditampilkan dalam SAR. Uji satu struk sebelum dipakai di kasir.",
+    "printerQrImage": "Cetak QR sebagai gambar",
+    "printerQrImageHint": "Untuk printer yang berhenti di kode QR atau harus dimatikan dan dinyalakan lagi setelah tagihan. Mencetak QR faktur pajak sebagai gambar. Uji satu tagihan setelah mengaktifkannya.",
     "printColumnsShort": "{cols} kolom",
     "printKotOnPlace": "Cetak KOT saat pesanan dibuat",
     "printMethod": "Metode Cetak",

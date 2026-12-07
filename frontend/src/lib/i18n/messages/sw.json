@@ -2411,6 +2411,8 @@
     "printerTextSizeExtraLarge": "Mkubwa sana",
     "printerTextOnly": "Maandishi pekee (haraka zaidi)",
     "printerTextOnlyHint": "Chapisha kila kitu kama maandishi ya kawaida, si picha. Maandishi ya Kiarabu huachwa na kiasi huonyeshwa kwa SAR. Jaribu risiti moja kabla ya kuitumia kaunta.",
+    "printerQrImage": "Chapisha QR kama picha",
+    "printerQrImageHint": "Kwa printa zinazosimama kwenye msimbo wa QR au zinazohitaji kuzimwa na kuwashwa baada ya bili. Huchapisha QR ya ankara ya kodi kama picha. Jaribu bili moja baada ya kuiwasha.",
     "printColumnsShort": "Safu {cols}",
     "printKotOnPlace": "Chapisha KOT oda inapowekwa",
     "printMethod": "Njia ya Kuchapisha",

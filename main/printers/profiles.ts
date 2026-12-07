@@ -326,3 +326,17 @@ export function withTextOnly(
   if (!textOnly || !capabilities.raster.enabled) return capabilities;
   return { ...capabilities, raster: { ...capabilities.raster, enabled: false } };
 }
+
+/** FactorPOS per-printer "Print QR as image" (printers.qr_image): stored as 0/1. */
+export function printerQrImage(printer: { qr_image?: unknown } | null | undefined): boolean {
+  const value = printer?.qr_image;
+  return value === true || value === 1 || value === '1';
+}
+
+/** FactorPOS: the Saudi bill prints its ZATCA QR as an image instead of the QR command. */
+export function withQrImage(
+  capabilities: ThermalPrinterCapabilities,
+  qrImage: boolean,
+): ThermalPrinterCapabilities {
+  return qrImage ? { ...capabilities, qrImage: true } : capabilities;
+}

@@ -2411,6 +2411,8 @@
     "printerTextSizeExtraLarge": "Extra grande",
     "printerTextOnly": "Apenas texto (mais rápido)",
     "printerTextOnlyHint": "Imprimir tudo como texto simples, nunca como imagem. O texto árabe é omitido e os valores aparecem em SAR. Teste uma fatura antes de usar no caixa.",
+    "printerQrImage": "Imprimir QR como imagem",
+    "printerQrImageHint": "Para impressoras que param no código QR ou precisam ser desligadas e ligadas após uma conta. Imprime o QR da fatura fiscal como imagem. Teste uma conta depois de ativar.",
     "printColumnsShort": "{cols} colunas",
     "printKotOnPlace": "Imprimir o KOT quando o pedido for realizado",
     "printMethod": "Método de Impressão",

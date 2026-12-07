@@ -206,6 +206,13 @@ show, but connecting fails with "FloCafe cloud is disabled".
 
 ## Printing
 
+- Per-printer **Print QR as image** (`printers.qr_image`, FactorPOS migration
+  `2026-12-07-printer-qr-image`, ZATCA edition only in Settings): the Saudi bill
+  sends its ZATCA QR as a picture (GS v 0, full paper width, QR centred, split
+  into the profile's band height) instead of the printer's own QR command
+  (GS ( k). For printers whose firmware stalls on a signed QR (tags 1–9, several
+  hundred bytes): the bill stops where the QR starts and the printer needs
+  switching off and on. Off by default, so other tills keep the QR command.
 - Per-printer **Text only (faster)** (`printers.text_only`, FactorPOS migration
   `2026-12-03-printer-text-only`): no line is printed as an image. Lines the
   printer cannot print as text follow the profile's text rules: amounts print

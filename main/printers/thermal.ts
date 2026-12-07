@@ -19,6 +19,8 @@ import {
   capabilitiesForPrinter,
   printerTextOnly,
   withTextOnly,
+  printerQrImage,
+  withQrImage,
 } from './profiles';
 import {
   getCountryByCode,
@@ -2041,13 +2043,16 @@ export function resolvePrinterContext(
   const profile = resolvePrinterProfile(printer);
   const textSize = normalizePrinterTextSize(printer?.text_size);
   const columns = layoutColumnsForTextSize(getColumnsForPrinter(printer, profile), textSize);
-  const baseCapabilities = withTextOnly(
-    capabilitiesForPrinter(
-      profile,
-      printer?.paper_width || profile.defaultPaperWidth,
-      arabicShapingOverride,
+  const baseCapabilities = withQrImage(
+    withTextOnly(
+      capabilitiesForPrinter(
+        profile,
+        printer?.paper_width || profile.defaultPaperWidth,
+        arabicShapingOverride,
+      ),
+      printerTextOnly(printer),
     ),
-    printerTextOnly(printer),
+    printerQrImage(printer),
   );
   const capabilities = textSize === 'normal' ? baseCapabilities : { ...baseCapabilities, textSize };
   return { profile, columns, capabilities };

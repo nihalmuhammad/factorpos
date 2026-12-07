@@ -60,6 +60,8 @@ import {
   capabilitiesForPrinter,
   printerTextOnly,
   withTextOnly,
+  printerQrImage,
+  withQrImage,
   isValidPrinterProfileId,
 } from '../printers/profiles';
 import { findDbProfileById } from '../printers/capability-db';
@@ -126,6 +128,9 @@ function validatePrinterFields(body: any, existing?: any): string | null {
   }
   if (body.text_only !== undefined && typeof body.text_only !== 'boolean') {
     return 'text_only must be a boolean';
+  }
+  if (body.qr_image !== undefined && typeof body.qr_image !== 'boolean') {
+    return 'qr_image must be a boolean';
   }
   if (
     body.profile_id !== undefined &&
@@ -197,10 +202,14 @@ export function printerShape(printer: any) {
   const profile = resolvePrinterProfile(printer);
   const textSize = normalizePrinterTextSize(printer.text_size);
   const textOnly = printerTextOnly(printer);
+  const qrImage = printerQrImage(printer);
   const capabilities = {
-    ...withTextOnly(
-      capabilitiesForPrinter(profile, printer.paper_width || profile.defaultPaperWidth),
-      textOnly,
+    ...withQrImage(
+      withTextOnly(
+        capabilitiesForPrinter(profile, printer.paper_width || profile.defaultPaperWidth),
+        textOnly,
+      ),
+      qrImage,
     ),
     textSize,
   };
@@ -215,6 +224,7 @@ export function printerShape(printer: any) {
     paper_width: printer.paper_width,
     text_size: textSize,
     text_only: textOnly,
+    qr_image: qrImage,
     created_at: printer.created_at,
     updated_at: printer.updated_at,
     configured_profile_id: printer.profile_id ?? null,
@@ -432,6 +442,11 @@ router.post('/', requirePermission('printers.manage'), (req: Request, res: Respo
           req.body.text_only === true ? 1 : 0,
           id,
         );
+      if (req.body.qr_image !== undefined)
+        db.prepare('UPDATE printers SET qr_image = ? WHERE id = ?').run(
+          req.body.qr_image === true ? 1 : 0,
+          id,
+        );
       ensureDefaultPrinter(db);
     })();
 
@@ -507,6 +522,11 @@ router.put('/:id', requirePermission('printers.manage'), (req: Request, res: Res
       if (req.body.text_only !== undefined)
         db.prepare('UPDATE printers SET text_only = ? WHERE id = ?').run(
           req.body.text_only === true ? 1 : 0,
+          req.params.id,
+        );
+      if (req.body.qr_image !== undefined)
+        db.prepare('UPDATE printers SET qr_image = ? WHERE id = ?').run(
+          req.body.qr_image === true ? 1 : 0,
           req.params.id,
         );
       if (becameDefault)

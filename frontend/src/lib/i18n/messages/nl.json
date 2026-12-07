@@ -2411,6 +2411,8 @@
     "printerTextSizeExtraLarge": "Extra groot",
     "printerTextOnly": "Alleen tekst (sneller)",
     "printerTextOnlyHint": "Alles als platte tekst afdrukken, nooit als afbeelding. Arabische tekst valt weg en bedragen worden in SAR getoond. Test een bon voordat je het aan de kassa gebruikt.",
+    "printerQrImage": "QR als afbeelding afdrukken",
+    "printerQrImageHint": "Voor printers die stoppen bij de QR-code of na een bon uit en aan moeten. Drukt de QR van de belastingfactuur af als afbeelding. Test een bon na het inschakelen.",
     "printColumnsShort": "{cols} kolommen",
     "printKotOnPlace": "Druk KOT af wanneer de bestelling is geplaatst",
     "printMethod": "Afdrukmethode",

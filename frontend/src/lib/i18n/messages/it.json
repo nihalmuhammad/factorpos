@@ -2411,6 +2411,8 @@
     "printerTextSizeExtraLarge": "Extra grande",
     "printerTextOnly": "Solo testo (più veloce)",
     "printerTextOnlyHint": "Stampa tutto come testo semplice, mai come immagine. Il testo arabo viene omesso e gli importi appaiono in SAR. Prova uno scontrino prima di usarlo in cassa.",
+    "printerQrImage": "Stampa QR come immagine",
+    "printerQrImageHint": "Per stampanti che si fermano al codice QR o vanno spente e riaccese dopo uno scontrino. Stampa il QR della fattura fiscale come immagine. Prova uno scontrino dopo averlo attivato.",
     "printColumnsShort": "{cols} colonne",
     "printKotOnPlace": "Stampa KOT quando l'ordine è effettuato",
     "printMethod": "Metodo di stampa",

@@ -2411,6 +2411,8 @@
     "printerTextSizeExtraLarge": "Banget gedhe",
     "printerTextOnly": "Teks wae (luwih cepet)",
     "printerTextOnlyHint": "Nyithak kabeh dadi teks biasa, dudu gambar. Teks Arab diilangi lan jumlah ditampilake nganggo SAR. Jajal siji struk sadurunge dienggo ing kasir.",
+    "printerQrImage": "Cithak QR minangka gambar",
+    "printerQrImageHint": "Kanggo printer sing mandheg ing kode QR utawa kudu dipateni lan diuripake maneh sawise tagihan. Nyithak QR faktur pajak minangka gambar. Jajal siji tagihan sawise diuripake.",
     "printColumnsShort": "Kolom: {cols}",
     "printKotOnPlace": "Cetak KOT nalika pesenan digawe",
     "printMethod": "Cara Cetak",
