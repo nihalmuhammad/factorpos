@@ -531,6 +531,19 @@ test('per-printer Print QR as image is stored per printer and shown in the ZATCA
   assert.match(tab, /\.\.\.\(editionZatca \? \{ qr_image: printerForm\.qr_image \} : \{\}\)/);
 });
 
+test('Create Backup says why it was refused instead of a bare "Backup failed"', () => {
+  const page = read('frontend/src/app/(dashboard)/settings/page.tsx');
+  assert.match(page, /status === 429\) return tAuth\('recoverRateLimited'\)/);
+  assert.match(page, /serverError === 'Invalid Master PIN'\)\s*return tAuth\('recoverWrongPin'\)/);
+  assert.match(page, /status === 409\) return t\('masterPinRequiredForBackup'\)/);
+  assert.match(page, /return \{ success: false, error: backupFailureMessage\(error\) \};/);
+  assert.match(page, /toast\.error\(backupFailureMessage\(error\)\);/);
+  assert.doesNotMatch(
+    page,
+    /catch \{\s*return \{ success: false, error: t\('backupFailedGeneric'\) \};/,
+  );
+});
+
 test('Drive backups use a FactorPOS folder and the release build gets the Drive client', () => {
   const drive = read('main/services/google-drive.ts');
   assert.match(drive, /`\$\{sanitized\}_factorpos_backups` : 'factorpos_backups'/);
