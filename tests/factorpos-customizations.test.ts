@@ -516,7 +516,19 @@ test('per-printer text only turns image printing off', () => {
   assert.equal(printerTextOnly({ text_only: 0 }), false);
   assert.equal(printerTextOnly(null), false);
   assert.match(read('main/db.ts'), /id: '2026-12-03-printer-text-only'/);
-  assert.match(read('main/printers/thermal.ts'), /printerTextOnly\(printer\),\s*\);/);
+  assert.match(read('main/printers/thermal.ts'), /printerTextOnly\(printer\),\s*\),/);
+});
+
+test('per-printer Print QR as image is stored per printer and shown in the ZATCA edition only', () => {
+  assert.match(read('main/db.ts'), /id: '2026-12-07-printer-qr-image'/);
+  assert.match(read('main/printers/thermal.ts'), /printerQrImage\(printer\),\s*\);/);
+  const routes = read('main/routes/printers.ts');
+  assert.match(routes, /qr_image must be a boolean/);
+  assert.match(routes, /qr_image: qrImage,/);
+  assert.equal((routes.match(/UPDATE printers SET qr_image = \? WHERE id = \?/g) || []).length, 2);
+  const tab = read('frontend/src/components/settings/PrintersSettingsTab.tsx');
+  assert.match(tab, /\{editionZatca && \(\s*<label[\s\S]*?data-testid="printer-qr-image"/);
+  assert.match(tab, /\.\.\.\(editionZatca \? \{ qr_image: printerForm\.qr_image \} : \{\}\)/);
 });
 
 test('Drive backups use a FactorPOS folder and the release build gets the Drive client', () => {

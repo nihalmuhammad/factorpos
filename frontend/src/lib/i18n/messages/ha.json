@@ -2411,6 +2411,8 @@
     "printerTextSizeExtraLarge": "Babba sosai",
     "printerTextOnly": "Rubutu kawai (da sauri)",
     "printerTextOnlyHint": "Buga komai a matsayin rubutu na yau da kullum, ba hoto ba. Ana barin rubutun Larabci kuma adadin kuɗi yana bayyana da SAR. Gwada rasidi ɗaya kafin amfani da shi a kanti.",
+    "printerQrImage": "Buga QR a matsayin hoto",
+    "printerQrImageHint": "Don firintocin da ke tsayawa a lambar QR ko masu bukatar a kashe su a kunna bayan kowane lissafi. Yana buga QR na takardar haraji a matsayin hoto. Gwada lissafi bayan kunna shi.",
     "printColumnsShort": "Ginshiƙai: {cols}",
     "printKotOnPlace": "Buga KOT idan aka shigar da oda",
     "printMethod": "Hanyar Bugawa",

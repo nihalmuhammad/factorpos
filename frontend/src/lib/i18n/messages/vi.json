@@ -2411,6 +2411,8 @@
     "printerTextSizeExtraLarge": "Rất lớn",
     "printerTextOnly": "Chỉ văn bản (nhanh hơn)",
     "printerTextOnlyHint": "In mọi thứ dưới dạng văn bản thường, không dùng hình ảnh. Chữ Ả Rập bị bỏ qua và số tiền hiển thị bằng SAR. Hãy in thử một hóa đơn trước khi dùng tại quầy.",
+    "printerQrImage": "In QR dạng hình ảnh",
+    "printerQrImageHint": "Dành cho máy in dừng lại ở mã QR hoặc phải tắt bật lại sau mỗi hóa đơn. In mã QR của hóa đơn thuế dưới dạng hình ảnh. Hãy in thử một hóa đơn sau khi bật.",
     "printColumnsShort": "{cols} cột",
     "printKotOnPlace": "In KOT khi đặt đơn hàng",
     "printMethod": "Phương thức in",

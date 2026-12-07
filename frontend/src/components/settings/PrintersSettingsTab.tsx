@@ -33,6 +33,7 @@ import {
 } from '@/lib/bill-template-picker';
 import { type PaperSize, type BillTemplate } from '@/store/pos-settings';
 import { usePrinterStore } from '@/hooks/usePrinter';
+import { useEdition } from '@/hooks/useEdition';
 import api from '@/lib/api';
 import toast from 'react-hot-toast';
 import type { PrinterTextSize } from '@print/text-size';
@@ -51,6 +52,7 @@ export type HwPrinter = {
   paper_width: string;
   text_size?: PrinterTextSize;
   text_only?: boolean;
+  qr_image?: boolean;
   is_default: number;
   configured_profile_id?: string | null;
   profile_id?: string;
@@ -80,6 +82,7 @@ export type PrinterForm = {
   paper_width: string;
   text_size: PrinterTextSize;
   text_only: boolean;
+  qr_image: boolean;
   profile_id: string;
 };
 
@@ -151,6 +154,7 @@ const emptyPrinterForm: PrinterForm = {
   paper_width: 'cols-42',
   text_size: 'normal',
   text_only: false,
+  qr_image: false,
   profile_id: '',
 };
 
@@ -204,6 +208,7 @@ export function PrintersSettingsTab({
 }: PrintersSettingsTabProps) {
   const t = useTranslations('settings');
   const tCommon = useTranslations('common');
+  const { zatca: editionZatca } = useEdition(); // FactorPOS: QR-as-image is ZATCA only
   const tAll = useTranslations();
   const { refreshHardwarePrinter, setPrintMethod } = usePrinterStore();
   const canEditPrintingOptions = canManagePrinters && printingHydrated && !printingHydrationFailed;
@@ -349,6 +354,7 @@ export function PrintersSettingsTab({
       paper_width: normalizePrinterWidthValue(p.paper_width),
       text_size: p.text_size ?? 'normal',
       text_only: p.text_only === true,
+      qr_image: p.qr_image === true,
       profile_id: p.configured_profile_id || '',
     });
     setPaperWidthTouched(false);
@@ -376,6 +382,7 @@ export function PrintersSettingsTab({
             : printerForm.paper_width,
         text_size: printerForm.text_size,
         text_only: printerForm.text_only,
+        ...(editionZatca ? { qr_image: printerForm.qr_image } : {}),
         profile_id: printerForm.profile_id || null,
       };
       if (editingPrinterId) {
@@ -937,6 +944,26 @@ export function PrintersSettingsTab({
                     </span>
                   </span>
                 </label>
+
+                {editionZatca && (
+                  <label className="flex items-start gap-2 text-sm sm:col-span-2">
+                    <input
+                      type="checkbox"
+                      data-testid="printer-qr-image"
+                      checked={printerForm.qr_image}
+                      onChange={(e) =>
+                        setPrinterForm((p) => ({ ...p, qr_image: e.target.checked }))
+                      }
+                      className="mt-0.5 size-4 accent-brand"
+                    />
+                    <span>
+                      <span className="block font-medium">{t('printerQrImage')}</span>
+                      <span className="block text-xs text-muted-foreground">
+                        {t('printerQrImageHint')}
+                      </span>
+                    </span>
+                  </label>
+                )}
               </div>
 
               <div className="mt-4 flex gap-2">

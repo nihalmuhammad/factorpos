@@ -351,6 +351,104 @@ test('the QR shrinks only when it would not fit the paper', () => {
   assert.ok(saudiQrModuleSize(SIGNED_QR.length, 384) * (17 + 4 * 18 + 8) <= 384);
 });
 
+// ─── Per-printer "Print QR as image" (printers.qr_image) ───
+
+const QRCode = require('qrcode');
+const { saudiQrImageEscPos } = require('../main/printers/document-saudi');
+const { printerQrImage, withQrImage } = require('../main/printers/profiles');
+
+const QR_COMMAND = Buffer.from([0x1d, 0x28, 0x6b]);
+const GS_V_0 = Buffer.from([0x1d, 0x76, 0x30]);
+
+/** Reassembles the GS v 0 bands into rows of 0/1 pixels. */
+function decodeGsV0(data: Buffer): { width: number; rows: number[][]; bands: number } {
+  const rows: number[][] = [];
+  let width = 0;
+  let bands = 0;
+  for (let at = data.indexOf(GS_V_0); at !== -1; at = data.indexOf(GS_V_0, at + 8)) {
+    const widthBytes = data[at + 4] | (data[at + 5] << 8);
+    const height = data[at + 6] | (data[at + 7] << 8);
+    width = widthBytes * 8;
+    bands += 1;
+    for (let y = 0; y < height; y += 1) {
+      const row: number[] = [];
+      for (let x = 0; x < width; x += 1) {
+        const byte = data[at + 8 + y * widthBytes + (x >> 3)];
+        row.push(byte & (0x80 >> (x % 8)) ? 1 : 0);
+      }
+      rows.push(row);
+    }
+    at += 8 + widthBytes * height - 8;
+  }
+  return { width, rows, bands };
+}
+
+test('the image QR is the same QR code, centred and split into bands', () => {
+  const data: Buffer = saudiQrImageEscPos(SIGNED_QR, 576, 200);
+  assert.ok(!data.includes(QR_COMMAND), "never the printer's own QR command");
+  const { width, rows, bands } = decodeGsV0(data);
+  const matrix = QRCode.create(SIGNED_QR, { errorCorrectionLevel: 'M' }).modules;
+  const moduleSize = Math.floor(576 / (matrix.size + 8));
+  assert.equal(width, 576, 'full paper width');
+  assert.equal(rows.length, (matrix.size + 8) * moduleSize, 'QR plus a 4-module quiet zone');
+  assert.ok(bands > 1 && rows.length <= bands * 200, 'no band is taller than the printer allows');
+  const left = Math.floor((576 - matrix.size * moduleSize) / 2);
+  const top = 4 * moduleSize;
+  for (let r = 0; r < matrix.size; r += 1) {
+    for (let c = 0; c < matrix.size; c += 1) {
+      const y = top + r * moduleSize + Math.floor(moduleSize / 2);
+      const x = left + c * moduleSize + Math.floor(moduleSize / 2);
+      assert.equal(rows[y][x], matrix.get(r, c) ? 1 : 0, `module ${r},${c}`);
+    }
+  }
+  assert.ok(
+    rows.slice(0, top).every((row) => row.every((dot) => dot === 0)),
+    'quiet zone',
+  );
+});
+
+test('the image QR fits 58 mm paper', () => {
+  const { width, rows } = decodeGsV0(saudiQrImageEscPos(SIGNED_QR, 384, 200));
+  assert.equal(width, 384);
+  const used = rows.flatMap((row) => row.map((dot, x) => (dot ? x : -1))).filter((x) => x >= 0);
+  assert.ok(Math.min(...used) > 0 && Math.max(...used) < 383, 'the QR stays inside the paper');
+});
+
+test('Print QR as image: the Saudi bill sends the QR as a picture; off keeps the QR command', () => {
+  const capabilities = capabilitiesForPrinter(
+    resolvePrinterProfile({ profile_id: 'generic-escpos-80' }),
+    '80mm',
+  );
+  const opts = (caps: unknown) => ({
+    columns: 48,
+    isReprint: false,
+    useUnicode: false,
+    arabicShaping: false,
+    cutMode: 'partial' as const,
+    capabilities: caps,
+    zatcaSigned: signed('production'),
+  });
+  const native = renderSaudiReceiptViaDocument(order(), bill(), business(), opts(capabilities));
+  assert.ok(native.data.includes(QR_COMMAND), 'default: the printer draws the QR');
+  assert.ok(!native.data.includes(GS_V_0), 'default: no QR picture');
+
+  const image = renderSaudiReceiptViaDocument(
+    order(),
+    bill(),
+    business(),
+    opts(withQrImage(capabilities, true)),
+  );
+  assert.ok(!image.data.includes(QR_COMMAND), 'image: no QR command');
+  assert.ok(image.data.includes(GS_V_0), 'image: the QR is a picture');
+  assert.equal(image.qrPayload, SIGNED_QR, 'same signed QR');
+  assert.ok(escPosToText(image.data).includes('TOTAL'), 'the rest of the bill is unchanged');
+
+  assert.equal(withQrImage(capabilities, false), capabilities);
+  assert.equal(printerQrImage({ qr_image: 1 }), true);
+  assert.equal(printerQrImage({ qr_image: 0 }), false);
+  assert.equal(printerQrImage(null), false);
+});
+
 const webBill = () =>
   bill({ order: order(), payment_details: [{ method: 'cash', amount: 400, timestamp: '' }] });
 

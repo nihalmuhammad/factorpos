@@ -2411,6 +2411,8 @@
     "printerTextSizeExtraLarge": "كبير جدًا",
     "printerTextOnly": "نص فقط (أسرع)",
     "printerTextOnlyHint": "طباعة كل شيء كنص عادي دون صور. يُحذف النص العربي وتظهر المبالغ بـ SAR. جرّب طباعة فاتورة قبل استخدامه على نقطة البيع.",
+    "printerQrImage": "طباعة رمز QR كصورة",
+    "printerQrImageHint": "للطابعات التي تتوقف عند رمز QR أو تحتاج إلى إطفائها وتشغيلها بعد كل فاتورة. يطبع رمز QR للفاتورة الضريبية كصورة. اطبع فاتورة تجريبية بعد تشغيله.",
     "printColumnsShort": "{cols} أعمدة",
     "printKotOnPlace": "طباعة KOT عند تقديم الطلب",
     "printMethod": "طريقة الطباعة",

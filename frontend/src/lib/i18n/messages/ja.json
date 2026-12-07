@@ -2411,6 +2411,8 @@
     "printerTextSizeExtraLarge": "特大",
     "printerTextOnly": "テキストのみ（高速）",
     "printerTextOnlyHint": "すべて画像ではなくプレーンテキストで印刷します。アラビア語のテキストは省略され、金額は SAR で表示されます。レジで使う前に伝票を試し印刷してください。",
+    "printerQrImage": "QRを画像として印刷",
+    "printerQrImageHint": "QRコードで止まる、または会計ごとに電源の入れ直しが必要なプリンター向けです。税務請求書のQRを画像として印刷します。オンにした後、テスト印刷してください。",
     "printColumnsShort": "{cols}列",
     "printKotOnPlace": "注文確定時にKOTを印刷",
     "printMethod": "印刷方式",

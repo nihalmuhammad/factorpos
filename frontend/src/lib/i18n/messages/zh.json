@@ -2411,6 +2411,8 @@
     "printerTextSizeExtraLarge": "特大",
     "printerTextOnly": "仅文本（更快）",
     "printerTextOnlyHint": "全部以纯文本打印，不使用图像。阿拉伯文将被省略，金额显示为 SAR。在收银台使用前请先试打一张账单。",
+    "printerQrImage": "以图片打印二维码",
+    "printerQrImageHint": "适用于打印到二维码就停止、或每张账单后需重新开关机的打印机。将税务发票的二维码以图片打印。开启后请先试打一张账单。",
     "printColumnsShort": "{cols} 列",
     "printKotOnPlace": "下单时打印厨房单",
     "printMethod": "打印方式",

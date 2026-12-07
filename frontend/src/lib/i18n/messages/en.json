@@ -2411,6 +2411,8 @@
     "printerTextSizeExtraLarge": "Extra large",
     "printerTextOnly": "Text only (faster)",
     "printerTextOnlyHint": "Print everything as plain text, never as images. Arabic text is left out and amounts show SAR. Test a bill before using it at the till.",
+    "printerQrImage": "Print QR as image",
+    "printerQrImageHint": "For printers that stop at the QR code or need switching off and on after a bill. Prints the ZATCA QR as a picture. Test a bill after turning it on.",
     "printColumnsShort": "{cols} columns",
     "printKotOnPlace": "Print KOT when order is placed",
     "printMethod": "Print Method",

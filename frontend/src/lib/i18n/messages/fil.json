@@ -2411,6 +2411,8 @@
     "printerTextSizeExtraLarge": "Napakalaki",
     "printerTextOnly": "Teksto lang (mas mabilis)",
     "printerTextOnlyHint": "I-print ang lahat bilang simpleng teksto, hindi bilang larawan. Inaalis ang tekstong Arabic at ipinapakita ang halaga sa SAR. Subukan muna ang isang resibo bago gamitin sa kahera.",
+    "printerQrImage": "I-print ang QR bilang larawan",
+    "printerQrImageHint": "Para sa mga printer na humihinto sa QR code o kailangang patayin at buksan muli pagkatapos ng bill. Ipiniprint ang QR ng tax invoice bilang larawan. Subukan ang isang bill pagkatapos itong buksan.",
     "printColumnsShort": "{cols} mga column",
     "printKotOnPlace": "I-print ang KOT kapag nailagay ang order",
     "printMethod": "Paraan ng Pag-print",

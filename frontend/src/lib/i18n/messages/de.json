@@ -2411,6 +2411,8 @@
     "printerTextSizeExtraLarge": "Extra groß",
     "printerTextOnly": "Nur Text (schneller)",
     "printerTextOnlyHint": "Alles als reinen Text drucken, nie als Bild. Arabischer Text entfällt und Beträge erscheinen in SAR. Testen Sie eine Rechnung, bevor Sie es an der Kasse nutzen.",
+    "printerQrImage": "QR-Code als Bild drucken",
+    "printerQrImageHint": "Für Drucker, die beim QR-Code anhalten oder nach einer Rechnung aus- und eingeschaltet werden müssen. Druckt den QR-Code der Steuerrechnung als Bild. Testen Sie danach eine Rechnung.",
     "printColumnsShort": "{cols} Spalten",
     "printKotOnPlace": "KOT drucken, wenn Bestellung aufgegeben wird",
     "printMethod": "Druckmethode",

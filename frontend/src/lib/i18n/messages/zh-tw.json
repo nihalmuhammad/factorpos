@@ -2411,6 +2411,8 @@
     "printerTextSizeExtraLarge": "特大",
     "printerTextOnly": "僅文字（更快）",
     "printerTextOnlyHint": "全部以純文字列印，不使用圖片。阿拉伯文會被省略，金額顯示為 SAR。在收銀台使用前請先試印一張帳單。",
+    "printerQrImage": "以圖片列印 QR",
+    "printerQrImageHint": "適用於列印到 QR 碼就停止、或每張帳單後需重新開關機的印表機。將稅務發票的 QR 以圖片列印。開啟後請先試印一張帳單。",
     "printColumnsShort": "{cols} 列",
     "printKotOnPlace": "下單時列印廚房單",
     "printMethod": "列印方式",

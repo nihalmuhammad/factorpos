@@ -2411,6 +2411,8 @@
     "printerTextSizeExtraLarge": "Shumë e madhe",
     "printerTextOnly": "Vetëm tekst (më shpejt)",
     "printerTextOnlyHint": "Shtyp gjithçka si tekst të thjeshtë, jo si imazh. Teksti arabisht hiqet dhe shumat shfaqen në SAR. Provo një faturë para se ta përdorësh në arkë.",
+    "printerQrImage": "Printo QR si imazh",
+    "printerQrImageHint": "Për printerët që ndalojnë te kodi QR ose duhen fikur e ndezur pas një fature. Printon QR-në e faturës tatimore si imazh. Provoni një faturë pasi ta aktivizoni.",
     "printColumnsShort": "{cols} kolona",
     "printKotOnPlace": "Shtypni KOT kur bëhet porosia",
     "printMethod": "Metoda e printimit",
