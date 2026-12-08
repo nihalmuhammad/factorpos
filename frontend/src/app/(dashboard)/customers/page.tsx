@@ -16,6 +16,7 @@ import {
   TrendingUp,
   TrendingDown,
   AlertCircle,
+  Upload,
 } from 'lucide-react';
 import { useSearchParams, useRouter } from 'next/navigation';
 
@@ -27,6 +28,7 @@ import { Ltr } from '@/components/layout/Ltr';
 import { useFormatCurrency } from '@/hooks/useFormatCurrency';
 import { useFormatDate } from '@/hooks/useFormatDate';
 import { useFormatNumber } from '@/hooks/useFormatNumber';
+import CustomerImportDialog from '@/components/customers/CustomerImportDialog';
 
 function SortIcon({
   field,
@@ -74,6 +76,7 @@ export default function CustomersPage() {
   const [sortField, setSortField] = useState('name');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
   const [showForm, setShowForm] = useState(false);
+  const [showImport, setShowImport] = useState(false);
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
 
   const [form, setForm] = useState({
@@ -247,10 +250,26 @@ export default function CustomersPage() {
             </span>
           )}
         </div>
-        <Button onClick={openAdd}>
-          <Plus size={16} className="me-1" /> {tCustomer('add')}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            data-testid="customer-import-open"
+            onClick={() => setShowImport(true)}
+          >
+            <Upload size={16} className="me-1" /> {tCommon('import')}
+          </Button>
+          <Button onClick={openAdd}>
+            <Plus size={16} className="me-1" /> {tCustomer('add')}
+          </Button>
+        </div>
       </div>
+
+      {showImport && (
+        <CustomerImportDialog
+          onClose={() => setShowImport(false)}
+          onImported={() => setRefreshKey((k) => k + 1)}
+        />
+      )}
 
       <div className="relative mb-4 w-full shrink-0 sm:max-w-xs">
         <Search

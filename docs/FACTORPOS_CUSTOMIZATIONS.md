@@ -248,6 +248,22 @@ show, but connecting fails with "FloCafe cloud is disabled".
   in `main/routes/orders.ts`). A saved address is never replaced, and an address
   over the customer-address length limit is not saved.
 
+## Customer import (CSV)
+
+- Customers → Import (both editions) adds customers in bulk from a CSV file
+  (`CustomerImportDialog`, `POST /api/customers/import`,
+  `main/services/customer-import.ts`). Owner and manager only
+  (`customers.maintenance`).
+- A `name` column is required; `phone`, `email`, `address` and `notes` are
+  optional. Common English and Arabic headings (Mobile, الجوال, العنوان …) are
+  understood. Phones without "+" or with "00" are read as international numbers.
+- The file is checked first and nothing is saved until the owner confirms. A
+  row whose phone is already on file (active or not), a repeat in the file, a
+  missing name, a bad phone or an over-long value is skipped and listed with
+  its reason. Existing customers are never changed.
+- Reuses the menu import's CSV parser (`parseCSV`, exported from
+  `main/routes/menu-csv.ts` with optional size limits: 5 MB / 50,000 rows here).
+
 ## Google Drive backups
 
 - The release build gets the owner's Google OAuth Desktop client from the
