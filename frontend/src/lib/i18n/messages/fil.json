@@ -958,6 +958,7 @@
     "decreasePax": "Bawasan ang dami ng tao",
     "delivery": "Delivery",
     "deliveryAddress": "Address ng Delivery",
+    "useSavedAddress": "Gamitin ang naka-save na address: {address}",
     "expectedPayment": "Inaasahang bayad",
     "deliveryNotePlaceholder": "Tala sa paghahatid para sa courier",
     "discount": "Discount",

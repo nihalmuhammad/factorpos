@@ -958,6 +958,7 @@
     "decreasePax": "Personenanzahl verringern",
     "delivery": "Lieferung",
     "deliveryAddress": "Lieferadresse",
+    "useSavedAddress": "Gespeicherte Adresse verwenden: {address}",
     "expectedPayment": "Erwartete Zahlung",
     "deliveryNotePlaceholder": "Liefernotiz für den Kurier",
     "discount": "Rabatt",

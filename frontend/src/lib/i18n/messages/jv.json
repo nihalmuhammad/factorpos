@@ -958,6 +958,7 @@
     "decreasePax": "Kurangi tamu",
     "delivery": "Kiriman",
     "deliveryAddress": "Alamat kiriman",
+    "useSavedAddress": "Gunakake alamat sing disimpen: {address}",
     "expectedPayment": "Pambayaran sing dikarepake",
     "deliveryNotePlaceholder": "Cathetan kiriman kanggo kurir",
     "discount": "Diskon",

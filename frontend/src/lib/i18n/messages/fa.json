@@ -958,6 +958,7 @@
     "decreasePax": "کاهش نفر",
     "delivery": "رسانش",
     "deliveryAddress": "نشانی رسانش",
+    "useSavedAddress": "استفاده از نشانی ذخیره‌شده: {address}",
     "expectedPayment": "پرداخت مورد انتظار",
     "deliveryNotePlaceholder": "یادداشت رسانش برای پیک",
     "discount": "تخفیف",

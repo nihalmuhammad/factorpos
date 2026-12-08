@@ -958,6 +958,7 @@
     "decreasePax": "人数を減らす",
     "delivery": "デリバリー",
     "deliveryAddress": "配達先住所",
+    "useSavedAddress": "保存済みの住所を使う: {address}",
     "expectedPayment": "予定の支払い方法",
     "deliveryNotePlaceholder": "配達員への配達メモ",
     "discount": "割引",

@@ -958,6 +958,7 @@
     "decreasePax": "Diminuisci coperti",
     "delivery": "Consegna",
     "deliveryAddress": "Indirizzo di consegna",
+    "useSavedAddress": "Usa indirizzo salvato: {address}",
     "expectedPayment": "Pagamento previsto",
     "deliveryNotePlaceholder": "Nota di consegna per il corriere",
     "discount": "Sconto",

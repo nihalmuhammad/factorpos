@@ -958,6 +958,7 @@
     "decreasePax": "Reducir comensales",
     "delivery": "Delivery",
     "deliveryAddress": "Dirección de entrega",
+    "useSavedAddress": "Usar dirección guardada: {address}",
     "expectedPayment": "Pago previsto",
     "deliveryNotePlaceholder": "Nota de entrega para el repartidor",
     "discount": "Descuento",

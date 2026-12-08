@@ -9,6 +9,7 @@ import {
   Plus,
   StickyNote,
   Truck,
+  User,
   Users,
   UtensilsCrossed,
   Wallet,
@@ -27,6 +28,7 @@ import {
 import type { CustomPaymentMethod } from '@/lib/payment-methods';
 import { suggestFutureScheduleWallClock } from '@/lib/scheduled-time';
 import { useCartStore } from '@/store/cart';
+import CustomerSearch from './CustomerSearch';
 
 interface OrderDetailsDrawerProps {
   open: boolean;
@@ -78,6 +80,10 @@ export function OrderDetailsDrawer({
     { key: 'cash', value: 'cash', label: t('methodCash') },
     { key: 'card', value: 'card', label: t('methodCard') },
   ];
+
+  // A typed address always wins over the saved one, so offer the saved
+  // address as a one-tap choice instead of overwriting.
+  const savedAddress = cart.customer?.address?.trim() || '';
 
   const hasOrphanCustomMethod =
     cart.expectedPaymentMethodId !== null &&
@@ -140,6 +146,16 @@ export function OrderDetailsDrawer({
 
           {cart.orderType === 'delivery' && (
             <>
+              {/* FactorPOS: find or add the delivery customer by phone here, so the
+                  saved address fills in without leaving the panel. */}
+              <div className="space-y-1.5" data-testid="pos-delivery-customer">
+                <div className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground">
+                  <User size={14} className="shrink-0 text-muted-foreground" />
+                  <span>{t('customer')}</span>
+                </div>
+                <CustomerSearch />
+              </div>
+
               <div className="space-y-1.5">
                 <label
                   htmlFor="pos-delivery-address-drawer-input"
@@ -157,6 +173,16 @@ export function OrderDetailsDrawer({
                   placeholder={t('deliveryAddress')}
                   className="w-full min-h-10 px-3 py-2 text-sm border border-border bg-card rounded-lg focus:ring-2 focus:ring-brand focus:border-brand outline-none"
                 />
+                {savedAddress && savedAddress !== cart.deliveryAddress.trim() && (
+                  <button
+                    type="button"
+                    data-testid="pos-delivery-use-saved-address"
+                    onClick={() => cart.setDeliveryAddress(savedAddress)}
+                    className="w-full text-start text-xs text-brand hover:underline truncate"
+                  >
+                    {t('useSavedAddress', { address: savedAddress })}
+                  </button>
+                )}
               </div>
 
               <div className="space-y-1.5">

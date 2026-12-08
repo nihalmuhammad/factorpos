@@ -958,6 +958,7 @@
     "decreasePax": "ลดจำนวนคน",
     "delivery": "จัดส่ง",
     "deliveryAddress": "ที่อยู่จัดส่ง",
+    "useSavedAddress": "ใช้ที่อยู่ที่บันทึกไว้: {address}",
     "expectedPayment": "การชำระเงินที่คาดไว้",
     "deliveryNotePlaceholder": "หมายเหตุการจัดส่งสำหรับพนักงานส่ง",
     "discount": "ส่วนลด",

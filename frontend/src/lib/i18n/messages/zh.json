@@ -958,6 +958,7 @@
     "decreasePax": "减少人数",
     "delivery": "外送",
     "deliveryAddress": "外送地址",
+    "useSavedAddress": "使用已保存的地址：{address}",
     "expectedPayment": "预期付款方式",
     "deliveryNotePlaceholder": "给外送员的外送备注",
     "discount": "折扣",

@@ -958,6 +958,7 @@
     "decreasePax": "Rage adadin baƙi",
     "delivery": "Isarwa",
     "deliveryAddress": "Adireshin isarwa",
+    "useSavedAddress": "Yi amfani da adireshin da aka adana: {address}",
     "expectedPayment": "Biyan da ake tsammani",
     "deliveryNotePlaceholder": "Bayanin isarwa ga mai kai sako",
     "discount": "Rangwame",

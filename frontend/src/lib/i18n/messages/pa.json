@@ -958,6 +958,7 @@
     "decreasePax": "ਮਹਿਮਾਨ ਘਟਾਓ",
     "delivery": "ਡਿਲੀਵਰੀ",
     "deliveryAddress": "ਡਿਲੀਵਰੀ ਪਤਾ",
+    "useSavedAddress": "ਸੰਭਾਲਿਆ ਪਤਾ ਵਰਤੋ: {address}",
     "expectedPayment": "ਅਨੁਮਾਨਿਤ ਭੁਗਤਾਨ",
     "deliveryNotePlaceholder": "ਡਿਲੀਵਰੀ ਵਾਲੇ ਲਈ ਨੋਟ",
     "discount": "ਛੋਟ",

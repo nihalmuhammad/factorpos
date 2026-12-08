@@ -958,6 +958,7 @@
     "decreasePax": "Zbrit numrin e vizitorëve",
     "delivery": "Dorëzim",
     "deliveryAddress": "Adresa e dorëzimit",
+    "useSavedAddress": "Përdor adresën e ruajtur: {address}",
     "expectedPayment": "Pagesa e pritshme",
     "deliveryNotePlaceholder": "Shënim dorëzimi për korrierin",
     "discount": "Zbritje",

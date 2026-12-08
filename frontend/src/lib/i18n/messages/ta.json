@@ -958,6 +958,7 @@
     "decreasePax": "விருந்தினர் எண்ணிக்கையைக் குறை",
     "delivery": "டெலிவரி",
     "deliveryAddress": "டெலிவரி முகவரி",
+    "useSavedAddress": "சேமித்த முகவரியைப் பயன்படுத்து: {address}",
     "expectedPayment": "எதிர்பார்க்கப்படும் கட்டணம்",
     "deliveryNotePlaceholder": "டெலிவரி செய்பவருக்கான குறிப்பு",
     "discount": "தள்ளுபடி",

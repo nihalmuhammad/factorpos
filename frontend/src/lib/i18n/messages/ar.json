@@ -958,6 +958,7 @@
     "decreasePax": "تقليل عدد الأشخاص",
     "delivery": "توصيل",
     "deliveryAddress": "عنوان التسليم",
+    "useSavedAddress": "استخدام العنوان المحفوظ: {address}",
     "expectedPayment": "الدفع المتوقع",
     "deliveryNotePlaceholder": "ملاحظة التسليم للمندوب",
     "discount": "الخصم",
