@@ -958,6 +958,7 @@
     "decreasePax": "Kişi sayısını azalt",
     "delivery": "Teslimat",
     "deliveryAddress": "Teslimat Adresi",
+    "useSavedAddress": "Kayıtlı adresi kullan: {address}",
     "expectedPayment": "Beklenen ödeme",
     "deliveryNotePlaceholder": "Kurye için teslimat notu",
     "discount": "İndirim",

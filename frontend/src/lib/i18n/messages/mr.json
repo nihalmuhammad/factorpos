@@ -958,6 +958,7 @@
     "decreasePax": "पाहुणे कमी करा",
     "delivery": "डिलिव्हरी",
     "deliveryAddress": "डिलिव्हरीचा पत्ता",
+    "useSavedAddress": "जतन केलेला पत्ता वापरा: {address}",
     "expectedPayment": "अपेक्षित पेमेंट",
     "deliveryNotePlaceholder": "डिलिव्हरी करणाऱ्यासाठी सूचना",
     "discount": "सवलत",

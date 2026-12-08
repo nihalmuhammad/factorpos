@@ -958,6 +958,7 @@
     "decreasePax": "Aantal personen verlagen",
     "delivery": "Bezorging",
     "deliveryAddress": "Afleveradres",
+    "useSavedAddress": "Opgeslagen adres gebruiken: {address}",
     "expectedPayment": "Verwachte betaling",
     "deliveryNotePlaceholder": "Bezorgnotitie voor de koerier",
     "discount": "Korting",

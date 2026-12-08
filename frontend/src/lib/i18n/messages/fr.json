@@ -958,6 +958,7 @@
     "decreasePax": "Réduire le nombre de couverts",
     "delivery": "Livraison",
     "deliveryAddress": "Adresse de livraison",
+    "useSavedAddress": "Utiliser l’adresse enregistrée : {address}",
     "expectedPayment": "Paiement prévu",
     "deliveryNotePlaceholder": "Note de livraison pour le livreur",
     "discount": "Remise",

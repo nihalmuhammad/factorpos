@@ -958,6 +958,7 @@
     "decreasePax": "인원 감소",
     "delivery": "배달",
     "deliveryAddress": "배달 주소",
+    "useSavedAddress": "저장된 주소 사용: {address}",
     "expectedPayment": "예상 결제 수단",
     "deliveryNotePlaceholder": "배달 기사님께 전달할 메모",
     "discount": "할인",

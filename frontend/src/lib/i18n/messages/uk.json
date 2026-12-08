@@ -958,6 +958,7 @@
     "decreasePax": "Зменшити кількість гостей",
     "delivery": "Доставка",
     "deliveryAddress": "Адреса доставки",
+    "useSavedAddress": "Використати збережену адресу: {address}",
     "expectedPayment": "Очікувана оплата",
     "deliveryNotePlaceholder": "Примітка щодо доставки для кур’єра",
     "discount": "Знижка",

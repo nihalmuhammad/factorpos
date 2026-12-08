@@ -181,7 +181,13 @@ test('Saudi defaults: English UI, SAR, Riyadh time, digits 0-9', () => {
       'SA',
       FACTORPOS_DEFAULTS.timezone,
       digits,
-      { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' },
+      {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+      },
     ),
   ];
   for (const sample of samples) {
@@ -866,7 +872,12 @@ function findKey(json: string, key: string): unknown {
 
 test('delivery: picking a customer fills their saved address, never over a typed one', () => {
   const { useCartStore, withSavedAddress } = require('../frontend/src/store/cart');
-  const saved = { id: 'c1', name: 'Ahmed', phone: '055', address: 'Saved street 1' };
+  const saved = {
+    id: 'c1',
+    name: 'Ahmed',
+    phone: '055',
+    address: 'Saved street 1',
+  };
   const cart = () => useCartStore.getState();
   cart().setKeepOrderType(false);
   cart().clearCart();
@@ -917,5 +928,19 @@ test('Auto-print delivery slip is a per-till setting, off by default', () => {
     page,
     /await printKotIfEnabled\(orderForKot, originContext\);\s*if \(!isSessionCurrent\(\)\) return;\s*await printDeliverySlipIfEnabled\(orderForKot, originContext\);/,
     'pay-later tills print it when the order is placed',
+  );
+});
+
+test('Delivery panel finds the customer by phone and offers the saved address', () => {
+  const drawer = read('frontend/src/components/pos/OrderDetailsDrawer.tsx');
+  assert.match(
+    drawer,
+    /data-testid="pos-delivery-customer">[\s\S]*?<CustomerSearch \/>/,
+    'the Delivery panel has the same phone/name customer search as the POS top bar',
+  );
+  assert.match(
+    drawer,
+    /savedAddress && savedAddress !== cart\.deliveryAddress\.trim\(\)[\s\S]*?onClick=\{\(\) => cart\.setDeliveryAddress\(savedAddress\)\}/,
+    'a typed address is kept; the saved one is a one-tap choice',
   );
 });

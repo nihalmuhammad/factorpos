@@ -958,6 +958,7 @@
     "decreasePax": "مہمانوں کی تعداد کم کریں",
     "delivery": "ڈیلیوری",
     "deliveryAddress": "ڈیلیوری کا پتہ",
+    "useSavedAddress": "محفوظ پتہ استعمال کریں: {address}",
     "expectedPayment": "متوقع ادائیگی",
     "deliveryNotePlaceholder": "کوریئر کے لیے ڈیلیوری نوٹ",
     "discount": "رعایت",

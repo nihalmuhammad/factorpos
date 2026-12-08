@@ -958,6 +958,7 @@
     "decreasePax": "Giảm số khách",
     "delivery": "Giao hàng",
     "deliveryAddress": "Địa chỉ giao hàng",
+    "useSavedAddress": "Dùng địa chỉ đã lưu: {address}",
     "expectedPayment": "Thanh toán dự kiến",
     "deliveryNotePlaceholder": "Ghi chú giao hàng cho người giao",
     "discount": "Giảm giá",

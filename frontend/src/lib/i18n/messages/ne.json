@@ -958,6 +958,7 @@
     "decreasePax": "प्याक्स घटाउनुहोस्",
     "delivery": "डेलिभरी",
     "deliveryAddress": "डेलिभरी ठेगाना",
+    "useSavedAddress": "सुरक्षित ठेगाना प्रयोग गर्नुहोस्: {address}",
     "expectedPayment": "अपेक्षित भुक्तानी",
     "deliveryNotePlaceholder": "कुरियरका लागि डेलिभरी नोट",
     "discount": "छुट",

@@ -958,6 +958,7 @@
     "decreasePax": "Decrease pax",
     "delivery": "Delivery",
     "deliveryAddress": "Delivery address",
+    "useSavedAddress": "Use saved address: {address}",
     "expectedPayment": "Expected payment",
     "deliveryNotePlaceholder": "Delivery note for the courier",
     "discount": "Discount",

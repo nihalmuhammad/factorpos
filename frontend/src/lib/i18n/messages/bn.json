@@ -958,6 +958,7 @@
     "decreasePax": "প্যাক্স হ্রাস করুন",
     "delivery": "ডেলিভারি",
     "deliveryAddress": "ডেলিভারি ঠিকানা",
+    "useSavedAddress": "সংরক্ষিত ঠিকানা ব্যবহার করুন: {address}",
     "expectedPayment": "প্রত্যাশিত পেমেন্ট",
     "deliveryNotePlaceholder": "কুরিয়ারের জন্য ডেলিভারি নোট",
     "discount": "ছাড়",

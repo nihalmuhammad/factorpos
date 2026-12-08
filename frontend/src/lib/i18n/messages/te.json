@@ -958,6 +958,7 @@
     "decreasePax": "అతిథుల సంఖ్య తగ్గించు",
     "delivery": "డెలివరీ",
     "deliveryAddress": "డెలివరీ చిరునామా",
+    "useSavedAddress": "సేవ్ చేసిన చిరునామాను ఉపయోగించండి: {address}",
     "expectedPayment": "ఆశించిన చెల్లింపు",
     "deliveryNotePlaceholder": "కొరియర్ కోసం డెలివరీ గమనిక",
     "discount": "తగ్గింపు",

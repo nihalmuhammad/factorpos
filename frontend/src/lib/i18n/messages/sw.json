@@ -958,6 +958,7 @@
     "decreasePax": "Punguza wageni",
     "delivery": "Uwasilishaji",
     "deliveryAddress": "Anwani ya uwasilishaji",
+    "useSavedAddress": "Tumia anwani iliyohifadhiwa: {address}",
     "expectedPayment": "Malipo yanayotarajiwa",
     "deliveryNotePlaceholder": "Ujumbe wa uwasilishaji kwa mpelekaji",
     "discount": "Punguzo",

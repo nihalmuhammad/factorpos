@@ -958,6 +958,7 @@
     "decreasePax": "Уменьшить количество человек",
     "delivery": "Доставка",
     "deliveryAddress": "Адрес доставки",
+    "useSavedAddress": "Использовать сохранённый адрес: {address}",
     "expectedPayment": "Ожидаемая оплата",
     "deliveryNotePlaceholder": "Примечание к доставке для курьера",
     "discount": "Скидка",
