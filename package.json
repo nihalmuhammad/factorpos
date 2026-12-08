@@ -1,6 +1,6 @@
 {
   "name": "factorpos",
-  "version": "3.14.1-beta.10",
+  "version": "3.14.1-beta.11",
   "factorposEdition": "kot",
   "description": "FactorPOS is an offline-first restaurant POS with KDS, SQLite, and thermal printer support.",
   "engines": {
