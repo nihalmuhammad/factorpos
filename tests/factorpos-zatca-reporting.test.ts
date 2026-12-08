@@ -57,6 +57,8 @@ const {
   isThrottleError,
   PAUSE_BASE_MS,
   RECOVERY_ROUND_SIZE,
+  isDuplicateResend,
+  settleDuplicateResends,
 } = require('../main/services/zatca/reporting');
 const { FatooraError, parseRetryAfter } = require('../main/services/zatca/fatoora');
 const { makeTestCredential } = require('./helpers/zatca-test-credential');
@@ -69,7 +71,7 @@ function setSetting(db: any, key: string, value: string) {
   );
 }
 
-type Mode = 'ok' | 'warning' | 'reject' | 'down' | 'auth' | 'throttle' | 'cloudflare';
+type Mode = 'ok' | 'warning' | 'reject' | 'duplicate' | 'down' | 'auth' | 'throttle' | 'cloudflare';
 
 /** A stand-in for FATOORA's reporting endpoint. */
 function fakeFatoora(credential: { certificate: string }, secret: string) {
@@ -126,6 +128,19 @@ function fakeFatoora(credential: { certificate: string }, secret: string) {
           validationResults: {
             status: 'ERROR',
             errorMessages: [{ code: 'BR-KSA-37', message: 'The seller address is invalid' }],
+            warningMessages: [],
+          },
+          reportingStatus: 'NOT_REPORTED',
+        });
+      }
+      // A resend after a lost reply: ZATCA already holds this invoice.
+      if (state.mode === 'duplicate') {
+        return send(409, {
+          validationResults: {
+            status: 'ERROR',
+            errorMessages: [
+              { code: 'Invoice-Errors', message: 'Invoice Hash Previously Submitted' },
+            ],
             warningMessages: [],
           },
           reportingStatus: 'NOT_REPORTED',
@@ -507,6 +522,94 @@ async function main() {
       clearPause();
       const done = await zatca('/reporting/send', 'POST', {});
       assertEqualOrThrow(done.data.result.reported, 2, 'sent once the pause is cleared');
+    }
+
+    console.log('\n─── A resend ZATCA already holds counts as reported ───');
+    {
+      assertOrThrow(
+        isDuplicateResend(['Invoice-Errors: Invoice Hash Previously Submitted']),
+        'the message the tills show',
+      );
+      assertOrThrow(
+        isDuplicateResend(['invoice hash was previously submitted']),
+        'other case and wording',
+      );
+      assertOrThrow(!isDuplicateResend([]), 'no errors is not a duplicate');
+      assertOrThrow(
+        !isDuplicateResend([
+          'Invoice-Errors: Invoice Hash Previously Submitted',
+          'BR-KSA-37: The seller address is invalid',
+        ]),
+        'another error alongside still needs checking',
+      );
+      assertOrThrow(
+        !isDuplicateResend(['BR-KSA-61: The previous invoice hash (PIH) is invalid']),
+        'a previous-invoice-hash error is not a duplicate',
+      );
+
+      clearPause();
+      fatoora.state.mode = 'duplicate';
+      const rejectedBefore = reportingSummary(db).rejected;
+      await sale();
+      const id = jobs().at(-1).document_id;
+      const res = await zatca('/reporting/send', 'POST', { date: today });
+      assertEqualOrThrow(res.data.result.reported, 1, 'counted as reported');
+      assertEqualOrThrow(res.data.result.rejected, 0, 'not counted as rejected');
+      assertEqualOrThrow(jobs().at(-1).status, 'reported', 'stored as reported');
+      assertEqualOrThrow(
+        res.data.summary.rejected,
+        rejectedBefore,
+        'the banner count is unchanged',
+      );
+      const doc = res.data.documents.find((d: any) => d.id === id);
+      assertEqualOrThrow(doc.status, 'reported', 'day view: Reported');
+      assertEqualOrThrow(doc.alreadyReported, true, 'day view: with the note');
+      assertEqualOrThrow(doc.errors.length, 0, 'the duplicate error is not shown as a problem');
+
+      // Rows stored before this fix: moved once, other rejections left alone.
+      fatoora.state.mode = 'ok';
+      await sale();
+      await sale();
+      const [dup, real] = jobs().slice(-2);
+      const verdict = (errors: string[]) =>
+        JSON.stringify({
+          httpStatus: 409,
+          status: 'ERROR',
+          reportingStatus: 'NOT_REPORTED',
+          errors,
+          warnings: [],
+        });
+      const store = db.prepare(
+        'UPDATE zatca_reporting_jobs SET status = ?, response_json = ? WHERE document_id = ?',
+      );
+      store.run(
+        'review',
+        verdict(['Invoice-Errors: Invoice Hash Previously Submitted']),
+        dup.document_id,
+      );
+      store.run(
+        'rejected',
+        verdict(['BR-KSA-37: The seller address is invalid']),
+        real.document_id,
+      );
+      const before = reportingSummary(db).rejected;
+      assertEqualOrThrow(settleDuplicateResends(db), 1, 'one stored duplicate moved');
+      assertEqualOrThrow(reportingSummary(db).rejected, before - 1, 'the banner drops it');
+      const after = jobs();
+      assertEqualOrThrow(
+        after.find((j) => j.document_id === dup.document_id).status,
+        'reported',
+        'needs-checking duplicate is now reported',
+      );
+      assertEqualOrThrow(
+        after.find((j) => j.document_id === real.document_id).status,
+        'rejected',
+        'a real rejection stays rejected',
+      );
+      assertEqualOrThrow(settleDuplicateResends(db), 0, 'running again changes nothing');
+      const view = await zatca(`/reporting/day?date=${today}`);
+      const fixed = view.data.documents.find((d: any) => d.id === dup.document_id);
+      assertEqualOrThrow(fixed?.alreadyReported, true, 'day view shows the note for a fixed row');
     }
 
     console.log('\n─── Off: nothing new is queued, and reporting endpoints need a login ───');

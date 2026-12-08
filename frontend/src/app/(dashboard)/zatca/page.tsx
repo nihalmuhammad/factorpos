@@ -37,6 +37,7 @@ interface ReportingDocument {
   errors: string[];
   warnings: string[];
   lastError: string | null;
+  alreadyReported?: boolean;
 }
 
 interface DayView {
@@ -293,6 +294,11 @@ function ZatcaReview() {
                         <span className={`rounded px-2 py-0.5 text-xs ${STATUS_STYLE[doc.status]}`}>
                           {zt(`review.statuses.${doc.status}`)}
                         </span>
+                        {doc.alreadyReported && (
+                          <div className="mt-1 text-xs text-muted-foreground">
+                            {zt('review.alreadyReported')}
+                          </div>
+                        )}
                         {[...doc.errors, ...doc.warnings].length > 0 && (
                           <Ltr as="ul" className="mt-1 space-y-0.5 text-xs text-muted-foreground">
                             {[...doc.errors, ...doc.warnings].map((message) => (

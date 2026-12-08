@@ -171,12 +171,73 @@ export const emptyRunResult = (): ReportRunResult => ({
   deferred: 0,
 });
 
+// ZATCA's answer to a document it already holds, e.g. "Invoice-Errors: Invoice Hash
+// Previously Submitted". Not the previous-invoice-hash (PIH) rules, which never say
+// "previously submitted".
+const DUPLICATE_HASH =
+  /invoice[\s_-]*hash[\s_-]*(?:was[\s_-]*|has[\s_-]*been[\s_-]*)?previously[\s_-]*submitted/i;
+
+export const DUPLICATE_RESEND_NOTE = 'Already with ZATCA (duplicate on resend)';
+
+/**
+ * True when every error ZATCA gave says this invoice hash was already submitted: an
+ * earlier send got through but its reply was lost (502, timeout), so the document is
+ * reported. Any other error alongside it still needs a person to check.
+ */
+export function isDuplicateResend(errors: unknown): boolean {
+  return (
+    Array.isArray(errors) &&
+    errors.length > 0 &&
+    errors.every((error) => typeof error === 'string' && DUPLICATE_HASH.test(error))
+  );
+}
+
 function verdictStatus(result: ReportingResult): ReportingStatus {
   if (result.reportingStatus === 'REPORTED') {
     return result.status === 'WARNING' || result.warnings.length > 0 ? 'warning' : 'reported';
   }
+  if (isDuplicateResend(result.errors)) return 'reported';
   if (result.httpStatus === 409) return 'review'; // a conflict ZATCA did not explain as reported
   return 'rejected';
+}
+
+/**
+ * One-time repair for documents stored as rejected or "needs checking" only because
+ * ZATCA refused a resend as a duplicate (before FactorPOS understood that reply). Safe
+ * to run on every start: it touches nothing else. Returns how many were moved.
+ */
+export function settleDuplicateResends(db: Database, now = new Date()): number {
+  if (!hasJobsTable(db)) return 0;
+  const rows = db
+    .prepare(
+      `SELECT document_id, response_json FROM zatca_reporting_jobs
+       WHERE status IN ('rejected', 'review') AND response_json LIKE '%previously%submitted%'`,
+    )
+    .all() as Array<{ document_id: string; response_json: string }>;
+  const update = db.prepare(
+    `UPDATE zatca_reporting_jobs SET status = 'reported', next_attempt_at = NULL,
+       response_json = ?, updated_at = ?
+     WHERE document_id = ? AND status IN ('rejected', 'review')`,
+  );
+  let moved = 0;
+  db.transaction(() => {
+    for (const row of rows) {
+      let response: Record<string, unknown>;
+      try {
+        response = JSON.parse(row.response_json);
+      } catch {
+        continue; // not a stored verdict; leave it for a person
+      }
+      if (!isDuplicateResend(response?.errors)) continue;
+      update.run(
+        JSON.stringify({ ...response, duplicateResend: true }),
+        sqlTime(now),
+        row.document_id,
+      );
+      moved += 1;
+    }
+  })();
+  return moved;
 }
 
 const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -293,7 +354,15 @@ export async function reportDueDocuments(
       });
       answered += 1;
       const status = verdictStatus(verdict);
-      update.run(status, null, JSON.stringify(verdict), stamp, job.document_id);
+      const duplicate = status === 'reported' && isDuplicateResend(verdict.errors);
+      if (duplicate) console.info(`[ZATCA] ${job.document_id}: ${DUPLICATE_RESEND_NOTE}`);
+      update.run(
+        status,
+        null,
+        JSON.stringify(duplicate ? { ...verdict, duplicateResend: true } : verdict),
+        stamp,
+        job.document_id,
+      );
       if (status === 'reported') result.reported += 1;
       else if (status === 'warning') result.warnings += 1;
       else result.rejected += 1;
@@ -375,6 +444,8 @@ export interface ReportingDocument {
   hoursSinceIssue: number;
   reviewedAt: string | null;
   reviewedBy: string | null;
+  /** Reported: ZATCA refused a resend because an earlier send already got through. */
+  alreadyReported: boolean;
 }
 
 function documentNumber(xml: string): string {
@@ -405,7 +476,9 @@ function toDocument(row: DocumentRow, timezone: string, now: Date): ReportingDoc
     errors?: unknown;
     warnings?: unknown;
     error?: unknown;
+    duplicateResend?: unknown;
   };
+  const alreadyReported = row.status === 'reported' && response.duplicateResend === true;
   const local = localIssueDateTime(row.issued_at, timezone);
   return {
     id: row.id,
@@ -422,12 +495,13 @@ function toDocument(row: DocumentRow, timezone: string, now: Date): ReportingDoc
     status: (row.status ?? 'pending') as ReportingStatus,
     attempts: row.attempt_count ?? 0,
     nextAttemptAt: row.next_attempt_at ?? null,
-    errors: Array.isArray(response.errors) ? response.errors : [],
+    errors: !alreadyReported && Array.isArray(response.errors) ? response.errors : [],
     warnings: Array.isArray(response.warnings) ? response.warnings : [],
     lastError: typeof response.error === 'string' ? response.error : null,
     hoursSinceIssue: Math.max(0, (now.getTime() - parseUtc(row.issued_at).getTime()) / HOUR_MS),
     reviewedAt: row.reviewed_at ?? null,
     reviewedBy: row.reviewed_by ?? null,
+    alreadyReported,
   };
 }
 

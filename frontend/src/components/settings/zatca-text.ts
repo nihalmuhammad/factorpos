@@ -132,6 +132,7 @@ export const ZATCA_TEXT_EN = {
     markReviewed: 'Mark day reviewed',
     reviewed: 'Reviewed by {by} at {at}',
     reviewedToast: 'Day marked reviewed',
+    alreadyReported: 'Already with ZATCA: an earlier send got through, but its reply was lost.',
     attemptsOne: '1 try; next try {at}',
     attempts: '{count} tries; next try {at}',
     correctionHint:
@@ -276,6 +277,7 @@ export const ZATCA_TEXT_AR: Shape<typeof ZATCA_TEXT_EN> = {
     markReviewed: 'تعليم اليوم كمراجَع',
     reviewed: 'راجعه {by} في {at}',
     reviewedToast: 'تم تعليم اليوم كمراجَع',
+    alreadyReported: 'موجودة لدى زاتكا: وصل إرسال سابق، لكن ردّه لم يصل.',
     attemptsOne: 'محاولة واحدة؛ المحاولة التالية {at}',
     attempts: '{count} محاولات؛ المحاولة التالية {at}',
     correctionHint:

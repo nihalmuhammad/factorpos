@@ -4,7 +4,12 @@
  */
 import { getDatabase } from '../../db';
 import { createFatooraClient, FATOORA_BASE_URL, type FatooraClient } from './fatoora';
-import { emptyRunResult, reportDueDocuments, type ReportRunResult } from './reporting';
+import {
+  emptyRunResult,
+  reportDueDocuments,
+  settleDuplicateResends,
+  type ReportRunResult,
+} from './reporting';
 
 const INTERVAL_MS = 60_000;
 const STARTUP_DELAY_MS = 15_000;
@@ -25,6 +30,18 @@ export function setReportingClientForTests(
   requestGapMs = options.gapMs;
 }
 
+/** Moves documents wrongly stored as rejected (a resend ZATCA saw as a duplicate). */
+function settleStoredDuplicates(): void {
+  try {
+    const moved = settleDuplicateResends(getDatabase());
+    if (moved > 0) {
+      console.info(`[ZATCA] ${moved} document(s) already with ZATCA marked reported`);
+    }
+  } catch (error) {
+    console.warn('[ZATCA] Could not settle duplicate resends:', error);
+  }
+}
+
 class ZatcaReportingWorker {
   private timer: ReturnType<typeof setInterval> | null = null;
   private startupTimer: ReturnType<typeof setTimeout> | null = null;
@@ -36,10 +53,10 @@ class ZatcaReportingWorker {
     if (this.timer) return;
     this.timer = setInterval(() => void this.runNow().catch(() => undefined), INTERVAL_MS);
     this.timer.unref?.();
-    this.startupTimer = setTimeout(
-      () => void this.runNow().catch(() => undefined),
-      STARTUP_DELAY_MS,
-    );
+    this.startupTimer = setTimeout(() => {
+      settleStoredDuplicates();
+      void this.runNow().catch(() => undefined);
+    }, STARTUP_DELAY_MS);
     this.startupTimer.unref?.();
   }
 
