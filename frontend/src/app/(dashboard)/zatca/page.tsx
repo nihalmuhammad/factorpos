@@ -37,13 +37,27 @@ interface ReportingDocument {
   errors: string[];
   warnings: string[];
   lastError: string | null;
+  alreadyReported?: boolean;
 }
 
 interface DayView {
   date: string;
   documents: ReportingDocument[];
   reviewed: { at: string; by: string } | null;
-  summary: { waiting: number; nearLimit: number; overdue: number; rejected: number };
+  summary: {
+    waiting: number;
+    nearLimit: number;
+    overdue: number;
+    rejected: number;
+    /** Reporting is paused until then (ZATCA limiting or unreachable). */
+    pausedUntil?: string | null;
+  };
+}
+
+interface SendResult {
+  attempted: number;
+  pausedUntil: string | null;
+  deferred: number;
 }
 
 const STATUS_STYLE: Record<Status, string> = {
@@ -114,7 +128,14 @@ function ZatcaReview() {
     try {
       const res = await api.post('/zatca/reporting/send', { date, document_ids: documentIds });
       setView(res.data);
-      toast.success(zt('review.sent'));
+      const result = res.data.result as SendResult;
+      if (result.pausedUntil) {
+        toast.error(zt('review.paused', { at: formatDateTime(utcDate(result.pausedUntil)) }));
+      } else if (result.deferred > 0) {
+        toast.success(zt('review.sentSome', { count: result.attempted }));
+      } else {
+        toast.success(zt('review.sent'));
+      }
     } catch (err) {
       toast.error(errorText(err));
     } finally {
@@ -156,6 +177,16 @@ function ZatcaReview() {
 
       {environment === 'disabled' && (
         <div className="rounded-md border bg-muted/40 p-3 text-sm">{zt('review.notEnabled')}</div>
+      )}
+
+      {view?.summary.pausedUntil && (
+        <div
+          role="status"
+          data-testid="zatca-reporting-paused"
+          className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+        >
+          {zt('review.paused', { at: formatDateTime(utcDate(view.summary.pausedUntil)) })}
+        </div>
       )}
 
       <Card>
@@ -263,6 +294,11 @@ function ZatcaReview() {
                         <span className={`rounded px-2 py-0.5 text-xs ${STATUS_STYLE[doc.status]}`}>
                           {zt(`review.statuses.${doc.status}`)}
                         </span>
+                        {doc.alreadyReported && (
+                          <div className="mt-1 text-xs text-muted-foreground">
+                            {zt('review.alreadyReported')}
+                          </div>
+                        )}
                         {[...doc.errors, ...doc.warnings].length > 0 && (
                           <Ltr as="ul" className="mt-1 space-y-0.5 text-xs text-muted-foreground">
                             {[...doc.errors, ...doc.warnings].map((message) => (
