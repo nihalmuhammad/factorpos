@@ -4,7 +4,7 @@
  */
 import { getDatabase } from '../../db';
 import { createFatooraClient, FATOORA_BASE_URL, type FatooraClient } from './fatoora';
-import { reportDueDocuments, type ReportRunResult } from './reporting';
+import { emptyRunResult, reportDueDocuments, type ReportRunResult } from './reporting';
 
 const INTERVAL_MS = 60_000;
 const STARTUP_DELAY_MS = 15_000;
@@ -14,9 +14,15 @@ let clientFactory = (environment: string): FatooraClient =>
     environment === 'production' ? FATOORA_BASE_URL.production : FATOORA_BASE_URL.simulation,
   );
 
+let requestGapMs: number | undefined;
+
 /** Tests replace the FATOORA client with a local stand-in. */
-export function setReportingClientForTests(factory: (environment: string) => FatooraClient): void {
+export function setReportingClientForTests(
+  factory: (environment: string) => FatooraClient,
+  options: { gapMs?: number } = {},
+): void {
   clientFactory = factory;
+  requestGapMs = options.gapMs;
 }
 
 class ZatcaReportingWorker {
@@ -47,9 +53,10 @@ class ZatcaReportingWorker {
   }
 
   /**
-   * Sends what is due now (or the given documents; `ignoreSchedule` sends every waiting
-   * one). Overlapping calls wait for the run in progress and then run again, so a
-   * hand-pressed "send" is never lost.
+   * Sends one round of what is due now (or the given documents; `ignoreSchedule` makes
+   * every waiting one due, and later rounds send the rest). Nothing is sent while
+   * ZATCA has reporting paused. Overlapping calls wait for the run in progress and then
+   * run again, so a hand-pressed "send" is never lost.
    */
   async runNow(
     documentIds?: string[],
@@ -57,12 +64,12 @@ class ZatcaReportingWorker {
   ): Promise<ReportRunResult> {
     while (this.running) await this.running.catch(() => undefined);
     if (this.stopping) {
-      return { attempted: 0, reported: 0, warnings: 0, rejected: 0, retrying: 0 };
+      return emptyRunResult();
     }
     this.running = reportDueDocuments(getDatabase(), clientFactory, {
       documentIds,
       ignoreSchedule: options.ignoreSchedule,
-      limit: options.ignoreSchedule ? 500 : undefined,
+      gapMs: requestGapMs,
     })
       .catch((error) => {
         console.warn('[ZATCA] Reporting run failed:', error);

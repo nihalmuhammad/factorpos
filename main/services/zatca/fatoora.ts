@@ -16,11 +16,30 @@ const TIMEOUT_MS = 30_000;
 export class FatooraError extends Error {
   readonly status: number;
   readonly code = 'zatca_api_error';
-  constructor(message: string, status: number) {
+  /** From a Retry-After header, when ZATCA (or Cloudflare in front of it) sent one. */
+  readonly retryAfterMs: number | null;
+  /** The answer was a web page (e.g. a Cloudflare block), not FATOORA's JSON. */
+  readonly errorPage: boolean;
+  constructor(
+    message: string,
+    status: number,
+    details: { retryAfterMs?: number | null; errorPage?: boolean } = {},
+  ) {
     super(message);
     this.name = 'FatooraError';
     this.status = status;
+    this.retryAfterMs = details.retryAfterMs ?? null;
+    this.errorPage = details.errorPage ?? false;
   }
+}
+
+/** Retry-After as seconds or an HTTP date → milliseconds from `now`; null when absent. */
+export function parseRetryAfter(value: string | null, now = Date.now()): number | null {
+  const text = value?.trim();
+  if (!text) return null;
+  if (/^\d+$/.test(text)) return Number(text) * 1000;
+  const at = Date.parse(text);
+  return Number.isFinite(at) ? Math.max(0, at - now) : null;
 }
 
 export interface IssuedCsid {
@@ -157,7 +176,14 @@ export function createFatooraClient(baseUrl: string, fetchImpl: FetchLike = fetc
     } catch {
       body = { message: text.slice(0, 300) };
     }
-    return { status: response.status, ok: response.ok, body };
+    const contentType = response.headers.get('content-type') ?? '';
+    return {
+      status: response.status,
+      ok: response.ok,
+      body,
+      retryAfterMs: parseRetryAfter(response.headers.get('retry-after')),
+      errorPage: /text\/html/i.test(contentType) || /^\s*</.test(text),
+    };
   }
 
   return {
@@ -214,7 +240,10 @@ export function createFatooraClient(baseUrl: string, fetchImpl: FetchLike = fetc
       const results = res.body?.validationResults;
       // 200 accepted, 202 accepted with warnings, 400 rejected: each carries a verdict.
       if (!results || ![200, 202, 400, 409].includes(res.status)) {
-        throw new FatooraError(errorText(res.body, res.status), res.status);
+        throw new FatooraError(errorText(res.body, res.status), res.status, {
+          retryAfterMs: res.retryAfterMs,
+          errorPage: res.errorPage,
+        });
       }
       return {
         httpStatus: res.status,

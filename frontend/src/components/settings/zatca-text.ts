@@ -125,6 +125,10 @@ export const ZATCA_TEXT_EN = {
     sendWaiting: 'Send waiting now',
     resend: 'Send again',
     sent: 'Sent to ZATCA',
+    sentSome:
+      'Sent {count} to ZATCA. The rest go a few at a time over the next minutes, so ZATCA does not block this till.',
+    paused:
+      'ZATCA is limiting requests or cannot be reached. FactorPOS pauses sending and tries again at {at}; nothing is lost.',
     markReviewed: 'Mark day reviewed',
     reviewed: 'Reviewed by {by} at {at}',
     reviewedToast: 'Day marked reviewed',
@@ -265,6 +269,10 @@ export const ZATCA_TEXT_AR: Shape<typeof ZATCA_TEXT_EN> = {
     sendWaiting: 'إرسال المنتظر الآن',
     resend: 'إعادة الإرسال',
     sent: 'تم الإرسال إلى زاتكا',
+    sentSome:
+      'تم إرسال {count} إلى زاتكا. يُرسَل الباقي على دفعات صغيرة خلال الدقائق القادمة حتى لا تحظر زاتكا هذا الجهاز.',
+    paused:
+      'زاتكا تحدّ من الطلبات أو لا يمكن الوصول إليها. يوقف FactorPOS الإرسال مؤقتًا ويحاول مرة أخرى في {at}؛ لن يضيع شيء.',
     markReviewed: 'تعليم اليوم كمراجَع',
     reviewed: 'راجعه {by} في {at}',
     reviewedToast: 'تم تعليم اليوم كمراجَع',
