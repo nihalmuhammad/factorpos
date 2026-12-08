@@ -496,7 +496,12 @@ test('classic and compact bills never look up or print ZATCA signing data', () =
 });
 
 // ── FactorPOS: order type and delivery details (printed text only) ─────────────
-const { saudiOrderTypeLabel, saudiDeliveryDetails } = require('../shared/print/saudi-order-type');
+const {
+  saudiOrderTypeLabel,
+  saudiDeliveryDetails,
+  printablePhone,
+} = require('../shared/print/saudi-order-type');
+const { shouldShowCustomerNumber } = require('../shared/print/document');
 
 function deliveryOrder(extra: Record<string, unknown> = {}): any {
   return {
@@ -539,21 +544,31 @@ test('the invoice names the order type in bold, in English and Arabic', () => {
   assert.equal(saudiOrderTypeLabel('something-else'), null);
 });
 
-test('a delivery invoice prints who and where it goes, in bold', () => {
-  const { lines } = renderSaudiReceiptLines(
-    deliveryOrder(),
-    bill(),
-    business({ customer_name: 'Ahmed', customer_phone: '+966 0550000001' }),
-    { columns: 48, isReprint: false, useUnicode: true, arabicShaping: true, cutMode: 'full' },
-  );
-  const text = lines.join('\n');
-  assert.ok(text.includes('DELIVER TO'), 'block heading');
-  assert.ok(text.includes('{BOLD}Customer: Ahmed{/BOLD}'));
-  assert.ok(text.includes('{BOLD}Phone: +966 0550000001{/BOLD}'), 'full number for the driver');
-  assert.ok(
-    text.includes('{BOLD}Address: Al Khalidiyah, near Al Rajhi Bank{/BOLD}'),
-    "the order's own address wins over the saved one",
-  );
+test('a delivery invoice prints who and where it goes: bold heading, plain lines', () => {
+  for (const columns of [32, 48]) {
+    const { lines } = renderSaudiReceiptLines(
+      deliveryOrder(),
+      bill(),
+      business({ customer_name: 'Ahmed', customer_phone: '+966 0550000001' }),
+      { columns, isReprint: false, useUnicode: true, arabicShaping: true, cutMode: 'full' },
+    );
+    const width = columns === 32 ? '58 mm' : '80 mm';
+    const heading = lines.find((line: string) => line.includes('DELIVER TO'));
+    assert.ok(heading?.includes('{BOLD}'), `${width}: the heading stays bold`);
+    assert.ok(lines.includes('Customer: Ahmed'), `${width}: customer line, plain`);
+    assert.ok(lines.includes('Phone: 055 000 0001'), `${width}: phone on its own line, 3-3-4`);
+    const start = lines.indexOf(heading);
+    const block = lines.slice(start + 1, lines.indexOf('-'.repeat(columns), start));
+    assert.ok(block.length >= 3, `${width}: customer, phone and address printed`);
+    for (const line of block) {
+      assert.ok(!/\{(BOLD|DOUBLE_HEIGHT|DOUBLE_WIDTH)\}/.test(line), `${width}: not bold: ${line}`);
+      assert.ok(line.length <= columns, `${width}: fits the paper: ${line}`);
+    }
+    assert.ok(
+      block.join(' ').includes('Address: Al Khalidiyah, near'),
+      `${width}: the order's own address wins over the saved one`,
+    );
+  }
 
   const hidden = renderSaudiReceiptLines(
     deliveryOrder(),
@@ -571,6 +586,30 @@ test('a delivery invoice prints who and where it goes, in bold', () => {
   ).lines.join('\n');
   assert.ok(!dineIn.includes('DELIVER TO') && !dineIn.includes('Phone:'), 'dine-in unchanged');
   assert.ok(dineIn.includes('Customer:'), 'dine-in keeps its customer line');
+});
+
+test('the delivery phone prints grouped 3-3-4 (print only)', () => {
+  assert.equal(printablePhone('+966568681423'), '056 868 1423', 'Saudi E.164');
+  assert.equal(printablePhone('+966 0568681423'), '056 868 1423', 'country code + local');
+  assert.equal(printablePhone('966568681423'), '056 868 1423', 'without the +');
+  assert.equal(printablePhone('00966568681423'), '056 868 1423', '00 prefix');
+  assert.equal(printablePhone('0568681423'), '056 868 1423', 'local 05');
+  assert.equal(printablePhone('056-868-1423'), '056 868 1423', 'dashes');
+  assert.equal(printablePhone('+971501234567'), '+971501234567', 'non-Saudi kept as stored');
+  assert.equal(printablePhone('+91  98470 12345'), '+91 98470 12345', 'spacing tidied');
+  assert.equal(printablePhone('+966 13 581 2345'), '+966 13 581 2345', 'Saudi landline as stored');
+  assert.equal(printablePhone('Ahmed 0568681423'), 'Ahmed 0568681423', 'not a number: as stored');
+  assert.equal(printablePhone(''), '', 'empty');
+  assert.equal(printablePhone(null), '', 'missing');
+});
+
+test('delivery orders show the phone when the delivery setting is on', () => {
+  const rule = (showOnReceipts: boolean, alwaysForDeliveryOrders: boolean, orderType: string) =>
+    shouldShowCustomerNumber({ showOnReceipts, alwaysForDeliveryOrders, orderType });
+  assert.equal(rule(false, true, 'delivery'), true, 'delivery: shown even if receipts hide it');
+  assert.equal(rule(false, true, 'takeaway'), false, 'other orders follow the receipt setting');
+  assert.equal(rule(false, false, 'delivery'), false, 'both off: hidden');
+  assert.equal(rule(true, false, 'dine_in'), true, 'receipt setting on: shown');
 });
 
 test('delivery details fall back to the saved address and skip empty blocks', () => {
@@ -604,7 +643,9 @@ test('browser invoice shows the order type and the delivery block', () => {
   assert.ok(html.includes('Delivery / <span dir="rtl">توصيل</span>'));
   assert.ok(html.includes('data-testid="saudi-deliver-to"'));
   assert.ok(html.includes('Ahmed'));
-  assert.ok(html.includes('+966 0550000001'));
+  assert.ok(html.includes('Phone: <span dir="ltr">055 000 0001</span>'), 'grouped phone');
+  assert.ok(/\.deliver-to \{[^}]*font-weight: 400/.test(html), 'detail lines in normal weight');
+  assert.ok(html.includes('<div class="center heading">DELIVER TO'), 'heading stays bold');
   assert.ok(html.includes('Al Khalidiyah, near Al Rajhi Bank'));
 
   const noPhone: string = generateSaudiBillHtml(
@@ -615,5 +656,10 @@ test('browser invoice shows the order type and the delivery block', () => {
       deliveryShowCustomerPhoneAlways: false,
     },
   );
-  assert.ok(!noPhone.includes('0550000001'), 'phone hidden when both phone settings are off');
+  assert.ok(!noPhone.includes('055 000 0001'), 'phone hidden when both phone settings are off');
+  const deliveryOnly: string = generateSaudiBillHtml(
+    { ...bill(), payment_details: [], order: deliveryOrder() },
+    { qrDataUrl: null, showCustomerPhone: false },
+  );
+  assert.ok(deliveryOnly.includes('055 000 0001'), 'delivery setting on by default: shown');
 });

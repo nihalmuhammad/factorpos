@@ -198,7 +198,8 @@ export function generateSaudiBillHtml(bill: Bill, opts: SaudiWebInvoiceOptions):
   .grand-ar td { font-size: 1.2em; font-weight: 800; }
   .qr { display: block; width: 38mm; height: 38mm; margin: 8px auto 4px; image-rendering: pixelated; }
   .note { font-size: 0.9em; margin-top: 6px; }
-  .deliver-to { border-top: 1px solid #000; border-bottom: 1px solid #000; margin-top: 4px; padding: 4px 0; font-weight: 800; font-size: 1.1em; overflow-wrap: anywhere; }
+  .deliver-to { border-top: 1px solid #000; border-bottom: 1px solid #000; margin-top: 4px; padding: 4px 0; font-weight: 400; overflow-wrap: anywhere; }
+  .deliver-to .heading { font-weight: 800; }
   .meta td.order-type { text-align: center; font-size: 1.35em; font-weight: 800; padding: 3px 0; }
 </style>
 </head>
@@ -222,7 +223,7 @@ export function generateSaudiBillHtml(bill: Bill, opts: SaudiWebInvoiceOptions):
   </table>
   ${
     delivery
-      ? `<div class="deliver-to" data-testid="saudi-deliver-to"><div class="center">DELIVER TO / <span dir="rtl">التوصيل إلى</span></div>${delivery.name ? `<div>Customer: <span dir="auto">${esc(delivery.name)}</span></div>` : ''}${delivery.phone ? `<div>Phone: <span dir="ltr">${esc(delivery.phone)}</span></div>` : ''}${delivery.address ? `<div>Address: <span dir="auto">${esc(delivery.address).replace(/\n/g, '<br>')}</span></div>` : ''}</div>`
+      ? `<div class="deliver-to" data-testid="saudi-deliver-to"><div class="center heading">DELIVER TO / <span dir="rtl">التوصيل إلى</span></div>${delivery.name ? `<div>Customer: <span dir="auto">${esc(delivery.name)}</span></div>` : ''}${delivery.phone ? `<div>Phone: <span dir="ltr">${esc(delivery.phone)}</span></div>` : ''}${delivery.address ? `<div>Address: <span dir="auto">${esc(delivery.address).replace(/\n/g, '<br>')}</span></div>` : ''}</div>`
       : ''
   }
   <table class="items" style="margin-top:6px">

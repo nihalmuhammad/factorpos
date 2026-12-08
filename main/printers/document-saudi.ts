@@ -345,18 +345,18 @@ export function renderSaudiReceiptLines(
     phone: business?.show_customer_phone !== false ? business?.customer_phone : '',
   });
   if (delivery) {
-    // FactorPOS: a delivery invoice carries the drop-off details in bold, so it can
-    // go with the food instead of a separate slip. Printed text only, not sent to ZATCA.
+    // FactorPOS: a delivery invoice carries the drop-off details, so it can go with the
+    // food instead of a separate slip. Printed text only, not sent to ZATCA. Only the
+    // heading is bold: bold digits smear on thermal paper (6 and 8 look alike).
     lines.push(dash);
     center(canPrintArabic ? 'DELIVER TO / التوصيل إلى' : 'DELIVER TO', ['BOLD']);
-    const boldLines = (text: string) => {
-      for (const part of wrapText(text, cols))
-        pushArabicAware(`{BOLD}${normalize(part)}{/BOLD}`, part, false);
+    const plainLines = (text: string) => {
+      for (const part of wrapText(text, cols)) pushArabicAware(normalize(part), part, false);
     };
-    if (delivery.name) boldLines(`Customer: ${delivery.name}`);
-    if (delivery.phone) boldLines(`Phone: ${delivery.phone}`);
+    if (delivery.name) plainLines(`Customer: ${delivery.name}`);
+    if (delivery.phone) plainLines(`Phone: ${delivery.phone}`);
     if (delivery.address)
-      for (const part of delivery.address.split(/\r?\n/)) boldLines(`Address: ${part}`);
+      for (const part of delivery.address.split(/\r?\n/)) plainLines(`Address: ${part}`);
   } else if (business?.show_customer_name !== false && business?.customer_name) {
     lines.push(normalize(row('Customer:', String(business.customer_name), cols)));
   }
