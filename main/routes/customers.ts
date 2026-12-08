@@ -10,6 +10,7 @@ import { parsePhoneE164, stripPhoneDigits } from '../lib/phone';
 import { validateCustomerAddress } from './orders-validation';
 import { TERMINAL_ITEM_STATUSES } from '../../shared/order-item-status';
 import { ACTIVE_CATEGORIES_CTE_CLAUSES } from './categories';
+import { CustomerImportError, importCustomersCsv } from '../services/customer-import';
 
 export function parseCustomer(c: any): any {
   if (!c) return c;
@@ -265,6 +266,31 @@ router.post(
       res.locals.postHogError = error;
       console.error('[API] Internal error:', error);
       res.status(500).json({ error: 'Internal server error' });
+    }
+  },
+);
+
+// FactorPOS: bulk import from a CSV file. dry_run returns the preview without
+// saving; existing customers are never changed.
+router.post(
+  '/import',
+  customerWriteRateLimit,
+  requirePermission('customers.maintenance'),
+  (req: Request, res: Response) => {
+    try {
+      const body = req.body && typeof req.body === 'object' ? req.body : {};
+      const result = importCustomersCsv(getDatabase(), body.csv, {
+        country: getSettingValue('country') || '',
+        dryRun: body.dry_run !== false,
+      });
+      res.status(result.dry_run ? 200 : 201).json(result);
+    } catch (error: unknown) {
+      if (error instanceof CustomerImportError) {
+        return res.status(400).json({ error: error.message });
+      }
+      res.locals.postHogError = error;
+      console.error('[API] Customer import failed:', error);
+      res.status(500).json({ error: 'Customer import failed' });
     }
   },
 );

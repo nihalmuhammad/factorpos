@@ -210,7 +210,7 @@ function trimSpreadsheetEdge(value: string): string {
   return value.replace(SPREADSHEET_EDGE_PADDING_RE, '');
 }
 
-class CsvImportError extends Error {
+export class CsvImportError extends Error {
   readonly statusCode = 400;
 
   constructor(message: string) {
@@ -221,10 +221,16 @@ class CsvImportError extends Error {
 
 // ─── CSV helpers ─────────────────────────────────────────────────────────────
 
-function parseCSV(text: string): string[][] {
+// FactorPOS: exported (with optional limits) so the customer CSV import reuses this parser.
+export function parseCSV(
+  text: string,
+  limits: { maxBytes?: number; maxRows?: number } = {},
+): string[][] {
+  const maxBytes = limits.maxBytes ?? MAX_CSV_BYTES;
+  const maxRows = limits.maxRows ?? MAX_CSV_ROWS;
   if (typeof text !== 'string') throw new CsvImportError('CSV data must be a string');
-  if (Buffer.byteLength(text, 'utf8') > MAX_CSV_BYTES) {
-    throw new CsvImportError(`CSV exceeds the ${MAX_CSV_BYTES}-byte size limit`);
+  if (Buffer.byteLength(text, 'utf8') > maxBytes) {
+    throw new CsvImportError(`CSV exceeds the ${maxBytes}-byte size limit`);
   }
   // Strip a single leading UTF-8 BOM from Excel/Sheets exports after byte bounds check.
   const source = text.startsWith('\uFEFF') ? text.slice(1) : text;
@@ -257,8 +263,8 @@ function parseCSV(text: string): string[][] {
     pushField();
     if (fields.some((value) => value.trim())) {
       rows.push(fields);
-      if (rows.length > MAX_CSV_ROWS) {
-        throw new CsvImportError(`CSV exceeds the ${MAX_CSV_ROWS}-row limit`);
+      if (rows.length > maxRows) {
+        throw new CsvImportError(`CSV exceeds the ${maxRows}-row limit`);
       }
     }
     fields = [];
