@@ -26,8 +26,26 @@ export interface SaudiDeliveryDetails {
 }
 
 /**
- * FactorPOS: who and where a delivery invoice goes to, printed in bold so the invoice
- * can travel with the food instead of a separate slip. Null for other order types and
+ * FactorPOS: a customer phone as the driver reads it on paper. A Saudi mobile
+ * (+9665…, 9665…, 009665…, +966 05…, or 05…) prints in the local form grouped 3-3-4,
+ * "056 868 1423". Anything else prints as stored, with spacing tidied. Print only:
+ * the stored number is never changed.
+ */
+export function printablePhone(value: unknown): string {
+  const stored = typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
+  if (!stored) return '';
+  if (!/^\+?[\d\s().-]+$/.test(stored)) return stored; // not just a number: leave it
+  const digits = stored.replace(/\D/g, '');
+  const national = /^(?:00)?9660?(5\d{8})$/.exec(digits)?.[1] ?? /^0(5\d{8})$/.exec(digits)?.[1];
+  if (!national) return stored;
+  const local = `0${national}`;
+  return `${local.slice(0, 3)} ${local.slice(3, 6)} ${local.slice(6)}`;
+}
+
+/**
+ * FactorPOS: who and where a delivery invoice goes to, so the invoice can travel with
+ * the food instead of a separate slip. The phone is grouped for reading (see
+ * printablePhone). Null for other order types and
  * for a delivery order with nothing to print. The address is the order's own, then
  * the customer's saved one.
  */
@@ -44,7 +62,7 @@ export function saudiDeliveryDetails(
   const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
   const details = {
     name: text(contact.name),
-    phone: text(contact.phone),
+    phone: printablePhone(contact.phone),
     address: text(o.delivery_address) || text(o.customer?.address),
   };
   return details.name || details.phone || details.address ? details : null;
