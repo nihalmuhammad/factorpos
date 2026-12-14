@@ -10699,7 +10699,98 @@ export const FACTORPOS_MIGRATIONS: { id: string; up: () => void }[] = [
       }
     },
   },
+  {
+    // Hold any cart, not only a dine-in cart on a table.
+    id: '2026-12-08-held-orders-any-order',
+    up: () => migrateHeldOrdersAnyOrder(db),
+  },
 ];
+
+const heldOrdersAnyOrderDdl = (name: string) => `
+  CREATE TABLE ${name} (
+    id TEXT PRIMARY KEY,
+    table_id TEXT,
+    order_type TEXT NOT NULL DEFAULT 'dine_in',
+    express INTEGER NOT NULL DEFAULT 0,
+    label TEXT,
+    hold_number INTEGER,
+    items TEXT NOT NULL,
+    customer_id TEXT,
+    guest_count INTEGER DEFAULT 1,
+    order_notes TEXT,
+    waived_charge_ids TEXT NOT NULL DEFAULT '[]',
+    opted_in_charge_ids TEXT NOT NULL DEFAULT '[]',
+    delivery_address TEXT,
+    delivery_note TEXT,
+    expected_payment_method TEXT,
+    expected_payment_method_id INTEGER,
+    online_platform TEXT,
+    external_order_id TEXT,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+  )
+`;
+
+/**
+ * Rebuilds held_orders so a hold may have no table (SQLite cannot drop NOT NULL
+ * in place). Every existing hold was a dine-in table hold. Exported for the
+ * migration test.
+ */
+export function migrateHeldOrdersAnyOrder(target: Database.Database): void {
+  const columns = target.prepare('PRAGMA table_info(held_orders)').all() as {
+    name: string;
+    notnull: number;
+  }[];
+  const tableIdColumn = columns.find((column) => column.name === 'table_id');
+  const alreadyMigrated =
+    columns.some((column) => column.name === 'order_type') && tableIdColumn?.notnull === 0;
+
+  if (columns.length === 0) {
+    target.exec(heldOrdersAnyOrderDdl('held_orders'));
+  } else if (!alreadyMigrated) {
+    const has = (name: string) => columns.some((column) => column.name === name);
+    const waived = has('waived_charge_ids') ? "COALESCE(waived_charge_ids, '[]')" : "'[]'";
+    const optedIn = has('opted_in_charge_ids') ? "COALESCE(opted_in_charge_ids, '[]')" : "'[]'";
+    const before = (target.prepare('SELECT COUNT(*) AS n FROM held_orders').get() as { n: number })
+      .n;
+    // Copied out and back rather than renamed, so the stored schema keeps the
+    // plain table name that schema health compares against.
+    target.exec(heldOrdersAnyOrderDdl('held_orders_any_order'));
+    target.exec(`
+      INSERT INTO held_orders_any_order
+        (id, table_id, order_type, items, customer_id, guest_count, order_notes,
+         waived_charge_ids, opted_in_charge_ids, created_at, updated_at)
+        SELECT id, table_id, 'dine_in', items, customer_id, guest_count, order_notes,
+               ${waived}, ${optedIn}, created_at, updated_at
+        FROM held_orders;
+      DROP TABLE held_orders;
+    `);
+    target.exec(heldOrdersAnyOrderDdl('held_orders'));
+    target.exec(`
+      INSERT INTO held_orders SELECT * FROM held_orders_any_order;
+      DROP TABLE held_orders_any_order;
+    `);
+    const after = (target.prepare('SELECT COUNT(*) AS n FROM held_orders').get() as { n: number })
+      .n;
+    if (after !== before) {
+      throw new Error(`Held orders migration kept ${after} of ${before} holds; rolled back`);
+    }
+  }
+
+  // Older builds kept one hold per table by convention only. A stray duplicate
+  // keeps its cart as a hold without a table rather than being dropped.
+  target.exec(`
+    UPDATE held_orders SET table_id = NULL
+    WHERE table_id IS NOT NULL AND EXISTS (
+      SELECT 1 FROM held_orders newer
+      WHERE newer.table_id = held_orders.table_id
+        AND (newer.updated_at > held_orders.updated_at
+          OR (newer.updated_at = held_orders.updated_at AND newer.rowid > held_orders.rowid))
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_held_orders_one_per_table
+      ON held_orders(table_id) WHERE table_id IS NOT NULL;
+  `);
+}
 
 /** Exported for the migration test, which runs it on a copy of a simulation-era database. */
 export function migrateZatcaChainPerEnvironment(target: Database.Database): void {

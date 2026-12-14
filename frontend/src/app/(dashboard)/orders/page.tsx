@@ -2301,9 +2301,9 @@ export default function OrdersPage() {
           </div>
         ) : (
           <div className="flex-1 min-h-0 overflow-y-auto grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 gap-4 content-start items-start auto-rows-max">
-            {Object.values(heldOrdersStore.orders).map((heldOrder) => (
+            {Object.entries(heldOrdersStore.orders).map(([heldTableId, heldOrder]) => (
               <div
-                key={heldOrder.tableId}
+                key={heldTableId}
                 className="bg-card rounded-xl border border-blue-200 overflow-hidden flex flex-col shadow-sm hover:shadow-md transition-shadow"
               >
                 <div className="p-4 border-b border-border bg-blue-50/50 flex justify-between items-center">
@@ -2336,15 +2336,15 @@ export default function OrdersPage() {
                   <Button
                     onClick={async () => {
                       try {
-                        const held = await heldOrdersStore.restoreOrder(heldOrder.tableId);
+                        const held = await heldOrdersStore.restoreOrder(heldTableId);
                         if (held) {
                           // Settle the target type first: a real type change clears
                           // the charge selections, so installing them afterwards is
                           // what preserves the resumed cart's waivers and opt-ins.
-                          cartStore.setOrderType('dine_in');
+                          cartStore.setOrderType(held.orderType ?? 'dine_in');
                           cartStore.loadItems(
                             held.items,
-                            heldOrder.tableId,
+                            heldTableId,
                             held.customerId,
                             held.guestCount,
                             held.orderNotes,
@@ -2371,7 +2371,7 @@ export default function OrdersPage() {
                       if (await confirm(tOrders('deleteHeldConfirm'), { destructive: true })) {
                         try {
                           const deleted = await heldOrdersStore.removeHeldOrder(
-                            heldOrder.tableId,
+                            heldTableId,
                             heldOrder.id,
                           );
                           if (deleted) {

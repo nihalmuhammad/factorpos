@@ -512,6 +512,7 @@ const FR_INTENTIONAL_IDENTICAL: ReadonlySet<string> = new Set([
   'common.brandName', // brand
   'common.logoAlt', // brand
   'common.tableFallback', // same word in French
+  'pos.heldTableTitle', // "Table {table}" is the same in French
   'common.total', // same word in French
   'permissionMatrix.areas.tables', // "tables" is the same word in French
   'customer.ptsSuffix', // standard abbreviation

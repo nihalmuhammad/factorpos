@@ -56,6 +56,8 @@ export interface CashSessionClosePreview {
     sample?: CashSessionClosePreviewOrder[];
   };
   would_block_close: boolean;
+  /** Held carts still open; closing the shift keeps them. */
+  held_orders_open?: number;
 }
 
 /** Result of a shift refresh. Superseded calls carry no session and must not

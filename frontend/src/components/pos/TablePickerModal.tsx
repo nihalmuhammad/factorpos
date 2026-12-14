@@ -18,6 +18,8 @@ interface Props {
   onPlaceOrder: () => void;
   onHoldTable: (tableId: string) => void;
   onClose: () => void;
+  /** Replaces "Select table", e.g. while picking a table to hold the cart on. */
+  heading?: string;
 }
 
 type PosKey = keyof AppConfig['Messages']['pos'];
@@ -55,6 +57,7 @@ export default function TablePickerModal({
   onPlaceOrder,
   onHoldTable,
   onClose,
+  heading,
 }: Props) {
   const heldOrders = useHeldOrdersStore();
   // FactorPOS: natural order (T1, T2 … T10), not text order (T1, T10, T2).
@@ -93,7 +96,7 @@ export default function TablePickerModal({
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
       <div className="bg-card rounded-2xl p-4 sm:p-6 w-full max-w-lg md:max-w-3xl lg:max-w-5xl max-h-[85vh] overflow-y-auto">
         <div className="flex justify-between items-center mb-4">
-          <h2 className="text-lg font-bold">{t('selectTable')}</h2>
+          <h2 className="text-lg font-bold">{heading ?? t('selectTable')}</h2>
           <button
             onClick={onClose}
             className="touch-target rounded-full text-gray-400 hover:text-muted-foreground active:bg-muted"

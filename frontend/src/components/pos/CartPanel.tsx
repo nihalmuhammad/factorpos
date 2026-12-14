@@ -26,11 +26,8 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import api from '@/lib/api';
 import type { CustomPaymentMethod } from '@/lib/payment-methods';
 import { useCartStore } from '@/store/cart';
-import { useHeldOrdersStore } from '@/store/held-orders';
 import { useAuthStore } from '@/store/auth';
-import { usePosSettingsStore } from '@/store/pos-settings';
 import { useTranslations } from 'use-intl';
-import toast from 'react-hot-toast';
 import type { Table, Order, OrderItem, CartItem } from '@/lib/types';
 import { useFormatCurrency } from '@/hooks/useFormatCurrency';
 import { fractionalQuantityStep, roundToQuantityPrecision } from '@/lib/utils';
@@ -63,6 +60,8 @@ interface Props {
   existingOrder?: Order | null;
   storeTimezone?: string;
   onCancelExistingOrderMode?: () => void;
+  /** Holds the cart (on its table, by name, or after picking a table on pay-later tills). */
+  onHold?: () => void;
 }
 
 const ORDER_TYPES = ['dine_in', 'takeaway', 'delivery', 'online'] as const;
@@ -247,7 +246,6 @@ function ItemQuantityControl({
 }
 
 export default function CartPanel({
-  tables,
   submitting,
   onPlaceOrder,
   onSendToPayment,
@@ -261,9 +259,9 @@ export default function CartPanel({
   existingOrder,
   storeTimezone,
   onCancelExistingOrderMode,
+  onHold,
 }: Props) {
   const cart = useCartStore();
-  const heldOrders = useHeldOrdersStore();
   const { user, currentTenant } = useAuthStore();
   const canOverridePrice = tenantCan(currentTenant, 'orders.item.price_override');
   const [priceOverrideState, setPriceOverrideState] = useState<{
@@ -288,7 +286,6 @@ export default function CartPanel({
     onModalOpenChange?.(priceOverrideOpen || effectiveDetailsDrawerOpen);
     return () => onModalOpenChange?.(false);
   }, [priceOverrideOpen, effectiveDetailsDrawerOpen, onModalOpenChange]);
-  const billingType = usePosSettingsStore((s) => s.billingType);
   const { kotTill } = useEdition();
   // FactorPOS KOT till: Place Order takes the colour of the selected tab.
   const placeOrderClass = kotTill
@@ -431,12 +428,7 @@ export default function CartPanel({
             ? t('scheduledDstAmbiguousError', { timezone: effectiveTimezone })
             : t('scheduledInvalidTimeError', { timezone: effectiveTimezone })
       : null;
-  const canHold =
-    isRestaurant &&
-    cart.orderType === 'dine_in' &&
-    cart.tableId &&
-    cart.items.length > 0 &&
-    billingType === 'postpaid';
+  const canHold = Boolean(onHold) && cart.items.length > 0 && !existingOrder;
 
   const isDeliveryOrder = cart.orderType === 'delivery';
   const [customPaymentMethods, setCustomPaymentMethods] = useState<CustomPaymentMethod[]>([]);
@@ -474,33 +466,6 @@ export default function CartPanel({
   const addableCharges = applicableCharges.filter(
     (charge) => !charge.is_default_active && !cart.optedInChargeIds.has(charge.id),
   );
-
-  const handleHold = async () => {
-    if (!cart.tableId) {
-      toast.error(t('selectTableFirst'));
-      return;
-    }
-    if (cart.items.length === 0) {
-      toast.error(t('cartEmpty'));
-      return;
-    }
-    const tableName = tables.find((t) => t.id === cart.tableId)?.name || cart.tableId;
-    try {
-      await heldOrders.holdOrder(
-        cart.tableId,
-        cart.items,
-        cart.customerId,
-        cart.guestCount,
-        cart.orderNotes,
-        [...cart.waivedChargeIds],
-        [...cart.optedInChargeIds],
-      );
-      cart.clearCart();
-      toast.success(t('orderHeldFor', { table: tableName }));
-    } catch {
-      toast.error(t('holdOrderFailed'));
-    }
-  };
 
   const isDrawer = variant === 'drawer';
 
@@ -1206,15 +1171,15 @@ export default function CartPanel({
         )}
         <div className="flex flex-wrap gap-2">
           {canHold && (
-            <Button variant="outline" onClick={handleHold} className="shrink-0 px-3">
-              <Pause size={14} className="me-1 shrink-0" />
+            <Button
+              variant="outline"
+              onClick={onHold}
+              className="shrink-0 px-2 text-sm"
+              title={t('holdButtonTitle')}
+              data-testid="pos-hold-btn"
+            >
+              <Pause size={13} className="me-1 shrink-0" />
               <span className="truncate">{t('holdButton')}</span>
-              <span
-                aria-hidden="true"
-                className="hidden sm:inline-flex shrink-0 ms-1 px-1 py-0.2 rounded border border-border text-[10px] font-mono text-muted-foreground"
-              >
-                F8
-              </span>
             </Button>
           )}
           {existingOrder ? (

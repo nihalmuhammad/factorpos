@@ -34,9 +34,33 @@ const heldOrderWriteRateLimit = expressRateLimit({
 const TABLE_STATUS_HELD = 'held';
 const TABLE_STATUS_AVAILABLE = 'available';
 
+const HELD_ORDER_TYPES = ['dine_in', 'takeaway', 'delivery', 'online'] as const;
+type HeldOrderType = (typeof HELD_ORDER_TYPES)[number];
+const MAX_LABEL_LENGTH = 120;
+const MAX_DELIVERY_TEXT_LENGTH = 500;
+const MAX_SHORT_TEXT_LENGTH = 120;
+
 interface HeldOrderRow {
   id: string;
-  table_id: string;
+  table_id: string | null;
+  order_type: string | null;
+  label: string | null;
+  hold_number: number | null;
+  express: number | null;
+  delivery_address: string | null;
+  delivery_note: string | null;
+  expected_payment_method: string | null;
+  expected_payment_method_id: number | null;
+  online_platform: string | null;
+  external_order_id: string | null;
+  customer_name: string | null;
+  customer_phone: string | null;
+  customer_phone_digits: string | null;
+  customer_country_code: string | null;
+  customer_email: string | null;
+  customer_address: string | null;
+  customer_notes: string | null;
+  customer_exists: number | null;
   items: string;
   customer_id: string | null;
   guest_count: number;
@@ -140,28 +164,51 @@ function parseStoredChargeSelection(raw: unknown): string[] {
   }
 }
 
-function validateHeldOrderInput(
-  body: any,
-  db: any,
-): {
-  tableId: string;
+function optionalText(value: unknown, field: string, maxLength: number): string | null {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== 'string') throw new Error(`${field} must be a string`);
+  const trimmed = value.trim();
+  if (trimmed.length > maxLength)
+    throw new Error(`${field} must be at most ${maxLength} characters`);
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+export interface HeldOrderInput {
+  tableId: string | null;
+  orderType: HeldOrderType;
+  express: boolean;
+  label: string | null;
   items: unknown[];
   customerId: string | number | null;
   guestCount: number;
   orderNotes: string;
   waivedChargeIds: string[];
   optedInChargeIds: string[];
-} {
+  deliveryAddress: string | null;
+  deliveryNote: string | null;
+  expectedPaymentMethod: string | null;
+  expectedPaymentMethodId: number | null;
+  onlinePlatform: string | null;
+  externalOrderId: string | null;
+}
+
+function validateHeldOrderInput(body: any, db: any): HeldOrderInput {
   if (!isRecord(body)) {
     throw new Error('Request body must be an object');
   }
   const { tableId, items, customerId, guestCount, orderNotes } = body;
   if (
-    typeof tableId !== 'string' ||
-    tableId.trim().length === 0 ||
-    tableId.length > MAX_IDENTIFIER_LENGTH
+    tableId !== undefined &&
+    tableId !== null &&
+    (typeof tableId !== 'string' ||
+      tableId.trim().length === 0 ||
+      tableId.length > MAX_IDENTIFIER_LENGTH)
   ) {
-    throw new Error('tableId must be a non-empty string');
+    throw new Error('tableId must be a non-empty string when given');
+  }
+  const orderType = body.orderType ?? 'dine_in';
+  if (!HELD_ORDER_TYPES.includes(orderType)) {
+    throw new Error(`orderType must be one of ${HELD_ORDER_TYPES.join(', ')}`);
   }
   if (!Array.isArray(items) || items.length === 0 || items.length > MAX_HELD_ORDER_ITEMS) {
     throw new Error(`items must contain between 1 and ${MAX_HELD_ORDER_ITEMS} items`);
@@ -177,14 +224,42 @@ function validateHeldOrderInput(
     throw new Error('orderNotes must be a string');
   }
   validateOrderNotes(db, orderNotes);
+  if (body.express !== undefined && body.express !== null && typeof body.express !== 'boolean') {
+    throw new Error('express must be a boolean');
+  }
+  const expectedPaymentMethodId = body.expectedPaymentMethodId ?? null;
+  if (
+    expectedPaymentMethodId !== null &&
+    (!Number.isSafeInteger(expectedPaymentMethodId) || expectedPaymentMethodId <= 0)
+  ) {
+    throw new Error('expectedPaymentMethodId must be a positive integer');
+  }
   return {
-    tableId,
+    tableId: typeof tableId === 'string' ? tableId : null,
+    orderType,
+    // Express is a takeaway sale paid now; on any other type the flag means nothing.
+    express: body.express === true && orderType === 'takeaway',
+    label: optionalText(body.label, 'label', MAX_LABEL_LENGTH),
     items,
     customerId: customerId ?? null,
     guestCount: guestCount ?? 1,
     orderNotes: orderNotes ?? '',
     waivedChargeIds: sanitizeChargeSelection(body.waivedChargeIds, 'waivedChargeIds'),
     optedInChargeIds: sanitizeChargeSelection(body.optedInChargeIds, 'optedInChargeIds'),
+    deliveryAddress: optionalText(
+      body.deliveryAddress,
+      'deliveryAddress',
+      MAX_DELIVERY_TEXT_LENGTH,
+    ),
+    deliveryNote: optionalText(body.deliveryNote, 'deliveryNote', MAX_DELIVERY_TEXT_LENGTH),
+    expectedPaymentMethod: optionalText(
+      body.expectedPaymentMethod,
+      'expectedPaymentMethod',
+      MAX_SHORT_TEXT_LENGTH,
+    ),
+    expectedPaymentMethodId,
+    onlinePlatform: optionalText(body.onlinePlatform, 'onlinePlatform', MAX_SHORT_TEXT_LENGTH),
+    externalOrderId: optionalText(body.externalOrderId, 'externalOrderId', MAX_SHORT_TEXT_LENGTH),
   };
 }
 
@@ -199,11 +274,37 @@ function parseStoredHeldOrder(row: HeldOrderRow): Record<string, unknown> | null
     ) {
       return null;
     }
+    const orderType = HELD_ORDER_TYPES.includes(row.order_type as HeldOrderType)
+      ? row.order_type
+      : 'dine_in';
     return {
       id: row.id,
       tableId: row.table_id,
+      orderType,
+      label: row.label,
+      holdNumber: row.hold_number,
+      express: row.express === 1 && orderType === 'takeaway',
       items,
       customerId: row.customer_id,
+      customer:
+        row.customer_id && row.customer_exists
+          ? {
+              id: row.customer_id,
+              name: row.customer_name ?? '',
+              phone: row.customer_phone ?? '',
+              phone_digits: row.customer_phone_digits,
+              country_code: row.customer_country_code ?? '',
+              email: row.customer_email,
+              address: row.customer_address,
+              notes: row.customer_notes,
+            }
+          : null,
+      deliveryAddress: row.delivery_address ?? '',
+      deliveryNote: row.delivery_note ?? '',
+      expectedPaymentMethod: row.expected_payment_method ?? '',
+      expectedPaymentMethodId: row.expected_payment_method_id ?? null,
+      onlinePlatform: row.online_platform ?? '',
+      externalOrderId: row.external_order_id ?? '',
       guestCount:
         Number.isSafeInteger(row.guest_count) && row.guest_count > 0 ? row.guest_count : 1,
       orderNotes: row.order_notes || '',
@@ -216,6 +317,43 @@ function parseStoredHeldOrder(row: HeldOrderRow): Record<string, unknown> | null
   }
 }
 
+const HELD_ORDERS_LIST_SQL = `
+  SELECT h.*,
+    c.id IS NOT NULL AS customer_exists,
+    c.name AS customer_name, c.phone AS customer_phone, c.phone_digits AS customer_phone_digits,
+    c.country_code AS customer_country_code, c.email AS customer_email,
+    c.address AS customer_address, c.notes AS customer_notes
+  FROM held_orders h
+  LEFT JOIN customers c ON c.id = h.customer_id
+  ORDER BY h.created_at DESC, h.rowid DESC
+`;
+
+class HoldConflictError extends Error {
+  constructor(
+    message: string,
+    readonly code: 'TABLE_HAS_HELD_ORDER' | 'TABLE_OCCUPIED',
+  ) {
+    super(message);
+  }
+}
+
+/** Smallest number not used by another unnamed hold of the same order type. */
+function nextHoldNumber(db: ReturnType<typeof getDatabase>, orderType: HeldOrderType): number {
+  const used = new Set(
+    (
+      db
+        .prepare(
+          `SELECT hold_number FROM held_orders
+           WHERE table_id IS NULL AND order_type = ? AND hold_number IS NOT NULL`,
+        )
+        .all(orderType) as { hold_number: number }[]
+    ).map((row) => row.hold_number),
+  );
+  let candidate = 1;
+  while (used.has(candidate)) candidate++;
+  return candidate;
+}
+
 router.get(
   '/',
   heldOrderReadRateLimit,
@@ -223,9 +361,7 @@ router.get(
   (req: Request, res: Response) => {
     try {
       const db = getDatabase();
-      const rows = db
-        .prepare('SELECT * FROM held_orders ORDER BY updated_at DESC')
-        .all() as HeldOrderRow[];
+      const rows = db.prepare(HELD_ORDERS_LIST_SQL).all() as HeldOrderRow[];
       const orders: Record<string, unknown>[] = [];
       let skippedCount = 0;
       for (const row of rows) {
@@ -258,74 +394,114 @@ router.post(
       } catch (error: any) {
         return res.status(400).json({ error: error.message });
       }
-      const {
-        tableId,
-        items,
-        customerId,
-        guestCount,
-        orderNotes,
-        waivedChargeIds,
-        optedInChargeIds,
-      } = input;
-      const serializedWaivedChargeIds = JSON.stringify(waivedChargeIds);
-      const serializedOptedInChargeIds = JSON.stringify(optedInChargeIds);
       let heldOrderId = '';
-
-      withTxn(() => {
-        const existing = db
-          .prepare('SELECT id FROM held_orders WHERE table_id = ?')
-          .get(tableId) as { id: string } | undefined;
-        heldOrderId = `ho-${randomUUID().slice(0, 8)}`;
-
-        if (existing) {
+      let holdNumber: number | null = null;
+      try {
+        withTxn(() => {
+          if (input.tableId) {
+            const existing = db
+              .prepare('SELECT id FROM held_orders WHERE table_id = ?')
+              .get(input.tableId);
+            if (existing) {
+              throw new HoldConflictError('Table already has a held order', 'TABLE_HAS_HELD_ORDER');
+            }
+            const activeOrder = db
+              .prepare(
+                `SELECT id FROM orders
+                 WHERE table_id = ? AND status NOT IN ('completed', 'cancelled') LIMIT 1`,
+              )
+              .get(input.tableId);
+            if (activeOrder) {
+              throw new HoldConflictError('Table has an open order', 'TABLE_OCCUPIED');
+            }
+          } else if (!input.label) {
+            holdNumber = nextHoldNumber(db, input.orderType);
+          }
+          heldOrderId = `ho-${randomUUID().slice(0, 8)}`;
+          const timestamp = now();
           db.prepare(`
-          UPDATE held_orders
-          SET id = ?, items = ?, customer_id = ?, guest_count = ?, order_notes = ?,
-              waived_charge_ids = ?, opted_in_charge_ids = ?, updated_at = ?
-          WHERE id = ?
-        `).run(
+            INSERT INTO held_orders (id, table_id, order_type, express, label, hold_number, items,
+              customer_id, guest_count, order_notes, waived_charge_ids, opted_in_charge_ids,
+              delivery_address, delivery_note, expected_payment_method,
+              expected_payment_method_id, online_platform, external_order_id,
+              created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          `).run(
             heldOrderId,
-            JSON.stringify(items),
-            customerId || null,
-            guestCount || 1,
-            orderNotes || '',
-            serializedWaivedChargeIds,
-            serializedOptedInChargeIds,
-            now(),
-            existing.id,
+            input.tableId,
+            input.orderType,
+            input.express ? 1 : 0,
+            input.label,
+            holdNumber,
+            JSON.stringify(input.items),
+            input.customerId === null ? null : String(input.customerId),
+            input.guestCount || 1,
+            input.orderNotes || '',
+            JSON.stringify(input.waivedChargeIds),
+            JSON.stringify(input.optedInChargeIds),
+            input.deliveryAddress,
+            input.deliveryNote,
+            input.expectedPaymentMethod,
+            input.expectedPaymentMethodId,
+            input.onlinePlatform,
+            input.externalOrderId,
+            timestamp,
+            timestamp,
           );
-        } else {
-          db.prepare(`
-          INSERT INTO held_orders (id, table_id, items, customer_id, guest_count, order_notes,
-                                   waived_charge_ids, opted_in_charge_ids, created_at, updated_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        `).run(
-            heldOrderId,
-            tableId,
-            JSON.stringify(items),
-            customerId || null,
-            guestCount || 1,
-            orderNotes || '',
-            serializedWaivedChargeIds,
-            serializedOptedInChargeIds,
-            now(),
-            now(),
-          );
+
+          if (input.tableId) {
+            db.prepare('UPDATE tables SET status = ?, updated_at = ? WHERE id = ?').run(
+              TABLE_STATUS_HELD,
+              timestamp,
+              input.tableId,
+            );
+          }
+        });
+      } catch (error) {
+        if (error instanceof HoldConflictError) {
+          return res.status(409).json({ error: error.message, code: error.code });
         }
-
-        db.prepare('UPDATE tables SET status = ?, updated_at = ? WHERE id = ?').run(
-          TABLE_STATUS_HELD,
-          now(),
-          tableId,
-        );
-      });
+        throw error;
+      }
 
       // Return held order identity so clients can verify snapshot validity on deletion.
-      res.json({ success: true, id: heldOrderId });
+      res.json({ success: true, id: heldOrderId, holdNumber });
     } catch (error: any) {
       res.locals.postHogError = error;
       console.error('[API] Hold order error:', error);
       res.status(500).json({ error: 'Could not hold order' });
+    }
+  },
+);
+
+router.delete(
+  '/by-id/:id',
+  heldOrderWriteRateLimit,
+  requirePermission('held-orders.manage'),
+  (req: Request, res: Response) => {
+    try {
+      const id = req.params.id;
+      const db = getDatabase();
+      let deleted = false;
+      withTxn(() => {
+        const existing = db.prepare('SELECT table_id FROM held_orders WHERE id = ?').get(id) as
+          | { table_id: string | null }
+          | undefined;
+        if (!existing) return;
+        db.prepare('DELETE FROM held_orders WHERE id = ?').run(id);
+        if (existing.table_id) {
+          db.prepare(
+            'UPDATE tables SET status = ?, updated_at = ? WHERE id = ? AND status = ?',
+          ).run(TABLE_STATUS_AVAILABLE, now(), existing.table_id, TABLE_STATUS_HELD);
+        }
+        deleted = true;
+      });
+      // Idempotent like the table route: another till may have recalled it first.
+      res.json({ success: true, deleted });
+    } catch (error: unknown) {
+      res.locals.postHogError = error;
+      console.error('[API] Delete held order error:', error);
+      res.status(500).json({ error: 'Could not delete held order' });
     }
   },
 );

@@ -1,12 +1,14 @@
 'use client';
 
 import { classifyTransportFailure } from '@/lib/transport-failure';
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, type SetStateAction } from 'react';
 import api from '@/lib/api';
 import { useAuthStore } from '@/store/auth';
 import { getSessionBoundaryEpoch } from '@/store/session-events';
 import { useCartStore } from '@/store/cart';
-import { useHeldOrdersStore } from '@/store/held-orders';
+import { useHeldOrdersStore, type HeldOrder, type HeldOrderDetails } from '@/store/held-orders';
+import HeldOrdersDialog, { useHeldOrderNaming } from '@/components/pos/HeldOrdersDialog';
+import { customerHoldLabel } from '@/lib/held-order-cart';
 import { usePosSettingsStore } from '@/store/pos-settings';
 import { useSidebar } from '@/components/ui/sidebar';
 import toast from 'react-hot-toast';
@@ -341,7 +343,15 @@ export default function POSPage() {
   const [showPrintMenuModal, setShowPrintMenuModal] = useState(false);
 
   // Modal state
-  const [showTablePicker, setShowTablePicker] = useState(false);
+  const [showTablePicker, setShowTablePickerState] = useState(false);
+  // Hold mode: tapping a free table holds the cart there instead of selecting it.
+  // Every ordinary open or close of the picker leaves hold mode.
+  const [tablePickerHoldMode, setTablePickerHoldMode] = useState(false);
+  const setShowTablePicker = useCallback((value: SetStateAction<boolean>) => {
+    setTablePickerHoldMode(false);
+    setShowTablePickerState(value);
+  }, []);
+  const [showHeldOrders, setShowHeldOrders] = useState(false);
   const [actionsMenuOpen, setActionsMenuOpen] = useState(false);
   const [addonProduct, setAddonProduct] = useState<Product | null>(null);
   const [addonInitialQuantity, setAddonInitialQuantity] = useState(1);
@@ -1762,10 +1772,8 @@ export default function POSPage() {
           setTables([]);
         }
 
-        // 3. Fetch held orders conditionally
-        if (isTablesRequired) {
-          await heldOrders.fetchHeldOrders();
-        }
+        // 3. Held orders: table holds and holds kept without a table.
+        await heldOrders.fetchHeldOrders();
       } catch {
         toast.error(t('menuLoadFailed'));
       }
@@ -3652,19 +3660,7 @@ export default function POSPage() {
     try {
       const held = await heldOrders.restoreOrder(tableId);
       if (held) {
-        // Settle the target type first so the type change cannot clear the saved
-        // charge selections that loadItems installs afterwards.
-        cart.setOrderType('dine_in');
-        cart.loadItems(
-          held.items,
-          tableId,
-          held.customerId,
-          held.guestCount,
-          held.orderNotes,
-          held.id,
-          held.waivedChargeIds,
-          held.optedInChargeIds,
-        );
+        loadHeldOrderIntoCart(held, tableId);
       } else {
         await heldOrders.fetchHeldOrders();
         toast.error(t('loadOrderFailed'));
@@ -3677,10 +3673,51 @@ export default function POSPage() {
     }
   };
 
-  const handleHoldTable = async (tableId: string) => {
+  /** Settles the order type first so the type change cannot clear the saved charge choices. */
+  const loadHeldOrderIntoCart = (held: HeldOrder, tableId: string | null) => {
+    cart.clearCart();
+    cart.setOrderType(held.orderType ?? 'dine_in');
+    if (held.express && held.orderType === 'takeaway') cart.setExpress(true);
+    cart.loadItems(
+      held.items,
+      tableId,
+      held.customerId,
+      held.guestCount,
+      held.orderNotes,
+      tableId ? held.id : undefined,
+      held.waivedChargeIds,
+      held.optedInChargeIds,
+    );
+    if (held.customer) cart.setCustomer(held.customer);
+    if (held.deliveryAddress) cart.setDeliveryAddress(held.deliveryAddress);
+    if (held.expectedPaymentMethod) {
+      cart.setExpectedPaymentMethod(held.expectedPaymentMethod, held.expectedPaymentMethodId);
+    }
+    if (held.deliveryNote) cart.setDeliveryNote(held.deliveryNote);
+    if (held.onlinePlatform) cart.setOnlinePlatform(held.onlinePlatform);
+    if (held.externalOrderId) cart.setExternalOrderId(held.externalOrderId);
+  };
+
+  const holdDetailsFromCart = (): HeldOrderDetails => ({
+    orderType: cart.orderType,
+    express: cart.express,
+    label: customerHoldLabel(cart.customer),
+    customer: cart.customer,
+    deliveryAddress: cart.deliveryAddress,
+    deliveryNote: cart.deliveryNote,
+    expectedPaymentMethod: cart.expectedPaymentMethod,
+    expectedPaymentMethodId: cart.expectedPaymentMethodId,
+    onlinePlatform: cart.onlinePlatform,
+    externalOrderId: cart.externalOrderId,
+  });
+
+  const tableNames = Object.fromEntries(tables.map((tbl) => [tbl.id, tbl.name]));
+  const heldNaming = useHeldOrderNaming(tableNames);
+
+  const handleHoldTable = async (tableId: string): Promise<boolean> => {
     if (cart.items.length === 0) {
       toast.error(t('cartEmpty'));
-      return;
+      return false;
     }
     const tableName = tables.find((t) => t.id === tableId)?.name || tableId;
     try {
@@ -3692,14 +3729,104 @@ export default function POSPage() {
         cart.orderNotes,
         [...cart.waivedChargeIds],
         [...cart.optedInChargeIds],
+        holdDetailsFromCart(),
       );
       cart.clearCart();
       setShowTablePicker(false);
       toast.success(t('orderHeld', { tableName }));
       await refreshTables();
+      return true;
+    } catch (error) {
+      const code = (error as { response?: { data?: { code?: string } } } | null)?.response?.data
+        ?.code;
+      if (code === 'TABLE_OCCUPIED') {
+        toast.error(t('holdTableOccupied', { table: tableName }));
+      } else if (code === 'TABLE_HAS_HELD_ORDER') {
+        toast.error(t('holdTableAlreadyHeld', { table: tableName }));
+        void heldOrders.fetchHeldOrders().catch(() => {});
+      } else {
+        toast.error(t('holdOrderFailed'));
+      }
+      return false;
+    }
+  };
+
+  const parkCart = async (): Promise<boolean> => {
+    try {
+      const parked = await heldOrders.parkOrder({
+        items: cart.items,
+        customerId: cart.customerId,
+        guestCount: cart.guestCount,
+        orderNotes: cart.orderNotes,
+        waivedChargeIds: [...cart.waivedChargeIds],
+        optedInChargeIds: [...cart.optedInChargeIds],
+        ...holdDetailsFromCart(),
+      });
+      cart.clearCart();
+      toast.success(t('orderHeldNamed', { name: heldNaming.title(parked) }));
+      return true;
     } catch {
       toast.error(t('holdOrderFailed'));
+      return false;
     }
+  };
+
+  // Pay-later tills with tables keep a held cart on a table; everyone else holds it by name.
+  // An Express cart is pay-now and needs no table, so it is always held by name.
+  const holdNeedsTable =
+    isRestaurant && tablesRequired && billingType === 'postpaid' && !cart.express;
+
+  /** Holds the cart now when it can; on a pay-later till without a table it opens the picker. */
+  const holdCart = async (): Promise<boolean> => {
+    if (pendingOrder) return false;
+    if (cart.items.length === 0) {
+      toast.error(t('cartEmpty'));
+      return false;
+    }
+    if (isRestaurant && cart.tableId && !cart.express) return handleHoldTable(cart.tableId);
+    if (holdNeedsTable) {
+      setShowTablePickerState(true);
+      setTablePickerHoldMode(true);
+      return false;
+    }
+    return parkCart();
+  };
+
+  const recallHeldOrder = async (held: HeldOrder) => {
+    let restored: HeldOrder | null = null;
+    try {
+      restored = held.tableId
+        ? await heldOrders.restoreOrder(held.tableId)
+        : held.id
+          ? await heldOrders.recallParkedOrder(held.id)
+          : null;
+    } catch {
+      restored = null;
+    }
+    if (!restored) {
+      toast.error(t('loadOrderFailed'));
+      await heldOrders.fetchHeldOrders().catch(() => {});
+      return;
+    }
+    loadHeldOrderIntoCart(restored, restored.tableId);
+    setShowHeldOrders(false);
+    toast.success(t('heldRecalled', { name: heldNaming.title(restored) }));
+    if (restored.tableId) await refreshTables();
+  };
+
+  const deleteHeldOrder = async (held: HeldOrder) => {
+    try {
+      if (held.tableId) {
+        await heldOrders.removeHeldOrder(held.tableId, held.id);
+        await refreshTables();
+      } else if (held.id) {
+        await heldOrders.removeParkedOrder(held.id);
+      }
+      toast.success(t('heldDeleted'));
+    } catch {
+      toast.error(t('loadOrderFailed'));
+    }
+    await heldOrders.fetchHeldOrders().catch(() => {});
   };
 
   const handleAddItemsToOrder = (table: Table, order: Order) => {
@@ -3951,6 +4078,7 @@ export default function POSPage() {
       setPendingOrder(null);
       cart.clearCart();
     },
+    onHold: () => void holdCart(),
   };
 
   const itemCount = cart.itemCount();
@@ -4030,32 +4158,7 @@ export default function POSPage() {
           ?.click();
       },
       onHoldOrder: () => {
-        if (
-          isRestaurant &&
-          cart.orderType === 'dine_in' &&
-          cart.tableId &&
-          cart.items.length > 0 &&
-          billingType === 'postpaid'
-        ) {
-          const tableName = tables.find((t) => t.id === cart.tableId)?.name || cart.tableId;
-          heldOrders
-            .holdOrder(
-              cart.tableId,
-              cart.items,
-              cart.customerId,
-              cart.guestCount,
-              cart.orderNotes,
-              [...cart.waivedChargeIds],
-              [...cart.optedInChargeIds],
-            )
-            .then(() => {
-              cart.clearCart();
-              toast.success(t('orderHeldFor', { table: tableName }));
-            })
-            .catch(() => {
-              toast.error(t('holdOrderFailed'));
-            });
-        }
+        if (!submitting && !pendingOrder && cart.items.length > 0) void holdCart();
       },
       onToggleFullscreen: () => {
         toggleFullscreen();
@@ -4565,6 +4668,11 @@ export default function POSPage() {
         paymentQueueCount={paymentQueueCount}
         paymentQueueBlockedCount={paymentQueueBlockedCount}
         onShowPaymentQueue={() => setShowPaymentQueue(true)}
+        heldOrderCount={Object.keys(heldOrders.orders).length + heldOrders.parked.length}
+        onShowHeldOrders={() => {
+          setShowHeldOrders(true);
+          void heldOrders.fetchHeldOrders().catch(() => {});
+        }}
         onShowScheduledOrders={() => {
           void refreshScheduledOrders();
           api
@@ -4639,14 +4747,40 @@ export default function POSPage() {
         <TablePickerModal
           tables={tables}
           selectedTableId={cart.tableId}
-          onSelectAvailable={handleSelectAvailableTable}
-          onSelectOccupied={handleSelectOccupiedTable}
-          onSelectHeld={handleSelectHeldTable}
+          heading={tablePickerHoldMode ? t('holdPickTable') : undefined}
+          onSelectAvailable={(tableId, customer) => {
+            if (tablePickerHoldMode) void handleHoldTable(tableId);
+            else handleSelectAvailableTable(tableId, customer);
+          }}
+          onSelectOccupied={(table) => {
+            if (tablePickerHoldMode) toast.error(t('holdTableOccupied', { table: table.name }));
+            else void handleSelectOccupiedTable(table);
+          }}
+          onSelectHeld={(tableId) => {
+            if (tablePickerHoldMode) {
+              toast.error(t('holdTableAlreadyHeld', { table: tableNames[tableId] ?? tableId }));
+            } else {
+              void handleSelectHeldTable(tableId);
+            }
+          }}
           onPlaceOrder={handlePlaceOrder}
-          onHoldTable={handleHoldTable}
+          onHoldTable={(tableId) => void handleHoldTable(tableId)}
           onClose={() => setShowTablePicker(false)}
         />
       )}
+      <HeldOrdersDialog
+        open={showHeldOrders}
+        onOpenChange={setShowHeldOrders}
+        tableNames={tableNames}
+        tableHolds={Object.values(heldOrders.orders)}
+        parkedHolds={heldOrders.parked}
+        cartHasItems={cart.items.length > 0 || Boolean(pendingOrder)}
+        holdCurrentCart={
+          pendingOrder || (holdNeedsTable && !(isRestaurant && cart.tableId)) ? null : holdCart
+        }
+        onRecall={recallHeldOrder}
+        onDelete={deleteHeldOrder}
+      />
 
       {addonProduct && (
         <AddonModal

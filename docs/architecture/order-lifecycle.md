@@ -25,9 +25,13 @@ boundary fails.
 ## Cart and held carts
 
 A held cart is a snapshot of the renderer's cart, not an order. `POST /api/held-orders` stores it in
-`held_orders` and marks the table `held`; nothing is priced, stock is not touched, and no kitchen
-ticket exists. A table holds at most one cart: posting again for the same table replaces the stored
-row, returning a new `ho-` id.
+`held_orders`; nothing is priced, stock is not touched, and no kitchen ticket, bill, invoice number or
+ZATCA document exists. A hold either sits on a table (the table is marked `held`) or has no table:
+any order type can be held by name (the attached customer as "Name · phone", or a per-type number
+such as "Takeaway 3"). A table holds at most one cart: a second hold on it, or a hold on a table with
+an open order, is refused with `409`. The hold keeps its order type, customer, guest count, notes,
+charge choices and delivery fields. Closing a shift only reminds about open holds; it never deletes
+them.
 
 The POS resume path is [`frontend/src/store/held-orders.ts`](../../frontend/src/store/held-orders.ts)
 plus the POS page at `frontend/src/app/(dashboard)/pos/page.tsx`: the store deletes the persisted
