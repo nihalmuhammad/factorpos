@@ -50,6 +50,7 @@ export function ShiftCloseModal({ model }: { model: CashSessionModel }) {
     closePreview?.unpaid_in_shift.count ?? closePreview?.unpaid_in_shift.bill_count ?? 0;
   const unpaidInShiftSample = closePreview?.unpaid_in_shift.sample ?? [];
   const unpaidPendingCents = closePreview?.unpaid_in_shift.pending_cents ?? 0;
+  const heldOrdersOpen = closePreview?.held_orders_open ?? 0;
   // Tracks the first successful print so retries carry the REPRINT banner
   // (same pattern as day close: the backend derives the marker solely from
   // the client flag, and the closure row is never mutated server-side).
@@ -156,6 +157,16 @@ export function ShiftCloseModal({ model }: { model: CashSessionModel }) {
                       )}
                     </ul>
                   )}
+                </div>
+              )}
+              {heldOrdersOpen > 0 && (
+                <div
+                  role="status"
+                  data-testid="shift-close-held-orders-reminder"
+                  className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"
+                >
+                  <AlertTriangle size={16} className="shrink-0 mt-0.5 text-amber-700" />
+                  <p>{tPos('shiftCloseHeldOrdersOpen', { count: heldOrdersOpen })}</p>
                 </div>
               )}
               <div className="flex items-center justify-between text-sm">

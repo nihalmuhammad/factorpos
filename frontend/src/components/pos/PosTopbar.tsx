@@ -11,6 +11,7 @@ import {
   Maximize2,
   Minimize2,
   LockOpen,
+  Pause,
   Lock,
   Printer,
   Store,
@@ -57,6 +58,9 @@ interface Props {
   onShowPaymentQueue?: () => void;
   /** FactorPOS KOT till hides the phone/name customer search to save space. */
   showCustomerSearch?: boolean;
+  /** Held orders (table and labelled); the button shows only when there is one. */
+  heldOrderCount?: number;
+  onShowHeldOrders?: () => void;
 }
 
 export default function PosTopbar({
@@ -89,6 +93,8 @@ export default function PosTopbar({
   paymentQueueBlockedCount = 0,
   onShowPaymentQueue,
   showCustomerSearch = true,
+  heldOrderCount = 0,
+  onShowHeldOrders,
 }: Props) {
   const t = useTranslations('pos');
   const tSettings = useTranslations('settings');
@@ -235,6 +241,26 @@ export default function PosTopbar({
                 ))}
               </DropdownMenuContent>
             </DropdownMenu>
+          )}
+
+          {heldOrderCount > 0 && onShowHeldOrders && (
+            <button
+              type="button"
+              onClick={onShowHeldOrders}
+              data-testid="pos-held-orders-btn"
+              className="touch-target shrink-0 gap-1.5 rounded-lg border border-border bg-card px-2.5 text-sm font-medium text-foreground transition-colors whitespace-nowrap hover:bg-muted active:bg-muted"
+              title={t('heldOrdersTitle')}
+              aria-label={t('heldOrdersTitle')}
+            >
+              <Pause size={16} />
+              <span className="hidden sm:inline">{t('heldButton')}</span>
+              <span
+                data-testid="pos-held-orders-count-badge"
+                className="inline-flex min-w-5 h-5 items-center justify-center rounded-full bg-brand px-1.5 text-xs font-bold tabular-nums text-white"
+              >
+                {heldOrderCount}
+              </span>
+            </button>
           )}
 
           <div className="shrink-0">

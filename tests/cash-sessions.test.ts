@@ -897,6 +897,10 @@ async function main() {
   const guardId = guardOpen.body?.id;
   db.prepare(`UPDATE cash_sessions SET opened_at = ? WHERE id = ?`).run(past(3600_000), guardId);
   const guardBill = seedUnpaidBill('guard');
+  db.prepare(
+    `INSERT INTO held_orders (id, order_type, hold_number, items, created_at, updated_at)
+     VALUES ('ho-shift-close', 'takeaway', 1, '[{"id":"x"}]', ?, ?)`,
+  ).run(past(60_000), past(60_000));
   const closePreview = await request(app)
     .get('/api/cash-sessions/current/close-preview')
     .set('Authorization', `Bearer ${cashierToken}`);
@@ -928,6 +932,19 @@ async function main() {
     nonBlockingClose.status === 200,
     'close with an unpaid bill in-window succeeds (200) and carries bill over',
   );
+  assert(
+    closePreview.body?.held_orders_open === 1,
+    'close-preview counts held orders that are still open',
+  );
+  assert(
+    (
+      db.prepare(`SELECT COUNT(*) AS n FROM held_orders WHERE id = 'ho-shift-close'`).get() as {
+        n: number;
+      }
+    ).n === 1,
+    'closing the shift keeps held orders',
+  );
+  db.prepare(`DELETE FROM held_orders WHERE id = 'ho-shift-close'`).run();
   const guardBillStillUnpaid = db
     .prepare(`SELECT payment_status, balance FROM bills WHERE id = ?`)
     .get(guardBill) as { payment_status: string; balance: number };

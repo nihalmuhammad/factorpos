@@ -401,11 +401,16 @@ router.get(
       }
       const asOf = now();
       const unpaid = findUnpaidInShiftOrders(db, session, asOf);
+      // Held carts outlive the shift; closing only reminds, it never discards them.
+      const heldOrdersOpen = (
+        db.prepare('SELECT COUNT(*) AS n FROM held_orders').get() as { n: number }
+      ).n;
       res.json({
         session_id: session.id,
         opened_by_name: session.opened_by_name,
         opened_at: session.opened_at,
         unpaid_in_shift: unpaid,
+        held_orders_open: heldOrdersOpen,
         would_block_close: false,
       });
     } catch (error: unknown) {

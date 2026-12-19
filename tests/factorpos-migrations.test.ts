@@ -429,6 +429,121 @@ function main() {
     closeDatabase();
   }
 
+  // Held orders from before "hold any order": table-only, dine-in, one per table by convention.
+  {
+    const HELD_MIGRATION_ID = '2026-12-08-held-orders-any-order';
+    freshDir('held-orders');
+    initDatabase();
+    let heldDb = getDatabase();
+    heldDb.exec(`
+      DROP TABLE held_orders;
+      CREATE TABLE held_orders (
+        id TEXT PRIMARY KEY,
+        table_id TEXT NOT NULL,
+        items TEXT NOT NULL,
+        customer_id TEXT,
+        guest_count INTEGER DEFAULT 1,
+        order_notes TEXT,
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+        updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+        waived_charge_ids TEXT NOT NULL DEFAULT '[]',
+        opted_in_charge_ids TEXT NOT NULL DEFAULT '[]'
+      );
+      INSERT INTO held_orders (id, table_id, items, customer_id, guest_count, order_notes,
+                               created_at, updated_at, waived_charge_ids)
+      VALUES
+        ('ho-legacy-a', 'tbl-4', '[{"id":"a"}]', 'cust-1', 3, 'window seat',
+         '2026-12-01T10:00:00.000Z', '2026-12-01T10:00:00.000Z', '["service"]'),
+        ('ho-legacy-old', 'tbl-7', '[{"id":"old"}]', NULL, 1, '',
+         '2026-12-01T09:00:00.000Z', '2026-12-01T09:00:00.000Z', '[]'),
+        ('ho-legacy-new', 'tbl-7', '[{"id":"new"}]', NULL, 2, '',
+         '2026-12-01T11:00:00.000Z', '2026-12-01T11:00:00.000Z', '[]');
+    `);
+    heldDb.prepare('DELETE FROM _factorpos_migrations WHERE id = ?').run(HELD_MIGRATION_ID);
+    closeDatabase();
+    const heldBackupsBefore = backups(/\.db$/).length;
+
+    initDatabase();
+    heldDb = getDatabase();
+    assert(
+      backups(/\.db$/).length === heldBackupsBefore + 1,
+      'held-orders migration takes a backup first',
+    );
+    assert(appliedIds(heldDb).includes(HELD_MIGRATION_ID), 'held-orders migration is recorded');
+    const heldColumns = heldDb.prepare('PRAGMA table_info(held_orders)').all() as any[];
+    const heldColumn = (name: string) => heldColumns.find((column) => column.name === name);
+    assert(heldColumn('table_id')?.notnull === 0, 'held_orders.table_id is now optional');
+    for (const name of [
+      'order_type',
+      'express',
+      'label',
+      'hold_number',
+      'delivery_address',
+      'delivery_note',
+      'expected_payment_method',
+      'expected_payment_method_id',
+      'online_platform',
+      'external_order_id',
+      'customer_id',
+      'waived_charge_ids',
+      'opted_in_charge_ids',
+    ]) {
+      assert(Boolean(heldColumn(name)), `held_orders.${name} exists after the upgrade`);
+    }
+    const heldRows = heldDb.prepare('SELECT * FROM held_orders ORDER BY id').all() as any[];
+    assert(heldRows.length === 3, 'every old hold survives the rebuild');
+    assert(
+      heldRows.every((row) => row.order_type === 'dine_in' && row.express === 0),
+      'old holds default to dine_in, not Express',
+    );
+    const legacyA = heldRows.find((row) => row.id === 'ho-legacy-a');
+    assert(
+      legacyA.table_id === 'tbl-4' &&
+        legacyA.items === '[{"id":"a"}]' &&
+        legacyA.customer_id === 'cust-1' &&
+        legacyA.guest_count === 3 &&
+        legacyA.order_notes === 'window seat' &&
+        legacyA.waived_charge_ids === '["service"]' &&
+        legacyA.created_at === '2026-12-01T10:00:00.000Z',
+      'an old hold keeps its table, items, customer, guests, notes, charges and time',
+    );
+    assert(
+      heldRows.find((row) => row.id === 'ho-legacy-new').table_id === 'tbl-7' &&
+        heldRows.find((row) => row.id === 'ho-legacy-old').table_id === null,
+      'a duplicate table hold keeps the newest on the table and the older as a hold without a table',
+    );
+    heldDb.prepare("INSERT INTO held_orders (id, items) VALUES ('ho-no-table-1', '[]')").run();
+    heldDb.prepare("INSERT INTO held_orders (id, items) VALUES ('ho-no-table-2', '[]')").run();
+    assert(true, 'several holds without a table can coexist');
+    let secondOnTable = false;
+    try {
+      heldDb
+        .prepare("INSERT INTO held_orders (id, table_id, items) VALUES ('ho-dup', 'tbl-4', '[]')")
+        .run();
+    } catch {
+      secondOnTable = true;
+    }
+    assert(secondOnTable, 'a table still takes only one hold');
+    const heldBackupsAfter = backups(/\.db$/).length;
+    closeDatabase();
+    initDatabase();
+    assert(
+      (getDatabase().prepare('SELECT COUNT(*) AS n FROM held_orders').get() as any).n === 5 &&
+        backups(/\.db$/).length === heldBackupsAfter,
+      'opening again does not rebuild held_orders or take another backup',
+    );
+    closeDatabase();
+
+    const idealHeld = buildIdealSchemaDb();
+    const idealHeldColumns = idealHeld.prepare('PRAGMA table_info(held_orders)').all() as any[];
+    assert(
+      idealHeldColumns.find((column) => column.name === 'table_id')?.notnull === 0 &&
+        idealHeldColumns.find((column) => column.name === 'order_type')?.dflt_value === "'dine_in'",
+      'a fresh install has the any-order held_orders shape',
+    );
+    idealHeld.close();
+  }
+
   // A database newer than this build is still refused, never rewritten.
   freshDir('newer');
   initDatabase();

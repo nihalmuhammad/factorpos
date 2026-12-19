@@ -148,9 +148,10 @@ it on.
   Delivery or Online (`KotOrderTypeTabs`). Place Order takes the tab's colour.
   The chosen tab stays after a sale (`cart.keepOrderType`).
 - **Express:** a takeaway sale with `cart.express`; it always uses the pay-first
-  checkout (`shouldTakePaymentNow`), even on a pay-later till, never holds and
-  needs no table. Recorded and printed as Takeaway; the pay screen's badge says
-  Express.
+  checkout (`shouldTakePaymentNow`), even on a pay-later till, is never left
+  open to pay later and needs no table. The cart itself can be held by name
+  and comes back on Express (owner decision 2026-12-08). Recorded and printed
+  as Takeaway; the pay screen's badge says Express.
 - **Typed quantity:** the cart quantity is a number box (`ItemQuantityControl`
   `typeWholeQuantity`): type 15 and press Enter or tap away. Whole units, at
   least 1; − / + stay.
@@ -263,6 +264,30 @@ show, but connecting fails with "FloCafe cloud is disabled".
   its reason. Existing customers are never changed.
 - Reuses the menu import's CSV parser (`parseCSV`, exported from
   `main/routes/menu-csv.ts` with optional size limits: 5 MB / 50,000 rows here).
+
+## Hold and recall any order
+
+- Both editions, both till types. FloCafe holds only a dine-in cart on a table
+  of a pay-later till; FactorPOS holds any cart (Hold button left of Place
+  Order, or F8). Holding makes no order, bill, invoice number, KOT or ZATCA
+  document.
+- Pay-first tills hold at once by name: the attached customer as
+  "Name · phone", else "Takeaway 3", "Delivery 2" (`hold_number`, lowest free
+  number per order type). A cart with a table is held on that table.
+- Pay-later tills hold on the cart's table, or open the table picker in hold
+  mode (a free table holds at once; an occupied or already-held table is
+  refused).
+- `held_orders` (`2026-12-08-held-orders-any-order`) has an optional
+  `table_id` (one hold per table, partial unique index), `order_type` (old rows
+  `dine_in`), `express`, `label`, `hold_number` and the delivery fields. A recalled hold
+  comes back with its own order type and customer.
+- POS top bar: "Held" with a count (hidden at zero) opens the held-orders list
+  (`HeldOrdersDialog`): recall (asks to hold a non-empty cart first) and delete.
+- Upstream difference: a second hold on a held table is refused (`409`)
+  instead of replacing the stored cart.
+- Shift close lists how many holds are still open; holds are never deleted.
+- Express carts (KOT till) can be held: always by name (never on a table),
+  and recall reopens them on Express (`held_orders.express`).
 
 ## Google Drive backups
 
