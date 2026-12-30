@@ -26,14 +26,23 @@ function ConnectByScan(props: { onConnected: () => void; onTypeCode: () => void 
           <li>{text('connect.step2')}</li>
           <li>{text('connect.step3')}</li>
         </ol>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={props.onTypeCode}
-          className="h-11 rounded-full px-6"
-        >
-          {text('connect.typeCode')}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={props.onTypeCode}
+            className="h-11 rounded-full px-6"
+          >
+            {text('connect.typeCode')}
+          </Button>
+          {scan.shown?.supportUrl && (
+            <Button asChild variant="link">
+              <a href={scan.shown.supportUrl} target="_blank" rel="noreferrer">
+                {text('connect.help')}
+              </a>
+            </Button>
+          )}
+        </div>
       </div>
       <ScanBox scan={scan} />
     </div>

@@ -171,6 +171,7 @@ connectRoutes.post(
       code: answer.code,
       qr: await qr(answer.url),
       expiresAt: answer.expiresAt,
+      supportUrl: answer.supportUrl ?? null,
     });
   }),
 );

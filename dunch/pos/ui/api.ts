@@ -52,7 +52,7 @@ export function useScan(
   onDone: (answer: Answer) => void,
   signedIn = false,
 ) {
-  const [shown, setShown] = useState<{ code: string; qr: string } | null>(null);
+  const [shown, setShown] = useState<Pick<Answer, 'code' | 'qr' | 'supportUrl'> | null>(null);
   const [problem, setProblem] = useState<Answer | null>(null);
   const done = useRef(onDone);
   useEffect(() => {
@@ -69,7 +69,9 @@ export function useScan(
     const start = async () => {
       const answer = await call(`/${what}/start`, {});
       if (!live) return;
-      setShown(answer.ok ? { code: answer.code, qr: answer.qr } : null);
+      setShown(
+        answer.ok ? { code: answer.code, qr: answer.qr, supportUrl: answer.supportUrl } : null,
+      );
       setProblem(answer.ok ? null : answer);
       if (answer.ok) next(check, 3000);
       else next(start, 8000);

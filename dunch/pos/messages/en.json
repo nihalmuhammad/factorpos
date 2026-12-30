@@ -4,6 +4,7 @@
   "connect.step2": "Log in to Dunch on your phone, if asked.",
   "connect.step3": "Check the code and tap Connect.",
   "connect.typeCode": "Owner not here? Type a code",
+  "connect.help": "Need help?",
   "connect.testOnly": "Set up without Dunch (test version only)",
   "scan.waiting": "Waiting for your phone…",
   "scan.loading": "Getting a code…",

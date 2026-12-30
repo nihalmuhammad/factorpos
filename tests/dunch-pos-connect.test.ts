@@ -65,6 +65,7 @@ function answer(url: string, body: any) {
         secret: 'the-secret-key',
         url: 'https://dunch.app/c',
         expiresAt: new Date(Date.now() + 900_000).toISOString(),
+        supportUrl: 'https://wa.me/966500000009',
       };
     case '/connect/finish':
       return dunch.connected ? done : { ok: true, waiting: true };
@@ -133,6 +134,7 @@ async function main() {
   const start = await call('/dunch/connect/start', {});
   assert.equal(start.code, 'K7M4-Q2XP');
   assert.match(start.qr, /^<svg/);
+  assert.equal(start.supportUrl, 'https://wa.me/966500000009');
   assert.equal((await call('/dunch/connect/check', {})).waiting, true);
   assert.equal((await call('/dunch/first-pin', { pin: '1234' })).problem, 'not_connected');
   dunch.down = true;
