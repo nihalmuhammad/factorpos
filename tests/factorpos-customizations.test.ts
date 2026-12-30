@@ -671,6 +671,19 @@ test('editions: KOT by default; the ZATCA installer has its own identity and fee
   );
 });
 
+test('editions: Dunch POS shares no identity or update feed with the FactorPOS tills', () => {
+  const zatca = require('../scripts/editions/electron-builder-zatca.cjs');
+  const dunch = require('../scripts/editions/electron-builder-dunch.cjs');
+  assert.equal(dunch.extraMetadata.factorposEdition, 'dunch');
+  assert.equal(dunch.productName, 'Dunch POS');
+  assert.equal(dunch.extraMetadata.productName, 'Dunch POS', 'own data folder');
+  assert.equal(new Set([pkg.build.appId, zatca.appId, dunch.appId]).size, 3, 'three app IDs');
+  assert.equal(dunch.publish.provider, 'generic');
+  assert.match(dunch.publish.url, /\/releases\/download\/dunch-pos-updates$/, 'own update feed');
+  assert.match(dunch.win.artifactName, /^dunch-pos-/);
+  assert.equal(pkg.build.appId, 'com.factorpos.desktop', 'the KOT build is untouched');
+});
+
 test('release: installers build alongside the tests and publish waits for both', () => {
   const yaml = require('js-yaml') as { load: (text: string) => any };
   const text = read('.github/workflows/factorpos-release.yml');

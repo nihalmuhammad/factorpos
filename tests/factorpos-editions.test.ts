@@ -33,7 +33,12 @@ const {
   now,
 } = require('./helpers/test-setup');
 const { currentEdition, setEditionForTests } = require('../main/edition');
-const { billTemplateAllowed, editionFeatures, normalizeEdition } = require('../shared/edition');
+const {
+  billTemplateAllowed,
+  editionFeatures,
+  editionProductName,
+  normalizeEdition,
+} = require('../shared/edition');
 const { settingsRoutes } = require('../main/routes/settings');
 const { authRoutes } = require('../main/routes/auth');
 const { zatcaRoutes } = require('../main/routes/zatca');
@@ -81,6 +86,14 @@ async function main() {
     true,
     'KOT has the fast checkout too: the KOT and bill print after the sale closes',
   );
+
+  assertEqualOrThrow(normalizeEdition('dunch'), 'dunch', 'Dunch POS is its own edition');
+  assertEqualOrThrow(editionProductName('dunch'), 'Dunch POS', 'Dunch POS name');
+  assertEqualOrThrow(editionProductName('kot'), 'FactorPOS', 'KOT name unchanged');
+  assertEqualOrThrow(editionProductName('zatca'), 'FactorPOS ZATCA', 'ZATCA name unchanged');
+  assertEqualOrThrow(editionFeatures('dunch').kotTill, false, 'Dunch POS: standard layout');
+  assertEqualOrThrow(editionFeatures('dunch').zatca, false, 'Dunch POS: no ZATCA yet');
+  assertOrThrow(billTemplateAllowed('dunch', { source: 'core', id: 'classic' }), 'Dunch: classic');
 
   setEditionForTests(null);
   assertEqualOrThrow(currentEdition(), 'kot', 'a build without factorposEdition is KOT');

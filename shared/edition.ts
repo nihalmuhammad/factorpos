@@ -1,5 +1,5 @@
 /**
- * FactorPOS editions. One codebase, two products:
+ * FactorPOS editions. One codebase, three products:
  *
  * - `kot`: the token shop. Customer bill is the compact ORDER NOTE (or FloCafe's
  *   classic bill, or an installed/merchant template); the day token is shown on the
@@ -7,15 +7,17 @@
  * - `zatca`: the Saudi Phase 2 shop. Customer bill is the ZATCA simplified tax invoice
  *   only (signed, QR tags 1–9, reported); no token on screens; ZATCA settings, review
  *   page and alerts.
+ * - `dunch`: Dunch POS, sold with Dunch to other shops. Standard POS layout and bills.
+ *   No ZATCA yet: it will follow the shop's country (MUH-187).
  *
- * Both print kitchen KOT tickets as FloCafe does. The edition is fixed when the
+ * All print kitchen KOT tickets as FloCafe does. The edition is fixed when the
  * installer is built (`factorposEdition` in the packaged package.json, see
  * main/edition.ts). Each edition is its own app (app ID, data folder, update feed), so a
  * till never changes edition on update. Pure TypeScript, shared by the main process and
  * the frontend.
  */
 
-export const FACTORPOS_EDITIONS = ['kot', 'zatca'] as const;
+export const FACTORPOS_EDITIONS = ['kot', 'zatca', 'dunch'] as const;
 export type FactorposEdition = (typeof FACTORPOS_EDITIONS)[number];
 
 export function isFactorposEdition(value: unknown): value is FactorposEdition {
@@ -65,9 +67,14 @@ export interface EditionFeatures {
 }
 
 export function editionFeatures(edition: FactorposEdition): EditionFeatures {
-  return edition === 'zatca'
-    ? { showsOrderToken: false, zatca: true, fastCheckout: true, kotTill: false }
-    : { showsOrderToken: true, zatca: false, fastCheckout: true, kotTill: true };
+  switch (edition) {
+    case 'zatca':
+      return { showsOrderToken: false, zatca: true, fastCheckout: true, kotTill: false };
+    case 'dunch':
+      return { showsOrderToken: true, zatca: false, fastCheckout: true, kotTill: false };
+    default:
+      return { showsOrderToken: true, zatca: false, fastCheckout: true, kotTill: true };
+  }
 }
 
 /**
@@ -79,7 +86,8 @@ export function kotTillLayoutOn(edition: FactorposEdition, setting: unknown): bo
   return editionFeatures(edition).kotTill && setting !== 'off';
 }
 
-/** Short product name for titles: "FactorPOS" or "FactorPOS ZATCA". */
+/** Short product name for titles: "FactorPOS", "FactorPOS ZATCA" or "Dunch POS". */
 export function editionProductName(edition: FactorposEdition): string {
+  if (edition === 'dunch') return 'Dunch POS';
   return edition === 'zatca' ? 'FactorPOS ZATCA' : 'FactorPOS';
 }
