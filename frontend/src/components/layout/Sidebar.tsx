@@ -77,21 +77,23 @@ interface NavItem {
 }
 
 // null = show for all business types
-const inDunch = process.env.NEXT_PUBLIC_FACTORPOS_EDITION === 'dunch';
-const WhatsAppMenuItem = inDunch
-  ? lazy(() =>
-      import('@dunch/pos/ui/WhatsAppCard').then((m) => ({
-        default: m.WhatsAppMenuItem,
-      })),
-    )
-  : null;
-const WhatsAppCard = inDunch
-  ? lazy(() =>
-      import('@dunch/pos/ui/WhatsAppCard').then((m) => ({
-        default: m.WhatsAppCard,
-      })),
-    )
-  : null;
+// Written out in full each time, so that the shop builds leave Dunch POS's screens out.
+const WhatsAppMenuItem =
+  process.env.NEXT_PUBLIC_FACTORPOS_EDITION === 'dunch'
+    ? lazy(() =>
+        import('@dunch/pos/ui/WhatsAppCard').then((m) => ({
+          default: m.WhatsAppMenuItem,
+        })),
+      )
+    : null;
+const WhatsAppCard =
+  process.env.NEXT_PUBLIC_FACTORPOS_EDITION === 'dunch'
+    ? lazy(() =>
+        import('@dunch/pos/ui/WhatsAppCard').then((m) => ({
+          default: m.WhatsAppCard,
+        })),
+      )
+    : null;
 
 const ALL_NAV_ITEMS: NavItem[] = [
   { href: '/pos', labelKey: 'pos', icon: ShoppingCart, permission: 'pos.use', businessTypes: null },
