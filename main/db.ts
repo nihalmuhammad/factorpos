@@ -10857,7 +10857,9 @@ export const FACTORPOS_MIGRATIONS: { id: string; up: () => void }[] = [
         CREATE TABLE IF NOT EXISTS dunch_categories (
           category_id TEXT PRIMARY KEY,
           till_category_id TEXT NOT NULL,
-          name TEXT NOT NULL
+          name TEXT NOT NULL,
+          till_name TEXT NOT NULL DEFAULT '',
+          refused TEXT NOT NULL DEFAULT '[]'
         );
       `);
     },

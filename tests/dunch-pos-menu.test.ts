@@ -109,9 +109,50 @@ function change(one: any): any {
       });
       return { id, ok: true, dishId, itemIds: sizes.map((each: any) => each.itemId) };
     }
+    if (one.categoryId && !one.dishId) {
+      Object.assign(
+        dunch.categories.find((each) => each.id === one.categoryId)!,
+        {
+          name: one.name,
+        },
+      );
+      return { id, ok: true };
+    }
     if (!dish) return { id, ok: false, problem: 'not_found' };
     if (dish.changedAt > one.at) return { id, ok: false, problem: 'older' };
+    const about = Object.keys(one).filter((key) => !['id', 'at', 'staff', 'itemId'].includes(key));
+    if (one.itemId && about.length > 1 && !about.every((key) => /^name/.test(key))) {
+      return { id, ok: false, problem: 'invalid' };
+    }
+    const taken = (name: string, but?: string) =>
+      dish.sizes.some((s: any) => s.itemId !== but && s.name === name);
+    if (one.itemId && one.deleted) {
+      if (dish.sizes.length === 1) return { id, ok: false, problem: 'last_size' };
+      dish.changedAt = one.at;
+      dish.sizes = dish.sizes.filter((s: any) => s.itemId !== one.itemId);
+      return { id, ok: true };
+    }
+    if (one.itemId && one.name !== undefined && taken(one.name, one.itemId)) {
+      return { id, ok: false, problem: 'duplicate_name' };
+    }
+    if (one.addSize) {
+      const { name, priceMinor, soldOut } = one.addSize;
+      if (taken(name) || dish.sizes.some((s: any) => !s.name)) {
+        return { id, ok: false, problem: 'duplicate_name' };
+      }
+      const itemId = `${dish.id}-${name}-${dunch.version}`;
+      dish.sizes.push({ ...size(itemId, priceMinor, name), soldOut });
+      dish.changedAt = one.at;
+      return { id, ok: true, dishId: dish.id, itemIds: [itemId] };
+    }
     dish.changedAt = one.at;
+    if (one.category) {
+      const { name } = one.category;
+      const found = dunch.categories.find((each) => each.name === name);
+      dish.categoryId = found?.id ?? `c-${name}`;
+      if (!found) dunch.categories.push({ id: `c-${name}`, name, nameAr: '' });
+      return { id, ok: true };
+    }
     if (one.deleted) dunch.dishes = dunch.dishes.filter((each) => each !== dish);
     const { itemId, dishId, id: _id, at: _at, staff: _staff, ...fields } = one;
     Object.assign(itemId ? dish.sizes.find((s: any) => s.itemId === itemId) : dish, fields);
@@ -218,6 +259,12 @@ async function main() {
     await rounds();
     await rounds();
     assert.deepEqual(dunch.sent.slice(before), [], about);
+  };
+
+  /** A change that didn't come through the product pages is found by looking at all of them. */
+  const quietly = () => {
+    menu.restartMenu();
+    return rounds();
   };
 
   // The till has a few dishes of its own when it is connected
@@ -429,6 +476,105 @@ async function main() {
   await call('POST', '', { name: 'Kebab', price: 2 });
   await rounds();
   await quiet('after a refused name');
+
+  // Staff change the sizes at the till
+  const kabsa = (await call('POST', '', { name: 'Kabsa', price: 20 })).id;
+  await rounds();
+  const kabsaId = dish('Kabsa').sizes[0].itemId;
+  const online = () => dish('Kabsa').sizes.map((each: any) => [each.name, each.priceMinor]);
+  const list = () =>
+    db
+      .prepare(
+        'SELECT id, name, price, is_active FROM product_variants WHERE product_id = ? AND is_active = 1 ORDER BY sort_order',
+      )
+      .all(kabsa)
+      .map((each: any) => ({ ...each, is_active: true })) as any[];
+  const sizes = (variants: object[]) =>
+    call('PUT', `/${kabsa}`, { has_variants: variants.length > 0, variants });
+  await sizes([
+    { name: 'Half', price: 21 },
+    { name: 'Full', price: 40 },
+  ]);
+  await rounds();
+  await rounds();
+  assert.deepEqual(online(), [
+    ['Half', 2100],
+    ['Full', 4000],
+  ]);
+  assert.equal(dish('Kabsa').sizes[0].itemId, kabsaId, 'the one size it had goes on');
+  await quiet('after one size became two');
+  // renamed, with the names swapped
+  let [first, second] = list();
+  await sizes([
+    { ...first, name: 'Full' },
+    { ...second, name: 'Half' },
+  ]);
+  await rounds();
+  assert.deepEqual(online(), [
+    ['Full', 2100],
+    ['Half', 4000],
+  ]);
+  await quiet('after two names were swapped');
+  // renamed in the dashboard
+  await wait(5);
+  inDashboard(dish('Kabsa').id, {
+    sizes: dish('Kabsa').sizes.map((each: any) =>
+      each.name === 'Half' ? { ...each, name: 'Family' } : each,
+    ),
+  });
+  await rounds();
+  assert.deepEqual(
+    list().map((each) => each.name),
+    ['Full', 'Family'],
+  );
+  // one off and another added, at the same time
+  [first, second] = list();
+  await sizes([first, { name: 'Tray', price: 90 }]);
+  await rounds();
+  await rounds();
+  assert.deepEqual(online(), [
+    ['Full', 2100],
+    ['Tray', 9000],
+  ]);
+  await quiet('after one off and one added');
+  // the same size made again is the same size
+  const before2 = dish('Kabsa').sizes[0].itemId;
+  await sizes([{ name: 'Full', price: 22 }, list()[1]]);
+  await rounds();
+  assert.equal(dish('Kabsa').sizes[0].itemId, before2);
+  assert.equal(dish('Kabsa').sizes[0].priceMinor, 2200);
+  // and back to one
+  await sizes([]);
+  await call('PUT', `/${kabsa}`, { price: 25 });
+  await rounds();
+  await rounds();
+  assert.deepEqual(online(), [['', 2500]]);
+  assert.equal(product('Kabsa').price, 25);
+  assert.deepEqual(list(), []);
+  await quiet('after going back to one size');
+
+  // Into a category Dunch doesn't have yet, and a category with a new name
+  db.prepare("INSERT INTO categories (id, name) VALUES ('rice', 'Rice')").run();
+  await call('PUT', `/${kabsa}`, { category_id: 'rice' });
+  await rounds();
+  const riceId = dish('Kabsa').categoryId;
+  assert.equal(dunch.categories.find((each) => each.id === riceId)?.name, 'Rice');
+  assert.equal(product('Kabsa').category_id, 'rice');
+  const nameAt = (time: string) =>
+    db
+      .prepare("UPDATE categories SET name = 'Rice dishes', updated_at = ? WHERE id = 'rice'")
+      .run(time);
+  nameAt('2030-01-01 00:00:00');
+  await quietly();
+  assert.equal(dunch.categories.find((each) => each.id === riceId)?.name, 'Rice dishes');
+  await quiet('after a new category name');
+  dunch.categories.find((each) => each.id === riceId)!.name = 'Mandi and rice';
+  dunch.version += 1;
+  await rounds();
+  assert.equal(
+    (db.prepare("SELECT name FROM categories WHERE id = 'rice'").get() as any).name,
+    'Mandi and rice',
+  );
 
   // The menu is in a Google Sheet: the till follows it and sends nothing
   menu.keepMenuWritable(false);

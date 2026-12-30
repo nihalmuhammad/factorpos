@@ -109,7 +109,9 @@ interface Pending {
   done: (answer: any) => void;
   /** Dunch has a later change of the same dish. */
   older: () => void;
-  row: Row;
+  /** Not sent again until someone changes the same thing again. */
+  refuse: () => void;
+  refused: string;
 }
 
 const NOTHING = (): Values => ({ sizes: {} });
@@ -199,6 +201,8 @@ const linkSize = (itemId: string, productId: string, variantId: string | null) =
       'INSERT OR REPLACE INTO dunch_dishes (item_id, product_id, variant_id) VALUES (?, ?, ?)',
     )
     .run(itemId, productId, variantId);
+const unlinkSize = (itemId: string) =>
+  getDatabase().prepare('DELETE FROM dunch_dishes WHERE item_id = ?').run(itemId);
 
 function soldOutHere(product: Product, variant: Variant | null): boolean {
   if (!product.is_active || variant?.is_active === 0) return true;
@@ -223,10 +227,11 @@ const toMinor = (price: number) => Math.round(price * factor());
 
 function sizeHere(product: Product, variants: Variant[], variantId: string | null): Size | null {
   const variant = variants.find((each) => each.id === variantId) ?? null;
-  if (variantId && !variant) return null;
-  // Staff gave it sizes that Dunch doesn't have: no longer one dish with one price.
+  if (variantId && !variant?.is_active) return null; // taken off: see sizeChanges
+  // Staff just gave it sizes: no longer one dish with one price.
   if (!variantId && variants.some((each) => each.is_active)) return null;
   return {
+    ...(variant && { name: variant.name }),
     price: toMinor(variant?.price ?? product.price),
     soldOut: soldOutHere(product, variant),
   };
@@ -290,6 +295,16 @@ const dunchCategoryOf = (tillId: string | null) =>
       .get(tillId) as { category_id: string } | undefined
   )?.category_id;
 
+const added = (refused: string, id: string) =>
+  JSON.stringify([...JSON.parse(refused), id].slice(-20));
+
+const refuseIn = (productId: string, id: string) => () => {
+  const latest = rowFor(productId);
+  latest.refused = added(latest.refused, id);
+  save(latest, read(latest.till), latest.dunch ? read(latest.dunch) : null);
+  if (!latest.dish_id) unsave(latest);
+};
+
 function pendingOf(row: Row): Pending[] {
   const product = productOf(row.product_id);
   if (!product || !row.dish_id || !row.till || !row.dunch) return [];
@@ -302,23 +317,30 @@ function pendingOf(row: Row): Pending[] {
   /** `agree` notes in the newest row what both sides have now. */
   const pending = (
     change: Change,
-    agree: (till: Values, dunch: Values, older: boolean) => void,
+    agree: (till: Values, dunch: Values, older: boolean, answer: any) => void,
   ): Pending => {
-    const finish = (older: boolean) => {
+    const finish = (older: boolean, answer?: any) => {
       const latest = rowFor(row.product_id);
       const till = read(latest.till);
       const dunch = read(latest.dunch);
-      agree(till, dunch, older);
+      agree(till, dunch, older, answer);
       save(latest, till, dunch);
     };
-    return { row, change, done: () => finish(false), older: () => finish(true) };
+    return {
+      change,
+      done: (answer) => finish(false, answer),
+      older: () => finish(true),
+      refuse: refuseIn(row.product_id, change.id),
+      refused: row.refused,
+    };
   };
 
   if (product.deleted_at) {
     return [
       {
-        row,
         change: { ...base('deleted'), dishId: row.dish_id, deleted: true },
+        refuse: refuseIn(row.product_id, base('deleted').id),
+        refused: row.refused,
         done: () => forget(row.product_id),
         older: () => {
           const db = getDatabase();
@@ -330,6 +352,7 @@ function pendingOf(row: Row): Pending[] {
     ];
   }
 
+  takeOverSizes(product, read(row.till));
   const here = valuesHere(product, row);
   const agreed = read(row.till);
   const list: Pending[] = [];
@@ -344,7 +367,10 @@ function pendingOf(row: Row): Pending[] {
         (till, dunch, older) => {
           Object.assign(till, { [field]: value });
           if (older) delete dunch[field];
-          else Object.assign(dunch, { [field]: sent.dunch });
+          else if (sent.dunch === undefined) {
+            delete dunch[field];
+            readMenuAgain(); // at once, before staff can rename the new category
+          } else Object.assign(dunch, { [field]: sent.dunch });
         },
       ),
     );
@@ -370,7 +396,172 @@ function pendingOf(row: Row): Pending[] {
       );
     }
   }
+  // After the prices: a dish gets another size only when the ones it has are priced.
+  return [...list, ...sizeChanges(product, row, base, pending)];
+}
+
+/** A size that staff deleted and made again under the same name is still the same size. */
+function takeOverSizes(product: Product, agreed: Values): void {
+  const variants = variantsOf(product.id);
+  const links = linkedSizes(product.id);
+  const linked = new Set(links.values());
+  for (const [itemId, variantId] of links) {
+    if (!variantId || variants.find((each) => each.id === variantId)?.is_active) continue;
+    const name = plain(agreed.sizes[itemId]?.name ?? '');
+    const again = variants.find(
+      (each) => each.is_active && !linked.has(each.id) && plain(each.name) === name,
+    );
+    if (!again) continue;
+    linkSize(itemId, product.id, again.id);
+    linked.add(again.id);
+  }
+}
+
+/** Sizes that staff took off, renamed or added. Dunch wants one thing in each change. */
+function sizeChanges(
+  product: Product,
+  row: Row,
+  base: (...what: unknown[]) => Change,
+  pending: (
+    change: Change,
+    agree: (till: Values, dunch: Values, older: boolean, answer: any) => void,
+  ) => Pending,
+): Pending[] {
+  const agreed = read(row.till);
+  const theirs = read(row.dunch);
+  const variants = variantsOf(product.id).filter((variant) => variant.is_active);
+  const links = [...linkedSizes(product.id)].filter(([itemId]) => itemId in theirs.sizes);
+  const linked = new Set(links.map(([, variantId]) => variantId));
+  const missing = variants.filter((variant) => !linked.has(variant.id));
+
+  /** From one size to several or back: this one goes on as `variant`, or as the dish itself. */
+  const becomes = (itemId: string, variant: Variant | null) => {
+    const name = (variant?.name ?? '').slice(0, LIMITS.name);
+    const names = variant ? inItsLanguage('name', name) : { name: '', nameAr: '' };
+    return pending(
+      { ...base(itemId, 'becomes', variant?.id, name), itemId, ...names },
+      (till, dunch) => {
+        linkSize(itemId, product.id, variant?.id ?? null);
+        till.sizes[itemId] = { ...dunch.sizes[itemId], name: variant?.name ?? '' };
+        dunch.sizes[itemId] = { ...dunch.sizes[itemId], name };
+      },
+    );
+  };
+  if (!variants.length) {
+    if (links.length && !linked.has(null)) return [becomes(links[0][0], null)];
+  } else {
+    const one = links.find(([, variantId]) => variantId === null);
+    if (one && missing.length) return [becomes(one[0], missing[0])]; // the others in the next round
+  }
+
+  const kept = ([, variantId]: [string, string | null]) =>
+    variantId ? variants.some((variant) => variant.id === variantId) : !variants.length;
+  const list: Pending[] = [];
+  if (links.some(kept)) {
+    for (const [itemId, variantId] of links.filter((link) => !kept(link))) {
+      list.push(
+        pending({ ...base(itemId, 'deleted'), itemId, deleted: true }, (till, dunch, older) => {
+          delete till.sizes[itemId];
+          if (older) {
+            dunch.sizes[itemId] = {};
+            getDatabase()
+              .prepare('UPDATE product_variants SET is_active = 1 WHERE id = ?')
+              .run(variantId);
+            revision += 1;
+          } else {
+            delete dunch.sizes[itemId];
+            unlinkSize(itemId);
+          }
+        }),
+      );
+    }
+  }
+
+  const renamed = links.flatMap(([itemId, variantId]) => {
+    const variant = variants.find((each) => each.id === variantId);
+    const before = agreed.sizes[itemId]?.name;
+    return variant && before !== undefined && before !== variant.name ? [{ itemId, variant }] : [];
+  });
+  // Two sizes that swap names would be in each other's way, so the old names are cleared first.
+  for (const { itemId } of renamed) {
+    const old = theirs.sizes[itemId]?.name ?? '';
+    const wanted = renamed.some(
+      (each) => each.itemId !== itemId && plain(each.variant.name) === plain(old),
+    );
+    if (!wanted) continue;
+    const name = `${old.slice(0, LIMITS.name - 4)} (2)`;
+    const change = { ...base(itemId, 'for now', name), itemId, ...inItsLanguage('name', name) };
+    list.push(pending(change, () => undefined));
+  }
+  for (const { itemId, variant } of renamed) {
+    const { fields, dunch: shown } = toSend('name', variant.name, theirs.sizes[itemId]?.name)!;
+    list.push(
+      pending(
+        { ...base(itemId, 'name', variant.name), itemId, ...fields },
+        (till, dunch, older) => {
+          till.sizes[itemId] = { ...till.sizes[itemId], name: variant.name };
+          dunch.sizes[itemId] = {
+            ...dunch.sizes[itemId],
+            name: older ? undefined : (shown as string),
+          };
+        },
+      ),
+    );
+  }
+
+  for (const variant of missing) {
+    const priceMinor = toMinor(variant.price);
+    if (!priceMinor) continue;
+    const name = variant.name.slice(0, LIMITS.name);
+    const soldOut = soldOutHere(product, variant);
+    list.push(
+      pending(
+        {
+          ...base('addSize', variant.id),
+          dishId: row.dish_id,
+          addSize: { ...inItsLanguage('name', name), priceMinor, soldOut },
+        },
+        (till, dunch, older, answer) => {
+          if (older) return; // the owner changed this dish later: see what it has now
+          const itemId = answer.itemIds[0];
+          linkSize(itemId, product.id, variant.id);
+          till.sizes[itemId] = { name: variant.name, price: priceMinor, soldOut };
+          dunch.sizes[itemId] = { name, price: priceMinor, soldOut };
+        },
+      ),
+    );
+  }
   return list;
+}
+
+function renamedCategories(): Pending[] {
+  const db = getDatabase();
+  const list = db
+    .prepare(
+      `SELECT d.category_id AS id, d.name AS shown, d.refused, c.name, c.updated_at FROM dunch_categories d
+       JOIN categories c ON c.id = d.till_category_id AND c.deleted_at IS NULL
+       WHERE c.name <> d.till_name`,
+    )
+    .all() as { id: string; shown: string; refused: string; name: string; updated_at: string }[];
+  return list.map(({ id, shown, refused, name, updated_at }) => {
+    const at = iso(updated_at);
+    const { fields, dunch } = toSend('name', name.slice(0, LIMITS.category), shown)!;
+    const change = { id: changeId(id, at, name), at, staff: '', categoryId: id, ...fields };
+    const agree = (now: unknown) =>
+      db
+        .prepare('UPDATE dunch_categories SET till_name = ?, name = ? WHERE category_id = ?')
+        .run(name, now, id);
+    return {
+      change,
+      done: () => agree(dunch),
+      older: () => agree(''),
+      refuse: () =>
+        db
+          .prepare('UPDATE dunch_categories SET refused = ? WHERE category_id = ?')
+          .run(added(refused, change.id), id),
+      refused,
+    };
+  });
 }
 
 /** What to send for a changed field, and how Dunch's own menu will show it. */
@@ -381,7 +572,14 @@ function toSend(
 ): { fields: object; dunch: unknown } | null {
   if (field === 'category') {
     const id = dunchCategoryOf(value as string | null);
-    return id ? { fields: { categoryId: id }, dunch: id } : null; // one Dunch doesn't have yet
+    if (id) return { fields: { categoryId: id }, dunch: id };
+    const own = getDatabase()
+      .prepare('SELECT name FROM categories WHERE id = ? AND deleted_at IS NULL')
+      .get(value) as { name: string } | undefined;
+    if (!own) return null; // every dish of Dunch's has a category, so it stays in its last one
+    // Its id comes with the next menu.
+    const category = inItsLanguage('name', own.name.slice(0, LIMITS.category));
+    return { fields: { category }, dunch: undefined };
   }
   if (field === 'hidden') return { fields: { hidden: value }, dunch: value };
   const text = (value as string).slice(0, LIMITS[field]);
@@ -432,9 +630,11 @@ function newDishes(): Pending[] {
       hidden,
       sizes,
     };
+    const id = changeId('new', product.id, at);
     return {
-      row,
-      change: { id: changeId('new', product.id, at), at, staff: row.staff.slice(0, 60), newDish },
+      change: { id, at, staff: row.staff.slice(0, 60), newDish },
+      refuse: refuseIn(product.id, id),
+      refused: row.refused,
       done: ({ dishId, itemIds }: { dishId: string; itemIds: string[] }) => {
         const agreed: Values = {
           name: product.name,
@@ -446,7 +646,11 @@ function newDishes(): Pending[] {
         own.forEach((variant, index) => {
           linkSize(itemIds[index], product.id, variant?.id ?? null);
           const { priceMinor, soldOut } = sizes[index];
-          agreed.sizes[itemIds[index]] = { price: priceMinor ?? 0, soldOut };
+          agreed.sizes[itemIds[index]] = {
+            ...(variant && { name: variant.name }),
+            price: priceMinor ?? 0,
+            soldOut,
+          };
         });
         // Dunch's own values are taken over from the next menu, without changing anything here.
         save({ ...rowFor(product.id), dish_id: dishId, hidden: hidden ? 1 : 0 }, agreed, null);
@@ -468,7 +672,7 @@ async function send(key: string, list: Pending[]): Promise<void> {
     throw new DunchUnreachable(200, 'not_allowed'); // stopped or a Google Sheet since the last poll
   }
   getDatabase().transaction(() => {
-    for (const { row, change, done, older } of list) {
+    for (const { change, done, older, refuse } of list) {
       const result = results.get(change.id);
       if (!result || result.problem === 'not_allowed') continue; // stays for the next round
       if (result.ok) {
@@ -482,10 +686,7 @@ async function send(key: string, list: Pending[]): Promise<void> {
       }
       // Not sent again until someone changes the product again.
       console.warn(`[Dunch] A menu change was refused: ${result.problem}`);
-      const latest = rowFor(row.product_id);
-      latest.refused = JSON.stringify([...JSON.parse(latest.refused), change.id].slice(-20));
-      save(latest, read(latest.till), latest.dunch ? read(latest.dunch) : null);
-      if (!row.dish_id) unsave(latest);
+      refuse();
     }
   })();
 }
@@ -496,7 +697,7 @@ const unsave = (row: Row) =>
     .prepare('UPDATE dunch_menu SET till = NULL, dunch = NULL WHERE product_id = ?')
     .run(row.product_id);
 
-const notRefused = ({ row, change }: Pending) => !JSON.parse(row.refused).includes(change.id);
+const notRefused = ({ refused, change }: Pending) => !JSON.parse(refused).includes(change.id);
 
 // ── What Dunch has ──────────────────────────────────────────────────────────
 
@@ -511,10 +712,12 @@ function categoryHere({ id, name, nameAr }: DunchCategory): string {
   const db = getDatabase();
   const linked = db
     .prepare(
-      `SELECT c.id, c.name, d.name AS known FROM dunch_categories d
+      `SELECT c.id, c.name, d.name AS known, d.till_name AS agreed, d.refused FROM dunch_categories d
        JOIN categories c ON c.id = d.till_category_id AND c.deleted_at IS NULL WHERE d.category_id = ?`,
     )
-    .get(id) as { id: string; name: string; known: string } | undefined;
+    .get(id) as
+    | { id: string; name: string; known: string; agreed: string; refused: string }
+    | undefined;
   const all = db
     .prepare('SELECT id, name, parent_id FROM categories WHERE deleted_at IS NULL')
     .all() as { id: string; name: string; parent_id: string | null }[];
@@ -527,7 +730,7 @@ function categoryHere({ id, name, nameAr }: DunchCategory): string {
       `INSERT INTO categories (id, name, slug, sort_order, is_active, created_at, updated_at)
        VALUES (?, ?, ?, ?, 1, ?, ?)`,
     ).run(tillId, name || nameAr, `dunch-${tillId}`, all.length, now(), now());
-  } else if (linked && linked.known !== name && linked.name === linked.known && !same.length) {
+  } else if (linked && linked.known !== name && linked.name === linked.agreed && !same.length) {
     db.prepare('UPDATE categories SET name = ?, updated_at = ? WHERE id = ?').run(
       name,
       now(),
@@ -535,9 +738,15 @@ function categoryHere({ id, name, nameAr }: DunchCategory): string {
     );
     revision += 1;
   }
+  const mine = db.prepare('SELECT name FROM categories WHERE id = ?').get(tillId) as {
+    name: string;
+  };
+  // A new name that staff gave it stays, until Dunch has it too.
+  const waits = linked && linked.name !== linked.agreed;
   db.prepare(
-    'INSERT OR REPLACE INTO dunch_categories (category_id, till_category_id, name) VALUES (?, ?, ?)',
-  ).run(id, tillId, name);
+    `INSERT OR REPLACE INTO dunch_categories (category_id, till_category_id, name, till_name, refused)
+     VALUES (?, ?, ?, ?, ?)`,
+  ).run(id, tillId, name, waits ? linked.agreed : mine.name, linked?.refused ?? '[]');
   return tillId;
 }
 
@@ -583,13 +792,19 @@ function linkSizes(product: Product, dish: DunchDish): void {
       used.add(link);
       continue;
     }
-    if (priced.length === 1 && !variants.some((variant) => variant.is_active)) {
+    const plainDish = !variants.some((variant) => variant.is_active);
+    // Staff went back to one size: Dunch is told to take the others off.
+    const back = link === null && priced.every((each) => links.has(each.itemId));
+    if (plainDish && (priced.length === 1 || back)) {
       linkSize(size.itemId, product.id, null);
       continue;
     }
     const names = new Set([size.name, size.nameAr].filter(Boolean).map(plain));
     const same = variants.find((each) => names.has(plain(each.name)) && !used.has(each.id));
-    if (!same && priced.length === 1) continue; // staff gave it sizes that Dunch doesn't have
+    if (!same && priced.length === 1) {
+      linkSize(size.itemId, product.id, null); // staff gave it sizes: Dunch gets them next
+      continue;
+    }
     const variantId = same?.id ?? generateShortId('product_variants');
     if (!same) {
       db.prepare(
@@ -624,7 +839,7 @@ function dropSizes(product: Product, dish: DunchDish, till: Values, dunch: Value
     delete till.sizes[itemId];
     delete dunch.sizes[itemId];
     const variantId = links.get(itemId);
-    db.prepare('DELETE FROM dunch_dishes WHERE item_id = ?').run(itemId);
+    unlinkSize(itemId);
     if (!variantId || kept.has(variantId)) continue;
     db.prepare('UPDATE product_variants SET is_active = 0, updated_at = ? WHERE id = ?').run(
       now(),
@@ -746,16 +961,30 @@ function follow(row: Row, dish: DunchDish, categoryId: () => string, writable: b
       agreed.soldOut = soldOut.till;
       known.soldOut = soldOut.dunch as boolean;
     }
-    if (known.name !== size.name) {
-      if (variantId && known.name !== undefined && size.name) {
+    const both = dish.sizes.find((each) => each.itemId === itemId)!;
+    if (!variantId) {
+      known.name = size.name;
+    } else if (
+      agreed.name === undefined &&
+      (!size.name || [both.name, both.nameAr].map(plain).includes(plain(mine.name!)))
+    ) {
+      agreed.name = mine.name;
+      known.name = size.name;
+    } else {
+      const name = settle(agreed.name, mine.name!, known.name, size.name, () => {
+        if (!size.name || size.name === mine.name) return mine.name!;
         db.prepare('UPDATE product_variants SET name = ?, updated_at = ? WHERE id = ?').run(
           size.name,
           now(),
           variantId,
         );
         revision += 1;
+        return size.name;
+      });
+      if (name) {
+        agreed.name = name.till;
+        known.name = name.dunch as string;
       }
-      known.name = size.name;
     }
   }
   const lowest = db
@@ -851,7 +1080,7 @@ export async function syncMenu(link: { key: string }): Promise<number> {
 
   if (writable && Date.now() - lookedAt > LOOK_MS) {
     lookedAt = Date.now();
-    const changed = rows().flatMap(pendingOf).filter(notRefused);
+    const changed = [...renamedCategories(), ...rows().flatMap(pendingOf)].filter(notRefused);
     if (changed.length) {
       lookedAt = 0; // look again after these, also when sending them fails
       await send(link.key, changed.slice(0, 100));
