@@ -12,6 +12,7 @@ import type { NextFunction, Request, Response } from 'express';
 import { getCurrencyMinorUnitFactor } from '../../../main/countries';
 import { generateShortId, getDatabase, getSettingValue, now } from '../../../main/db';
 import { upsertSettings } from '../../../main/routes/auth';
+import { isSoldOut, setSoldOut } from '../../../main/services/sold-out';
 import { getTenantCurrency } from '../../../main/services/refund';
 import { getActiveCountryPack, hasConfiguredTaxCategories } from '../../../main/services/tax';
 import { callDunch, DunchUnreachable } from './client';
@@ -206,20 +207,7 @@ const unlinkSize = (itemId: string) =>
 
 function soldOutHere(product: Product, variant: Variant | null): boolean {
   if (!product.is_active || variant?.is_active === 0) return true;
-  return !!getDatabase()
-    .prepare('SELECT 1 FROM dunch_sold_out WHERE product_id = ? AND variant_id = ?')
-    .get(product.id, variant?.id ?? '');
-}
-
-export function setSoldOut(productId: string, variantId: string | null, soldOut: boolean): void {
-  lookedAt = 0;
-  getDatabase()
-    .prepare(
-      soldOut
-        ? 'INSERT OR IGNORE INTO dunch_sold_out (product_id, variant_id) VALUES (?, ?)'
-        : 'DELETE FROM dunch_sold_out WHERE product_id = ? AND variant_id = ?',
-    )
-    .run(productId, variantId ?? '');
+  return isSoldOut(product.id, variant?.id ?? null);
 }
 
 const factor = () => getCurrencyMinorUnitFactor(getTenantCurrency(getDatabase()));
@@ -256,12 +244,53 @@ function valuesHere(product: Product, row: Row): Values {
 
 // ── Who changed a product, and when ─────────────────────────────────────────
 
+/** Weighed products, and those the till had before it knew Dunch, don't show online by themselves. */
+function hiddenAtFirst(product: Pick<Product, 'created_at' | 'sale_unit'>): boolean {
+  const started = getSettingValue(STARTED);
+  return !started || iso(product.created_at) <= started || product.sale_unit !== 'each';
+}
+
+/** "Show in online store" in the product's form; left out where staff can't choose it here. */
+function addOnline(products: (Product & { available_online?: boolean })[]): void {
+  if (getSettingValue(WRITABLE) !== '1' || !readLink()) return;
+  const known = new Map(rows().map((row) => [row.product_id, row]));
+  for (const product of products) {
+    const row = known.get(product.id);
+    if (row?.dish_id || !hiddenAtFirst(product)) product.available_online = !row?.hidden;
+  }
+}
+
 /** In front of the till's own product pages; they know nothing about Dunch. */
 export const noteMenuChanges =
   (tell: () => void) =>
   (req: Request, res: Response, next: NextFunction): void => {
-    if (req.method === 'GET' || req.path.endsWith('/stock')) return next();
+    const answer = res.json.bind(res);
+    if (req.method === 'GET') {
+      if (req.path === '/') {
+        res.json = (body) => {
+          if (Array.isArray(body?.products)) addOnline(body.products);
+          return answer(body);
+        };
+      }
+      return next();
+    }
+    if (req.path.endsWith('/stock')) return next();
     const start = now();
+    const online = req.body?.available_online;
+    if (typeof online === 'boolean') {
+      res.json = (body) => {
+        const id = body?.product?.id;
+        if (id && res.statusCode < 400) {
+          getDatabase()
+            .prepare(
+              `INSERT INTO dunch_menu (product_id, hidden) VALUES (?, ?)
+               ON CONFLICT(product_id) DO UPDATE SET hidden = excluded.hidden`,
+            )
+            .run(id, online ? 0 : 1);
+        }
+        return answer(body);
+      };
+    }
     res.on('finish', () => {
       if (res.statusCode >= 400) return;
       try {
@@ -594,7 +623,6 @@ function toSend(
 
 function newDishes(): Pending[] {
   const db = getDatabase();
-  const started = getSettingValue(STARTED);
   const products = db
     .prepare(
       `SELECT p.* FROM products p LEFT JOIN dunch_menu m ON m.product_id = p.id
@@ -605,9 +633,7 @@ function newDishes(): Pending[] {
     const row = rowFor(product.id);
     const variants = variantsOf(product.id).filter((variant) => variant.is_active);
     if (variants.length > LIMITS.sizes) return [];
-    // Sold by weight has a price per kilo, which the online store can't sell.
-    const old = !started || iso(product.created_at) <= started;
-    const hidden = !!row.hidden || old || product.sale_unit !== 'each';
+    const hidden = !!row.hidden || hiddenAtFirst(product);
     const category = db
       .prepare('SELECT name FROM categories WHERE id = ? AND deleted_at IS NULL')
       .get(product.category_id) as { name: string } | undefined;
@@ -1093,6 +1119,7 @@ export async function syncMenu(link: { key: string }): Promise<number> {
     if (!answer.ok) throw new DunchUnreachable(200, answer.problem || 'refused');
     if (readLink()?.key !== link.key) return 0;
     takeMenu(answer.categories, answer.dishes, writable);
+    lookedAt = 0; // a dish both had already may be newer here
     readVersion = latestVersion = String(answer.menuVersion);
     readAt = Date.now();
     if (!getSettingValue(STARTED)) {

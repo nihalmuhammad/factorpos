@@ -170,6 +170,13 @@ it on.
   (`POS_ITEM_SORT_CHOICES`); Settings shows "Most sold first (automatic)" while
   the layout is on, and the owner's chosen order applies again when it's off
   (`readPosSortSettings(settings, mostSoldFirst)`).
+- **Sold out page** (`/sold-out`, `main/services/sold-out.ts`, table `sold_out` from
+  `2026-12-30-sold-out`): staff who may take orders switch a dish or one size off and on.
+  A sold-out dish is grey on the POS and opens "Is it available again?"; a waiter phone
+  can't add it (other screens follow within about 30 seconds). Off by default on shop tills
+  (`sold_out_page`, Settings, POS Workflow), always on in Dunch POS (`soldOutOn` in
+  `shared/edition.ts`). "Active" stays for dishes that are no longer sold. The server does
+  not refuse a sold-out dish in an order. Covered by `npm run test:factorpos-sold-out`.
 - **Order type tabs:** Dine in (blue) / Takeaway (green) / Express (red), no
   Delivery or Online (`KotOrderTypeTabs`). Place Order takes the tab's colour.
   The chosen tab stays after a sale (`cart.keepOrderType`).

@@ -698,7 +698,8 @@
     "whatsapp": "WhatsApp",
     "inventory": "재고",
     "tables": "테이블",
-    "zatca": "ZATCA 송장"
+    "zatca": "ZATCA 송장",
+    "soldOut": "품절"
   },
   "orders": {
     "active": "진행 중",
@@ -1384,7 +1385,15 @@
     "validationShiftEvidenceHint": "이 단말기에서 이미 근무가 시작되었는데도 오류가 계속되는 경우에만 지원팀에 문의하세요.",
     "validationClosedBooksGuidance": "오늘 영업일은 마감되었으며 다시 열 수 없습니다. 새 주문과 현금 거래는 다음 영업일에 재개됩니다.",
     "validationClosedBooksEvidenceHint": "매장 날짜나 시간대가 잘못되어 오늘 영업일이 마감된 것으로 표시되는 경우에만 지원팀에 문의하세요.",
-    "validationGenericEvidenceHint": "이 유효성 검사가 정상적인 요청을 거부했다고 판단되는 경우에만 지원팀에 문의하세요."
+    "validationGenericEvidenceHint": "이 유효성 검사가 정상적인 요청을 거부했다고 판단되는 경우에만 지원팀에 문의하세요.",
+    "soldOut": "품절",
+    "soldOutAgain": "다시 판매할 수 있나요?",
+    "soldOutAvailable": "판매 중",
+    "soldOutBack": "다시 판매",
+    "soldOutHint": "다 떨어진 메뉴를 끄세요. 다시 켤 때까지 직원이 주문에 추가할 수 없습니다.",
+    "soldOutOnline": "고객도 온라인으로 주문할 수 없습니다.",
+    "soldOutSettingHint": "직원이 품절된 메뉴를 표시하는 페이지를 추가합니다. POS에서 회색으로 표시됩니다.",
+    "soldOutTitle": "{name} 품절"
   },
   "printTest": {
     "amt": "금액",

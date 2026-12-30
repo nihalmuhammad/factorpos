@@ -19,6 +19,8 @@ export interface DeliveryLine {
   number: string;
   at: string;
   choice: 'cash' | 'card';
+  /** What the driver marked at the door. */
+  paid: 'cash' | 'card' | null;
   status: 'given' | 'on_the_way' | 'delivered' | 'failed' | 'returned';
   amountMinor: number;
   dueMinor: number;

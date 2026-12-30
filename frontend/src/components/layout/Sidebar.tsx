@@ -24,6 +24,7 @@ import {
   Boxes,
   Receipt,
   FileBadge,
+  CircleSlash,
   Lock,
   KeyRound,
   type LucideIcon,
@@ -116,6 +117,14 @@ const ALL_NAV_ITEMS: NavItem[] = [
     labelKey: 'whatsapp',
     icon: MessageCircle,
     permission: 'whatsapp.use',
+    businessTypes: null,
+  },
+  {
+    // FactorPOS: the menu with sold out switches (settings `sold_out_page`).
+    href: '/sold-out',
+    labelKey: 'soldOut',
+    icon: CircleSlash,
+    permission: 'orders.create',
     businessTypes: null,
   },
   {

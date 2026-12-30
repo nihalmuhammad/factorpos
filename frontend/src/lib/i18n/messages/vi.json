@@ -698,7 +698,8 @@
     "whatsapp": "WhatsApp",
     "inventory": "Kho",
     "tables": "Bàn",
-    "zatca": "Hóa đơn ZATCA"
+    "zatca": "Hóa đơn ZATCA",
+    "soldOut": "Hết món"
   },
   "orders": {
     "active": "Đang hoạt động",
@@ -1384,7 +1385,15 @@
     "validationShiftEvidenceHint": "Chỉ liên hệ hỗ trợ nếu thiết bị này đã mở ca nhưng lỗi vẫn tiếp diễn.",
     "validationClosedBooksGuidance": "Ngày kinh doanh hôm nay đã chốt và không thể mở lại. Đơn hàng mới và giao dịch tiền mặt sẽ tiếp tục vào ngày kinh doanh tiếp theo.",
     "validationClosedBooksEvidenceHint": "Chỉ liên hệ hỗ trợ nếu ngày kinh doanh hôm nay hiển thị đã chốt sai ngày hoặc sai múi giờ của cửa hàng.",
-    "validationGenericEvidenceHint": "Chỉ liên hệ hỗ trợ nếu bạn cho rằng bước kiểm tra này đã từ chối một yêu cầu hợp lệ."
+    "validationGenericEvidenceHint": "Chỉ liên hệ hỗ trợ nếu bạn cho rằng bước kiểm tra này đã từ chối một yêu cầu hợp lệ.",
+    "soldOut": "Hết món",
+    "soldOutAgain": "Món này đã có lại chưa?",
+    "soldOutAvailable": "Còn bán",
+    "soldOutBack": "Đã có lại",
+    "soldOutHint": "Tắt món đã hết. Nhân viên không thể thêm món đó vào đơn cho đến khi bạn bật lại.",
+    "soldOutOnline": "Khách hàng cũng không thể đặt món đó trực tuyến.",
+    "soldOutSettingHint": "Thêm một trang để nhân viên đánh dấu món đã hết. Các món đó chuyển sang màu xám trên POS.",
+    "soldOutTitle": "{name} đã hết"
   },
   "printTest": {
     "amt": "Số tiền",

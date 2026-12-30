@@ -73,7 +73,7 @@ import { MAX_PDF_HTML_BYTES, renderHtmlToPdfBuffer } from '../services/html-to-p
 import { isPosCategorySort, readPosSortSettings } from '../lib/pos-sort';
 import { isPosItemSortChoice } from '../../shared/pos-sort';
 import { currentEdition } from '../edition';
-import { KOT_TILL_LAYOUT_SETTING, kotTillLayoutOn } from '../../shared/edition';
+import { KOT_TILL_LAYOUT_SETTING, kotTillLayoutOn, SOLD_OUT_SETTING } from '../../shared/edition';
 import {
   CORE_BILL_TEMPLATES,
   effectiveBillTemplateValue,
@@ -2079,6 +2079,7 @@ const ALLOWED_WILDCARD_KEYS = new Set([
   'pos_category_sort',
   'pos_item_sort',
   KOT_TILL_LAYOUT_SETTING,
+  SOLD_OUT_SETTING,
   'require_open_shift',
   'one_shift_per_staff',
   'auto_lock_minutes',
@@ -2455,6 +2456,9 @@ router.put(
       }
       if (req.params.key === KOT_TILL_LAYOUT_SETTING && value !== 'on' && value !== 'off') {
         return res.status(400).json({ error: 'kot_till_layout must be "on" or "off"' });
+      }
+      if (req.params.key === SOLD_OUT_SETTING && value !== 'on' && value !== 'off') {
+        return res.status(400).json({ error: 'sold_out_page must be "on" or "off"' });
       }
       let valueToPersist: unknown = value;
       if (req.params.key === 'auto_lock_minutes') {

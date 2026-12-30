@@ -698,7 +698,8 @@
     "user": "Përdoruesi",
     "whatsapp": "WhatsApp",
     "inventory": "Inventari",
-    "zatca": "Faturat ZATCA"
+    "zatca": "Faturat ZATCA",
+    "soldOut": "E mbaruar"
   },
   "orders": {
     "active": "Aktive",
@@ -1384,7 +1385,15 @@
     "validationShiftEvidenceHint": "Kontaktoni mbështetjen vetëm nëse një turn është tashmë i hapur në këtë terminal dhe ky gabim vazhdon.",
     "validationClosedBooksGuidance": "Dita e sotme e punës është mbyllur dhe nuk mund të rihapet. Porositë e reja dhe veprimet me para në dorë rifillojnë ditën tjetër të punës.",
     "validationClosedBooksEvidenceHint": "Kontaktoni mbështetjen vetëm nëse dita e sotme e punës shfaqet e mbyllur në datën ose zonën kohore të gabuar të dyqanit.",
-    "validationGenericEvidenceHint": "Kontaktoni mbështetjen vetëm nëse mendoni se ky kontroll verifikimi refuzoi një kërkesë të vlefshme."
+    "validationGenericEvidenceHint": "Kontaktoni mbështetjen vetëm nëse mendoni se ky kontroll verifikimi refuzoi një kërkesë të vlefshme.",
+    "soldOut": "E mbaruar",
+    "soldOutAgain": "A është sërish i disponueshëm?",
+    "soldOutAvailable": "I disponueshëm",
+    "soldOutBack": "Sërish i disponueshëm",
+    "soldOutHint": "Çaktivizoni atë që ka mbaruar. Stafi nuk mund ta shtojë në porosi derisa ta aktivizoni përsëri.",
+    "soldOutOnline": "As klientët nuk mund ta porosisin në internet.",
+    "soldOutSettingHint": "Shton një faqe ku stafi shënon pjatat e mbaruara. Ato bëhen gri në POS.",
+    "soldOutTitle": "{name} ka mbaruar"
   },
   "printTest": {
     "amt": "Shuma",

@@ -698,7 +698,8 @@
     "user": "Gumagamit",
     "whatsapp": "WhatsApp",
     "inventory": "Imbentaryo",
-    "zatca": "Mga invoice ng ZATCA"
+    "zatca": "Mga invoice ng ZATCA",
+    "soldOut": "Ubos na"
   },
   "orders": {
     "active": "Aktibo",
@@ -1384,7 +1385,15 @@
     "validationShiftEvidenceHint": "Makipag-ugnayan lang sa support kung may bukas nang shift sa terminal na ito at nagpapatuloy pa rin ang error.",
     "validationClosedBooksGuidance": "Sarado na ang araw ng negosyo ngayon at hindi na maaaring buksan muli. Magpapatuloy ang mga bagong order at galaw ng pera sa susunod na araw ng negosyo.",
     "validationClosedBooksEvidenceHint": "Makipag-ugnayan lang sa support kung lumalabas na sarado ang araw ng negosyo sa maling petsa o timezone ng tindahan.",
-    "validationGenericEvidenceHint": "Makipag-ugnayan lang sa support kung naniniwala kang tinanggihan ng pagsusuring ito ang isang wastong kahilingan."
+    "validationGenericEvidenceHint": "Makipag-ugnayan lang sa support kung naniniwala kang tinanggihan ng pagsusuring ito ang isang wastong kahilingan.",
+    "soldOut": "Ubos na",
+    "soldOutAgain": "Mayroon na ba ulit nito?",
+    "soldOutAvailable": "Mayroon",
+    "soldOutBack": "Mayroon na ulit",
+    "soldOutHint": "I-off ang naubos na. Hindi ito maidaragdag ng staff sa order hangga't hindi mo ito ino-on ulit.",
+    "soldOutOnline": "Hindi rin ito ma-o-order ng mga customer online.",
+    "soldOutSettingHint": "Nagdaragdag ng page kung saan minamarkahan ng staff ang mga ubos na putahe. Nagiging kulay-abo ang mga ito sa POS.",
+    "soldOutTitle": "Ubos na ang {name}"
   },
   "printTest": {
     "amt": "Halaga",

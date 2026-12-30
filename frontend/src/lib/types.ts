@@ -22,6 +22,8 @@ export interface Tenant {
   edition?: 'kot' | 'zatca';
   /** FactorPOS: KOT till layout on (KOT edition, not turned off in settings). */
   kot_till_layout?: boolean;
+  /** FactorPOS: dishes can be marked as sold out (always in Dunch POS). */
+  sold_out_page?: boolean;
   service_model?: 'qsr' | 'finedine';
   country: string;
   currency: string;
@@ -94,6 +96,8 @@ export interface ProductVariant {
   recipe_multiplier: number;
   is_active: boolean;
   sort_order: number;
+  /** FactorPOS: staff marked it as sold out for now. */
+  sold_out?: boolean;
 }
 
 export interface Product {
@@ -119,7 +123,10 @@ export interface Product {
   stock_quantity: number;
   low_stock_threshold: number | null;
   is_active: boolean;
-  available_online: boolean;
+  /** Dunch POS: in the online store; missing where staff can't choose it here. */
+  available_online?: boolean;
+  /** FactorPOS: staff marked it, or all its sizes, as sold out for now. */
+  sold_out?: boolean;
   has_image: boolean;
   updated_at: string;
   tags: string[] | null;

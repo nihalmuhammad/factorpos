@@ -124,6 +124,7 @@ export default function WhatsAppOrders() {
         </p>
       )}
       {section('orders.waiting', waiting)}
+      <Untold />
       {section('orders.scheduled', later)}
       {section('orders.inProgress', going)}
       {section('orders.finished', finished)}
@@ -135,6 +136,43 @@ export default function WhatsAppOrders() {
         <Reject order={rejectOrder} onClose={() => setRejecting(null)} />
       )}
     </div>
+  );
+}
+
+/** Dunch couldn't write to these customers, so staff do it from the shop's own phone. */
+function Untold() {
+  const text = useText();
+  const { untold, told } = useOrders();
+  if (untold.length === 0) return null;
+  return (
+    <section className="space-y-2">
+      <h2 className="text-sm font-semibold">{text('untold.title', { count: untold.length })}</h2>
+      <p className="text-sm text-muted-foreground">{text('untold.hint')}</p>
+      {untold.map((each) => (
+        <div
+          key={each.id}
+          data-testid="untold"
+          className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-amber-500/50 bg-amber-50 p-4 dark:bg-amber-950/30"
+        >
+          <span className="w-20 font-semibold">{shortNumber(each)}</span>
+          <div className="w-44">
+            <p className="font-semibold">{each.customer.name}</p>
+            <p dir="ltr" className="text-start text-sm text-muted-foreground">
+              {phoneOf(each)}
+            </p>
+          </div>
+          <p className="min-w-48 flex-1">{text(`untold.${each.about}`)}</p>
+          <Button
+            type="button"
+            variant="outline"
+            className="h-11"
+            onClick={() => void told(each.id)}
+          >
+            {text('untold.done')}
+          </Button>
+        </div>
+      ))}
+    </section>
   );
 }
 

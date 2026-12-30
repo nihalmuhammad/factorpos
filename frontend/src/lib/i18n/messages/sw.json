@@ -698,7 +698,8 @@
     "whatsapp": "WhatsApp",
     "inventory": "Akiba",
     "tables": "Meza",
-    "zatca": "Ankara za ZATCA"
+    "zatca": "Ankara za ZATCA",
+    "soldOut": "Imeisha"
   },
   "orders": {
     "active": "Zinazoendelea",
@@ -1384,7 +1385,15 @@
     "validationShiftEvidenceHint": "Wasiliana na usaidizi tu ikiwa zamu tayari imefunguliwa kwenye kifaa hiki na hitilafu hii inaendelea.",
     "validationClosedBooksGuidance": "Siku ya biashara ya leo imefungwa na haiwezi kufunguliwa tena. Oda mpya na shughuli za pesa taslimu zitaendelea siku inayofuata ya biashara.",
     "validationClosedBooksEvidenceHint": "Wasiliana na usaidizi tu ikiwa siku ya biashara ya leo inaonekana imefungwa kwa tarehe au saa za eneo zisizo sahihi za duka.",
-    "validationGenericEvidenceHint": "Wasiliana na usaidizi tu ikiwa unaamini ukaguzi huu umekataa ombi halali."
+    "validationGenericEvidenceHint": "Wasiliana na usaidizi tu ikiwa unaamini ukaguzi huu umekataa ombi halali.",
+    "soldOut": "Imeisha",
+    "soldOutAgain": "Je, inapatikana tena?",
+    "soldOutAvailable": "Inapatikana",
+    "soldOutBack": "Inapatikana tena",
+    "soldOutHint": "Zima kilichoisha. Wafanyakazi hawawezi kukiongeza kwenye oda hadi ukiwashe tena.",
+    "soldOutOnline": "Wateja pia hawawezi kukiagiza mtandaoni.",
+    "soldOutSettingHint": "Huongeza ukurasa ambapo wafanyakazi huweka alama kwenye vyakula vilivyoisha. Huwa vya kijivu kwenye POS.",
+    "soldOutTitle": "{name} imeisha"
   },
   "printTest": {
     "amt": "Kiasi",

@@ -1,6 +1,15 @@
 'use client';
 
-import { useState, useEffect, useId, useLayoutEffect, useRef, useCallback } from 'react';
+import {
+  useState,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useCallback,
+  lazy,
+  Suspense,
+} from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuthStore } from '@/store/auth';
@@ -450,6 +459,11 @@ function KdsDefaultViewCard({ canManage = true }: { canManage?: boolean } = {}) 
     </div>
   );
 }
+
+const DunchSettings =
+  process.env.NEXT_PUBLIC_FACTORPOS_EDITION === 'dunch'
+    ? lazy(() => import('@dunch/pos/ui/DunchSettings'))
+    : null;
 
 export default function SettingsPage() {
   const router = useRouter();
@@ -2033,6 +2047,18 @@ export default function SettingsPage() {
         state.currentTenant
           ? { currentTenant: { ...state.currentTenant, kot_till_layout: on } }
           : {},
+      );
+    } catch {
+      toast.error(t('saveFailed'));
+    }
+  };
+  // FactorPOS: the page "Sold out", always there in Dunch POS.
+  const soldOutPage = useAuthStore((s) => s.currentTenant?.sold_out_page === true);
+  const saveSoldOutPage = async (on: boolean) => {
+    try {
+      await api.put('/settings/sold_out_page', { value: on ? 'on' : 'off' });
+      useAuthStore.setState((state) =>
+        state.currentTenant ? { currentTenant: { ...state.currentTenant, sold_out_page: on } } : {},
       );
     } catch {
       toast.error(t('saveFailed'));
@@ -4704,6 +4730,14 @@ export default function SettingsPage() {
               active={activeTab}
               onClick={handleSettingsTabChange}
             />
+            {DunchSettings && (
+              <SettingsNavItem
+                label="Dunch"
+                value="dunch"
+                active={activeTab}
+                onClick={handleSettingsTabChange}
+              />
+            )}
             <SettingsNavItem
               label={t('tabPrinters')}
               value="receipts-printers"
@@ -4915,6 +4949,14 @@ export default function SettingsPage() {
               }}
             />
           </TabsContent>
+
+          {DunchSettings && (
+            <TabsContent value="dunch">
+              <Suspense>
+                <DunchSettings />
+              </Suspense>
+            </TabsContent>
+          )}
 
           <TabsContent value="payments">
             <PaymentMethodsSettings
@@ -5266,6 +5308,26 @@ export default function SettingsPage() {
                       ))}
                     </select>
                   </div>
+                  {!DUNCH_BUILD && (
+                    <div
+                      data-setting-section="pos-sold-out"
+                      className="flex items-center justify-between pt-3 border-t border-border rounded-lg"
+                    >
+                      <div>
+                        <p className="text-sm font-medium text-foreground">{tPos('soldOut')}</p>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          {tPos('soldOutSettingHint')}
+                        </p>
+                      </div>
+                      <Toggle
+                        value={soldOutPage}
+                        onChange={(val) => void saveSoldOutPage(val)}
+                        label={tPos('soldOut')}
+                        disabled={!isAdmin}
+                        dataTestId="setting-sold-out-page"
+                      />
+                    </div>
+                  )}
                   <div
                     data-setting-section="pos-scheduled-orders"
                     className="flex items-center justify-between pt-3 border-t border-border rounded-lg"

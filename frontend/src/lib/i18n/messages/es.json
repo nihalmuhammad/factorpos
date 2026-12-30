@@ -698,7 +698,8 @@
     "whatsapp": "WhatsApp",
     "inventory": "Inventario",
     "tables": "Mesas",
-    "zatca": "Facturas ZATCA"
+    "zatca": "Facturas ZATCA",
+    "soldOut": "Agotado"
   },
   "orders": {
     "active": "Activos",
@@ -1384,7 +1385,15 @@
     "validationShiftEvidenceHint": "Contacte a soporte solo si ya hay un turno abierto en este terminal y el error continúa.",
     "validationClosedBooksGuidance": "La jornada comercial de hoy está cerrada y no se puede reabrir. Los nuevos pedidos y movimientos de efectivo se reanudan en la siguiente jornada comercial.",
     "validationClosedBooksEvidenceHint": "Contacte a soporte solo si la jornada comercial de hoy aparece cerrada con una fecha o zona horaria incorrecta.",
-    "validationGenericEvidenceHint": "Contacte a soporte solo si cree que esta validación rechazó una solicitud válida."
+    "validationGenericEvidenceHint": "Contacte a soporte solo si cree que esta validación rechazó una solicitud válida.",
+    "soldOut": "Agotado",
+    "soldOutAgain": "¿Vuelve a estar disponible?",
+    "soldOutAvailable": "Disponible",
+    "soldOutBack": "Disponible de nuevo",
+    "soldOutHint": "Desactive lo que se ha terminado. El personal no podrá añadirlo a un pedido hasta que lo active de nuevo.",
+    "soldOutOnline": "Los clientes tampoco pueden pedirlo en línea.",
+    "soldOutSettingHint": "Añade una página donde el personal marca los platos agotados. En el TPV aparecen en gris.",
+    "soldOutTitle": "{name} está agotado"
   },
   "printTest": {
     "amt": "Total",

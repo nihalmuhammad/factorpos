@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback, Suspense } from 'react';
+import { useState, useEffect, useRef, useCallback, Suspense, lazy } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import api from '@/lib/api';
 import { useAuthStore } from '@/store/auth';
@@ -142,6 +142,11 @@ function taxCategoryOptionLabel(tc: { label: string; rate_percent?: number | nul
   return tc.rate_percent != null ? `${tc.label} (${tc.rate_percent}%)` : tc.label;
 }
 
+const OnlineTick =
+  process.env.NEXT_PUBLIC_FACTORPOS_EDITION === 'dunch'
+    ? lazy(() => import('@dunch/pos/ui/OnlineTick'))
+    : null;
+
 export default function ProductsPage() {
   const t = useTranslations('products');
   const tCommon = useTranslations('common');
@@ -210,6 +215,7 @@ export default function ProductsPage() {
     stock_quantity: '0',
     low_stock_threshold: '5',
     is_active: true,
+    available_online: true as boolean | undefined, // Dunch POS
     tags: [] as string[],
     customTag: '',
     has_variants: false,
@@ -218,6 +224,10 @@ export default function ProductsPage() {
     image_url: null as string | null,
   });
   const [imageTouched, setImageTouched] = useState(false);
+  // Dunch POS: the server leaves it out where staff can't choose it here (a Google Sheet menu).
+  const showsOnline = editingProduct
+    ? form.available_online !== undefined
+    : form.sale_unit === 'each' && products.some((each) => each.available_online !== undefined);
   const [search, setSearch] = useState('');
 
   const [showCsvModal, setShowCsvModal] = useState(false);
@@ -429,6 +439,7 @@ export default function ProductsPage() {
       stock_quantity: '0',
       low_stock_threshold: '5',
       is_active: true,
+      available_online: true,
       tags: [],
       customTag: '',
       has_variants: false,
@@ -492,6 +503,7 @@ export default function ProductsPage() {
       stock_quantity: String(product.stock_quantity || '0'),
       low_stock_threshold: String(product.low_stock_threshold ?? '5'),
       is_active: product.is_active,
+      available_online: product.available_online,
       tags: product.tags || [],
       customTag: '',
       has_variants: variantRows.length > 0,
@@ -610,6 +622,7 @@ export default function ProductsPage() {
         stock_quantity: Number(form.stock_quantity),
         low_stock_threshold: Number(form.low_stock_threshold),
         is_active: form.is_active,
+        ...(showsOnline && { available_online: form.available_online }),
         tags: form.tags.length > 0 ? form.tags : null,
         variants: buildVariantsPayload(
           form.has_variants ? form.variants : [],
@@ -2145,6 +2158,14 @@ export default function ProductsPage() {
                         />
                         <span className="text-sm text-foreground">{t('fieldActive')}</span>
                       </label>
+                      {OnlineTick && showsOnline && (
+                        <Suspense>
+                          <OnlineTick
+                            on={form.available_online === true}
+                            onChange={(on) => setForm({ ...form, available_online: on })}
+                          />
+                        </Suspense>
+                      )}
                     </div>
                     {!!form.track_inventory && (
                       <div className="grid grid-cols-2 gap-4">

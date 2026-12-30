@@ -19,6 +19,7 @@ import * as https from 'https';
 import * as net from 'net';
 import { asyncHandler } from '../middleware/async-handler';
 import { ACTIVE_CATEGORIES_CTE_CLAUSES } from './categories';
+import { changeSoldOut, markSoldOut } from '../services/sold-out';
 import { SALES_RANK_DAYS } from '../../shared/pos-sort';
 
 const MAX_FETCH_BYTES = 10 * 1024 * 1024;
@@ -1301,6 +1302,7 @@ router.get('/', requirePermission('catalog.view'), (req: Request, res: Response)
       });
     });
 
+    markSoldOut(productsWithRelations);
     res.json({ products: productsWithRelations });
   } catch (error: any) {
     res.locals.postHogError = error;
@@ -1412,6 +1414,18 @@ router.get('/:id', requirePermission('catalog.view'), (req: Request, res: Respon
     console.error('[API] Internal error:', error);
     res.status(500).json({ error: 'Internal server error' });
   }
+});
+
+// FactorPOS: sold out for now, or available again. `variantId` null is the whole dish.
+router.post('/:id/sold-out', requirePermission('orders.create'), (req: Request, res: Response) => {
+  const { variantId = null, soldOut } = req.body ?? {};
+  if (typeof soldOut !== 'boolean' || (variantId !== null && typeof variantId !== 'string')) {
+    return res.status(400).json({ error: 'soldOut must be true or false' });
+  }
+  if (!changeSoldOut(String(req.params.id), variantId, soldOut)) {
+    return res.status(404).json({ error: 'Product not found' });
+  }
+  res.json({ ok: true });
 });
 
 // Fetches external https image URL and returns Base64 data URI.

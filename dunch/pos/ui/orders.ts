@@ -57,6 +57,20 @@ export interface WhatsAppOrder {
   driverId: string | null;
   unknownDishes: { itemId: string; name: string }[];
 }
+/** Someone Dunch couldn't write to on WhatsApp. */
+export interface Untold {
+  id: string;
+  reference: string;
+  about: 'accepted' | 'ready' | 'changed' | 'rejected' | 'cancelled';
+  customer: { name: string; phone: string };
+}
+/** What the bar on top says; null when there is nothing to say. */
+export interface Notice {
+  what: 'reminder' | 'stopped' | 'disconnected';
+  payBy: string | null;
+  /** Only the owner gets it. */
+  payUrl: string | null;
+}
 /** What Accept gives back, for the cart on the POS page. */
 export interface AgreedCart {
   orderType: 'delivery' | 'takeaway';
@@ -95,6 +109,8 @@ interface Orders {
   toPrint: { reference: string; order: Order }[];
   /** WhatsApp lost its connection, so new orders don't reach the till. */
   dropped: boolean;
+  untold: Untold[];
+  notice: Notice | null;
   /** Accepted, and on its way to the cart of the POS page. */
   toCart: AgreedCart | null;
   days: { from: string; to: string } | null;
@@ -105,6 +121,7 @@ interface Orders {
   link: (itemId: string, productId: string, variantId: string | null) => Promise<Answer>;
   chooseTable: (reference: string, tillTableId: string) => Promise<Answer>;
   printed: (reference: string) => Promise<void>;
+  told: (id: string) => Promise<void>;
   inCart: () => void;
 }
 
@@ -116,6 +133,8 @@ export const useOrders = create<Orders>((set, get) => ({
   tables: [],
   toPrint: [],
   dropped: false,
+  untold: [],
+  notice: null,
   toCart: null,
   days: null,
 
@@ -128,6 +147,8 @@ export const useOrders = create<Orders>((set, get) => ({
         tables: answer.tables,
         toPrint: answer.toPrint,
         dropped: answer.whatsapp?.state === 'dropped',
+        untold: answer.untold,
+        notice: answer.notice,
       });
       // The POS page loads its dishes again.
       if (menu !== null && answer.menu !== menu) window.dispatchEvent(new Event('dunch-menu'));
@@ -164,6 +185,10 @@ export const useOrders = create<Orders>((set, get) => ({
     set({ toPrint: get().toPrint.filter((each) => each.reference !== reference) });
     await ask(() => api.post(`${path(reference)}/printed`, {}));
   },
+  told: async (id) => {
+    set({ untold: get().untold.filter((each) => each.id !== id) });
+    await ask(() => api.post(`/dunch/orders/told/${encodeURIComponent(id)}`, {}));
+  },
   inCart: () => set({ toCart: null }),
 }));
 
@@ -189,9 +214,10 @@ export const isLate = (order: WhatsAppOrder, now: number) => Date.parse(order.la
 export const dishCount = (order: WhatsAppOrder) =>
   order.lines.reduce((all, line) => all + line.quantity, 0);
 /** "WA-261230111938-EC3F" is long to say out loud; staff use the end. */
-export const shortNumber = (order: WhatsAppOrder) => `#${order.reference.split('-').pop()}`;
+export const shortNumber = (order: { reference: string }) => `#${order.reference.split('-').pop()}`;
 /** WhatsApp gives the number with its country code and without the plus. */
-export const phoneOf = (order: WhatsAppOrder) => order.customer.phone.replace(/^(?=\d)/, '+');
+export const phoneOf = (order: { customer: { phone: string } }) =>
+  order.customer.phone.replace(/^(?=\d)/, '+');
 /** "Table 5 · Hall", with this POS's own name for it when it is known. */
 export function useTableName(): (order: WhatsAppOrder, withArea?: boolean) => string {
   const text = useText();

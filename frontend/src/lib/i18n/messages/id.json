@@ -698,7 +698,8 @@
     "whatsapp": "WhatsApp",
     "inventory": "Persediaan",
     "tables": "Meja",
-    "zatca": "Faktur ZATCA"
+    "zatca": "Faktur ZATCA",
+    "soldOut": "Habis"
   },
   "orders": {
     "active": "Aktif",
@@ -1384,7 +1385,15 @@
     "validationShiftEvidenceHint": "Hubungi dukungan hanya jika shift sudah dibuka di terminal ini dan kesalahan tetap muncul.",
     "validationClosedBooksGuidance": "Hari bisnis hari ini sudah ditutup dan tidak dapat dibuka kembali. Pesanan baru dan transaksi tunai dilanjutkan pada hari bisnis berikutnya.",
     "validationClosedBooksEvidenceHint": "Hubungi dukungan hanya jika hari bisnis hari ini tampak tertutup pada tanggal atau zona waktu toko yang salah.",
-    "validationGenericEvidenceHint": "Hubungi dukungan hanya jika Anda yakin pemeriksaan validasi ini menolak permintaan yang sah."
+    "validationGenericEvidenceHint": "Hubungi dukungan hanya jika Anda yakin pemeriksaan validasi ini menolak permintaan yang sah.",
+    "soldOut": "Habis",
+    "soldOutAgain": "Apakah sudah tersedia lagi?",
+    "soldOutAvailable": "Tersedia",
+    "soldOutBack": "Tersedia lagi",
+    "soldOutHint": "Matikan yang sudah habis. Staf tidak bisa menambahkannya ke pesanan sampai Anda menyalakannya lagi.",
+    "soldOutOnline": "Pelanggan juga tidak bisa memesannya secara online.",
+    "soldOutSettingHint": "Menambahkan halaman tempat staf menandai menu yang habis. Menu itu menjadi abu-abu di POS.",
+    "soldOutTitle": "{name} habis"
   },
   "printTest": {
     "amt": "Jml",

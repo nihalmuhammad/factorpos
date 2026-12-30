@@ -698,7 +698,8 @@
     "whatsapp": "WhatsApp",
     "inventory": "Stock",
     "tables": "Tables",
-    "zatca": "Factures ZATCA"
+    "zatca": "Factures ZATCA",
+    "soldOut": "Épuisé"
   },
   "orders": {
     "active": "Actives",
@@ -1384,7 +1385,15 @@
     "validationShiftEvidenceHint": "Contactez l'assistance uniquement si un poste est déjà ouvert sur ce terminal et que cette erreur persiste.",
     "validationClosedBooksGuidance": "La journée comptable d'aujourd'hui est clôturée et ne peut pas être rouverte. Les nouvelles commandes et opérations espèces reprendront à la prochaine journée comptable.",
     "validationClosedBooksEvidenceHint": "Contactez l'assistance uniquement si la journée d'aujourd'hui apparaît clôturée à une date ou un fuseau horaire erronés.",
-    "validationGenericEvidenceHint": "Contactez l'assistance uniquement si vous pensez que ce contrôle de validation a rejeté une demande valide."
+    "validationGenericEvidenceHint": "Contactez l'assistance uniquement si vous pensez que ce contrôle de validation a rejeté une demande valide.",
+    "soldOut": "Épuisé",
+    "soldOutAgain": "Est-ce de nouveau disponible ?",
+    "soldOutAvailable": "Disponible",
+    "soldOutBack": "De nouveau disponible",
+    "soldOutHint": "Désactivez ce qui est terminé. Le personnel ne pourra pas l’ajouter à une commande tant que vous ne l’aurez pas réactivé.",
+    "soldOutOnline": "Les clients ne peuvent pas non plus le commander en ligne.",
+    "soldOutSettingHint": "Ajoute une page où le personnel marque les plats épuisés. Ils deviennent gris dans la caisse.",
+    "soldOutTitle": "{name} est épuisé"
   },
   "printTest": {
     "amt": "Montant",

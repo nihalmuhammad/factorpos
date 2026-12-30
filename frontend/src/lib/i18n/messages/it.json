@@ -698,7 +698,8 @@
     "whatsapp": "WhatsApp",
     "inventory": "Scorte",
     "tables": "Tavoli",
-    "zatca": "Fatture ZATCA"
+    "zatca": "Fatture ZATCA",
+    "soldOut": "Esaurito"
   },
   "orders": {
     "active": "Attivo",
@@ -1384,7 +1385,15 @@
     "validationShiftEvidenceHint": "Contatta il supporto solo se un turno è già aperto su questo terminale e l'errore persiste.",
     "validationClosedBooksGuidance": "La giornata lavorativa di oggi è chiusa e non può essere riaperta. I nuovi ordini e i movimenti di cassa riprenderanno il prossimo giorno lavorativo.",
     "validationClosedBooksEvidenceHint": "Contatta il supporto solo se la giornata lavorativa di oggi risulta chiusa con data o fuso orario del punto vendita errati.",
-    "validationGenericEvidenceHint": "Contatta il supporto solo se ritieni che questo controllo di convalida abbia rifiutato una richiesta valida."
+    "validationGenericEvidenceHint": "Contatta il supporto solo se ritieni che questo controllo di convalida abbia rifiutato una richiesta valida.",
+    "soldOut": "Esaurito",
+    "soldOutAgain": "È di nuovo disponibile?",
+    "soldOutAvailable": "Disponibile",
+    "soldOutBack": "Di nuovo disponibile",
+    "soldOutHint": "Disattiva ciò che è finito. Il personale non può aggiungerlo a un ordine finché non lo riattivi.",
+    "soldOutOnline": "Nemmeno i clienti possono ordinarlo online.",
+    "soldOutSettingHint": "Aggiunge una pagina in cui il personale segna i piatti esauriti. Nella cassa diventano grigi.",
+    "soldOutTitle": "{name} è esaurito"
   },
   "printTest": {
     "amt": "Importo",

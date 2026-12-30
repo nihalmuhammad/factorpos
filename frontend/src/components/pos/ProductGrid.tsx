@@ -560,6 +560,7 @@ export default function ProductGrid({
         >
           {filtered.map((product) => {
             const inCartQty = cartQuantities.get(product.id) || 0;
+            const soldOut = !!product.sold_out; // FactorPOS: a tap asks to bring it back
 
             return (
               <button
@@ -574,14 +575,24 @@ export default function ProductGrid({
                   onProductClick(product, quantity);
                 }}
                 data-colour-card={colourCards ? 'true' : undefined}
-                style={colourCards ? { backgroundColor: nameToCardColor(product.name) } : undefined}
+                data-sold-out={soldOut || undefined}
+                style={
+                  colourCards
+                    ? { backgroundColor: soldOut ? '#8a8a8a' : nameToCardColor(product.name) }
+                    : undefined
+                }
                 className={
                   colourCards
                     ? 'min-h-20 rounded-xl p-2.5 text-start relative cursor-pointer overflow-hidden touch-manipulation text-white shadow-sm transition-all hover:brightness-110 active:brightness-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-brand disabled:opacity-50 disabled:cursor-not-allowed'
                     : 'min-h-36 bg-card rounded-xl p-2.5 border border-border hover:border-brand/40 active:border-brand active:bg-muted/40 hover:shadow-md transition-all text-start relative cursor-pointer overflow-hidden touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-50 disabled:cursor-not-allowed'
                 }
               >
-                {!!product.track_inventory && (
+                {soldOut && (
+                  <span className="absolute top-2 start-2 z-10 rounded-full bg-red-700 px-2 py-0.5 text-[10px] font-bold text-white shadow-sm pointer-events-none">
+                    {t('soldOut')}
+                  </span>
+                )}
+                {!!product.track_inventory && !soldOut && (
                   <>
                     {product.stock_quantity <= 0 ? (
                       <span className="absolute top-2 start-2 bg-red-100 dark:bg-red-950/40 text-red-700 dark:text-red-300 text-[10px] font-bold px-2 py-0.5 rounded-full z-10 shadow-sm border border-red-200 dark:border-red-800/40 pointer-events-none">
@@ -601,7 +612,9 @@ export default function ProductGrid({
                 )}
 
                 {showProductImages && (
-                  <div className="w-full aspect-square rounded-lg mb-3 relative overflow-hidden">
+                  <div
+                    className={`w-full aspect-square rounded-lg mb-3 relative overflow-hidden ${soldOut ? 'grayscale opacity-60' : ''}`}
+                  >
                     {/* Always-visible background tile — no flash when image loads */}
                     <div
                       className="absolute inset-0 flex items-center justify-center"
@@ -635,15 +648,19 @@ export default function ProductGrid({
                 <h3
                   className={
                     colourCards
-                      ? 'font-bold text-white text-[15px] line-clamp-2 leading-snug'
-                      : 'font-medium text-foreground text-sm line-clamp-2 leading-snug'
+                      ? `font-bold text-white text-[15px] line-clamp-2 leading-snug ${soldOut ? 'mt-5' : ''}`
+                      : `font-medium text-sm line-clamp-2 leading-snug ${soldOut ? 'text-muted-foreground' : 'text-foreground'} ${soldOut && !showProductImages ? 'mt-6' : ''}`
                   }
                 >
                   {product.name}
                 </h3>
                 <div className="flex items-center justify-between mt-1">
                   <p
-                    className={colourCards ? 'text-white/90 font-semibold' : 'text-brand font-bold'}
+                    className={
+                      colourCards
+                        ? 'text-white/90 font-semibold'
+                        : `font-bold ${soldOut ? 'text-muted-foreground' : 'text-brand'}`
+                    }
                   >
                     {fmt(Number(product.price))}
                   </p>

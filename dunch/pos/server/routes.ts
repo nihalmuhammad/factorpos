@@ -357,19 +357,41 @@ signedInRoutes.get('/state', (_req, res) => {
     ok: true,
     ...syncState(),
     connected: isConnected(),
+    linked: Boolean(link),
     plan: currentPlan(),
     till: link && { name: link.till.name },
     store: link && { name: link.store.name },
   });
 });
 
+/** What the bar on top of the screens says. Without a store there is nothing to say. */
+function notice(req: Request) {
+  if (!readLink()) return null;
+  const { state, stopsAt, payUrl } = currentPlan();
+  const what = disconnectedAt() ? 'disconnected' : state;
+  if (what === 'ok') return null;
+  const pays = (req as any).user?.role === 'owner' && what !== 'disconnected';
+  return { what, payBy: stopsAt, payUrl: pays ? payUrl : null };
+}
+
+/** The customers staff already wrote to; Dunch lists each for 2 hours. */
+const TOLD = 'dunch_told';
+const toldIds = (): string[] => JSON.parse(getSettingValue(TOLD) || '[]');
+
 signedInRoutes.use('/orders', requirePermission('orders.create'));
+
+signedInRoutes.post('/orders/told/:id', (req, res) => {
+  const ids = [...new Set([...toldIds(), String(req.params.id)])].slice(-200);
+  upsertSettings(getDatabase(), { [TOLD]: JSON.stringify(ids) });
+  res.json({ ok: true });
+});
 
 /** `from` and `to`: the days to show, as times. What is still open always comes along. */
 signedInRoutes.get('/orders', (req, res) => {
   const time = (value: unknown, standard: number) =>
     new Date(Date.parse(String(value)) || standard).toISOString().slice(0, 19).replace('T', ' ');
   const day = 24 * 3600_000;
+  const told = toldIds();
   const orders = shownOrders(
     time(req.query.from, Date.now() - day),
     time(req.query.to, Date.now() + day),
@@ -378,6 +400,8 @@ signedInRoutes.get('/orders', (req, res) => {
     ok: true,
     orders,
     whatsapp: currentNews().whatsapp,
+    untold: currentNews().untold.filter((each) => !told.includes(each.id)),
+    notice: notice(req),
     tables: tablesToChoose(),
     toPrint: toPrint(),
     menu: menuRevision(),

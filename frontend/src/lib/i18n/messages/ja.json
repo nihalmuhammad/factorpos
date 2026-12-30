@@ -698,7 +698,8 @@
     "whatsapp": "WhatsApp",
     "inventory": "在庫",
     "tables": "テーブル",
-    "zatca": "ZATCA請求書"
+    "zatca": "ZATCA請求書",
+    "soldOut": "売り切れ"
   },
   "orders": {
     "active": "有効",
@@ -1384,7 +1385,15 @@
     "validationShiftEvidenceHint": "この端末でシフトがすでに開始されているのにエラーが続く場合のみサポートへご連絡ください。",
     "validationClosedBooksGuidance": "本日の営業日は締め処理済みのため再開できません。新規注文および現金取引は翌営業日に再開されます。",
     "validationClosedBooksEvidenceHint": "店舗の日付またはタイムゾーンが誤っていて本日の営業日が締められている場合のみサポートへご連絡ください。",
-    "validationGenericEvidenceHint": "この入力確認によって正しい操作が拒否されたと思われる場合のみサポートへご連絡ください。"
+    "validationGenericEvidenceHint": "この入力確認によって正しい操作が拒否されたと思われる場合のみサポートへご連絡ください。",
+    "soldOut": "売り切れ",
+    "soldOutAgain": "販売を再開しますか？",
+    "soldOutAvailable": "販売中",
+    "soldOutBack": "販売を再開",
+    "soldOutHint": "なくなった商品をオフにします。もう一度オンにするまで、スタッフは注文に追加できません。",
+    "soldOutOnline": "お客様もオンラインで注文できません。",
+    "soldOutSettingHint": "スタッフが売り切れの商品を登録するページを追加します。POSではグレーで表示されます。",
+    "soldOutTitle": "{name}は売り切れです"
   },
   "printTest": {
     "amt": "金額",

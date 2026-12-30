@@ -698,7 +698,8 @@
     "user": "Kullanıcı",
     "whatsapp": "WhatsApp",
     "inventory": "Stok",
-    "zatca": "ZATCA faturaları"
+    "zatca": "ZATCA faturaları",
+    "soldOut": "Tükendi"
   },
   "orders": {
     "active": "Aktif",
@@ -1384,7 +1385,15 @@
     "validationShiftEvidenceHint": "Yalnızca bu terminalde zaten açık bir vardiya varsa ve hata devam ediyorsa destekle iletişime geçin.",
     "validationClosedBooksGuidance": "Bugünün iş günü kapatılmıştır ve yeniden açılamaz. Yeni siparişler ve nakit işlemleri bir sonraki iş gününde devam eder.",
     "validationClosedBooksEvidenceHint": "Yalnızca bugünün iş günü yanlış mağaza tarihi veya saat diliminde kapalı görünüyorsa destekle iletişime geçin.",
-    "validationGenericEvidenceHint": "Yalnızca bu doğrulama kontrolünün geçerli bir isteği reddettiğini düşünüyorsanız destekle iletişime geçin."
+    "validationGenericEvidenceHint": "Yalnızca bu doğrulama kontrolünün geçerli bir isteği reddettiğini düşünüyorsanız destekle iletişime geçin.",
+    "soldOut": "Tükendi",
+    "soldOutAgain": "Yeniden mevcut mu?",
+    "soldOutAvailable": "Mevcut",
+    "soldOutBack": "Yeniden mevcut",
+    "soldOutHint": "Bitenleri kapatın. Siz yeniden açana kadar personel bunu siparişe ekleyemez.",
+    "soldOutOnline": "Müşteriler de çevrimiçi sipariş edemez.",
+    "soldOutSettingHint": "Personelin tükenen yemekleri işaretlediği bir sayfa ekler. Bunlar POS'ta gri görünür.",
+    "soldOutTitle": "{name} tükendi"
   },
   "printTest": {
     "amt": "Tutar",

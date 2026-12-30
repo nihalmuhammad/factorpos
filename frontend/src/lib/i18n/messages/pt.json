@@ -698,7 +698,8 @@
     "whatsapp": "WhatsApp",
     "inventory": "Estoque",
     "tables": "Mesas",
-    "zatca": "Faturas ZATCA"
+    "zatca": "Faturas ZATCA",
+    "soldOut": "Esgotado"
   },
   "orders": {
     "active": "Ativos",
@@ -1384,7 +1385,15 @@
     "validationShiftEvidenceHint": "Entre em contato com o suporte apenas se já houver um turno aberto neste terminal e o erro persistir.",
     "validationClosedBooksGuidance": "O dia comercial de hoje está fechado e não pode ser reaberto. Novos pedidos e movimentações em dinheiro retornam no próximo dia comercial.",
     "validationClosedBooksEvidenceHint": "Entre em contato com o suporte apenas se o dia comercial de hoje parecer fechado na data ou fuso horário incorretos da loja.",
-    "validationGenericEvidenceHint": "Entre em contato com o suporte apenas se acreditar que esta validação recusou uma solicitação válida."
+    "validationGenericEvidenceHint": "Entre em contato com o suporte apenas se acreditar que esta validação recusou uma solicitação válida.",
+    "soldOut": "Esgotado",
+    "soldOutAgain": "Está disponível de novo?",
+    "soldOutAvailable": "Disponível",
+    "soldOutBack": "Disponível de novo",
+    "soldOutHint": "Desative o que acabou. A equipe não poderá adicioná-lo a um pedido até você ativá-lo de novo.",
+    "soldOutOnline": "Os clientes também não podem pedi-lo online.",
+    "soldOutSettingHint": "Adiciona uma página onde a equipe marca os pratos esgotados. Eles ficam cinza no PDV.",
+    "soldOutTitle": "{name} está esgotado"
   },
   "printTest": {
     "amt": "Total",

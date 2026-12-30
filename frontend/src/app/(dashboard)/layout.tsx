@@ -20,6 +20,10 @@ import { useAuthStore } from '@/store/auth';
 import { usePosSettingsStore } from '@/store/pos-settings';
 import api from '@/lib/api';
 
+const PlanBar =
+  process.env.NEXT_PUBLIC_FACTORPOS_EDITION === 'dunch'
+    ? lazy(() => import('@dunch/pos/ui/PlanBar'))
+    : null;
 const WhatsAppWatch =
   process.env.NEXT_PUBLIC_FACTORPOS_EDITION === 'dunch'
     ? lazy(() =>
@@ -113,6 +117,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             <div className="md:hidden flex items-center px-2 py-1.5 border-b border-border bg-card shrink-0">
               <SidebarTrigger className="size-8" aria-label="Open navigation" />
             </div>
+            {PlanBar && takesOrders && (
+              <Suspense>
+                <PlanBar />
+              </Suspense>
+            )}
             {!isPos && <GlobalNotifications />}
             {/* FactorPOS: ZATCA reporting deadline and rejection alerts. */}
             {!isPos && <ZatcaReportingAlert />}

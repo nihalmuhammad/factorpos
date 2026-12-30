@@ -11,6 +11,7 @@ import {
   type SetStateAction,
 } from 'react';
 import { DUNCH_BUILD } from '@/lib/product';
+import { withSoldOut } from '@/lib/sold-out';
 import api from '@/lib/api';
 import { useAuthStore } from '@/store/auth';
 import { getSessionBoundaryEpoch } from '@/store/session-events';
@@ -40,6 +41,7 @@ import { Drawer, DrawerContent, DrawerTrigger } from '@/components/ui/drawer';
 import ProductGrid from '@/components/pos/ProductGrid';
 import CartPanel from '@/components/pos/CartPanel';
 import AddonModal from '@/components/pos/AddonModal';
+import SoldOutDialog from '@/components/pos/SoldOutDialog';
 import CustomerSearch from '@/components/pos/CustomerSearch';
 import TablePickerModal from '@/components/pos/TablePickerModal';
 import TableCheckoutModal from '@/components/pos/TableCheckoutModal';
@@ -1808,9 +1810,12 @@ export default function POSPage() {
     setPrinterArabicShaping,
   ]);
 
-  // Dunch POS: the owner changed a dish or price in the dashboard.
+  // FactorPOS: another screen marked a dish as sold out, or (Dunch POS) the owner changed the
+  // menu in the dashboard.
+  const [soldOutProduct, setSoldOutProduct] = useState<Product | null>(null);
+  const followsMenu = currentTenant?.sold_out_page === true;
   useEffect(() => {
-    if (!DUNCH_BUILD) return;
+    if (!followsMenu) return;
     const reload = async () => {
       const [cats, dishes] = await Promise.all([
         api.get('/categories?active=1'),
@@ -1819,9 +1824,13 @@ export default function POSPage() {
       if (cats) setCategories((cats.data.categories as Category[]) || []);
       if (dishes) setProducts((dishes.data.products as Product[]) || []);
     };
+    const timer = setInterval(() => void reload(), 30_000);
     window.addEventListener('dunch-menu', reload);
-    return () => window.removeEventListener('dunch-menu', reload);
-  }, []);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('dunch-menu', reload);
+    };
+  }, [followsMenu]);
 
   const getPreservedAttemptScheduledFor = (
     cartState: Parameters<typeof buildCartFingerprintFromState>[0] = useCartStore.getState(),
@@ -2063,6 +2072,10 @@ export default function POSPage() {
   );
 
   const handleProductClick = (product: Product, quantity = 1) => {
+    if (product.sold_out) {
+      setSoldOutProduct(product);
+      return;
+    }
     if (!productNeedsCustomizer(product)) {
       cart.addItem(product, quantity);
       return;
@@ -2073,6 +2086,10 @@ export default function POSPage() {
   };
 
   const handleScannedVariant = (product: Product, variant: ProductVariant, quantity = 1) => {
+    if (product.sold_out) {
+      setSoldOutProduct(product);
+      return;
+    }
     if (scannedVariantNeedsCustomizer(product, variant)) {
       setAddonInitialQuantity(quantity);
       setAddonInitialVariant(variant);
@@ -2080,6 +2097,11 @@ export default function POSPage() {
       return;
     }
     cart.addItem(product, quantity, [], '', variant);
+  };
+
+  const handleScaledProduct = (product: Product, quantity: number) => {
+    if (product.sold_out) setSoldOutProduct(product);
+    else cart.addItem(product, quantity);
   };
 
   const handleAddonAdd = (
@@ -2107,6 +2129,7 @@ export default function POSPage() {
   // product grid — e.g. it could be a barcode field inside that modal.
   const anyOtherModalOpenExcludingPaymentQueue =
     !!addonProduct ||
+    !!soldOutProduct ||
     !!editingCartItem ||
     !!checkoutTable ||
     !!paymentBill ||
@@ -2140,7 +2163,7 @@ export default function POSPage() {
     }
     const scan = resolveScannedProduct(code, products);
     if (scan) {
-      if (scan.scaleBarcode) cart.addItem(scan.product, scan.quantity);
+      if (scan.scaleBarcode) handleScaledProduct(scan.product, scan.quantity);
       else if (scan.variant) handleScannedVariant(scan.product, scan.variant);
       else handleProductClick(scan.product);
     } else {
@@ -4745,7 +4768,7 @@ export default function POSPage() {
             currency={currency}
             onProductClick={handleProductClick}
             onScannedVariant={handleScannedVariant}
-            onScaledProduct={(product, quantity) => cart.addItem(product, quantity)}
+            onScaledProduct={handleScaledProduct}
             sidebarOpen={leftSidebarOpen}
             categorySort={categorySort}
             itemSort={effectiveItemSort}
@@ -4784,6 +4807,19 @@ export default function POSPage() {
       </Drawer>
 
       {/* Modals */}
+      {soldOutProduct && (
+        <SoldOutDialog
+          product={soldOutProduct}
+          onClose={() => setSoldOutProduct(null)}
+          onAvailable={() => {
+            const { id } = soldOutProduct;
+            setProducts((all) =>
+              all.map((each) => (each.id === id ? withSoldOut(each, null, false) : each)),
+            );
+            setSoldOutProduct(null);
+          }}
+        />
+      )}
       {WhatsAppToCart && (
         <Suspense>
           <WhatsAppToCart

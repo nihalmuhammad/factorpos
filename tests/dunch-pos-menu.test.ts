@@ -14,7 +14,10 @@ const path = require('path');
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dunch-pos-menu-'));
 const appDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dunch-pos-app-'));
-fs.writeFileSync(path.join(appDir, 'package.json'), '{"dunchTestBuild":true}');
+fs.writeFileSync(
+  path.join(appDir, 'package.json'),
+  '{"dunchTestBuild":true,"factorposEdition":"dunch"}',
+);
 const electron = {
   app: {
     isPackaged: true,
@@ -362,12 +365,20 @@ async function main() {
   // Sold out, both ways
   const mandi = product('Mandi').id;
   const half = (db.prepare("SELECT id FROM product_variants WHERE name = 'Half'").get() as any).id;
-  menu.setSoldOut(mandi, half, true);
-  db.prepare('UPDATE dunch_menu SET changed_at = ? WHERE product_id = ?').run(
-    new Date().toISOString(),
-    mandi,
+  const listed = async (id: string) =>
+    (
+      await api(baseUrl, '/api/products?active=1', {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+    ).data.products.find((each: any) => each.id === id);
+  await call('POST', `/${mandi}/sold-out`, { variantId: half, soldOut: true });
+  assert.deepEqual(
+    (await listed(mandi)).variants.map((each: any) => each.sold_out),
+    [true, false],
   );
+  assert.equal((await listed(mandi)).sold_out, false, 'one size is left');
   await rounds();
+  assert.equal(dunch.sent.at(-1).staff, owner.name, 'the owner sees who did it');
   assert.deepEqual(
     dish('Mandi').sizes.map((each: any) => each.soldOut),
     [true, false],
@@ -375,8 +386,32 @@ async function main() {
   await wait(5);
   inDashboard('d2', { sizes: [size('i2', 1800, 'Half'), size('i3', 3500, 'Full')] });
   await rounds();
-  assert.equal(db.prepare('SELECT 1 FROM dunch_sold_out').get(), undefined);
+  assert.equal(db.prepare('SELECT 1 FROM sold_out').get(), undefined);
   await quiet('after sold out');
+
+  // The whole dish at once is all its sizes
+  await call('POST', `/${mandi}/sold-out`, { soldOut: true });
+  assert.equal((await listed(mandi)).sold_out, true);
+  await rounds();
+  assert.ok(dish('Mandi').sizes.every((each: any) => each.soldOut));
+  await call('POST', `/${mandi}/sold-out`, { soldOut: false });
+  await rounds();
+  assert.ok(dish('Mandi').sizes.every((each: any) => !each.soldOut));
+  await quiet('after available again');
+
+  // "Show in online store" in the product's form
+  assert.equal((await listed(mandi)).available_online, true);
+  await call('PUT', `/${mandi}`, { available_online: false });
+  await rounds();
+  assert.equal(dish('Mandi').hidden, true);
+  assert.equal((await listed(mandi)).available_online, false);
+  inDashboard('d2', { hidden: false });
+  await rounds();
+  assert.equal((await listed(mandi)).available_online, true);
+  await quiet('after showing it again');
+  menu.keepMenuWritable(false);
+  assert.equal((await listed(mandi)).available_online, undefined, 'a Google Sheet menu');
+  menu.keepMenuWritable(true);
 
   // A new dish at the till is in the store at once. A lost answer doesn't make two.
   await call('POST', '', {

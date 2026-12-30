@@ -278,6 +278,30 @@ async function main() {
   assert.equal((await again('/connect/check', ownerToken)).connected, true);
   assert.equal((await again('/state', byManager)).connected, true);
 
+  // What the bar on top says, and who may pay
+  const { savePlan } = require('../dunch/pos/server/plan');
+  const notice = async (token: string) => {
+    const response = await fetch(base.replace('/auth', '/dunch') + '/orders', {
+      headers: { authorization: `Bearer ${token}` },
+    });
+    return ((await response.json()) as any).notice;
+  };
+  const plan = { reason: null, stopsAt: null, plan: 'max', payUrl: 'https://pay', features: {} };
+  savePlan({ ...plan, state: 'ok' });
+  assert.equal(await notice(ownerToken), null);
+  savePlan({ ...plan, state: 'reminder', reason: 'unpaid', stopsAt: '2027-01-06T09:00:00.000Z' });
+  assert.deepEqual(await notice(ownerToken), {
+    what: 'reminder',
+    payBy: '2027-01-06T09:00:00.000Z',
+    payUrl: 'https://pay',
+  });
+  assert.equal((await notice(byManager)).payUrl, null, 'only the owner pays');
+  savePlan({ ...plan, state: 'stopped', reason: 'unpaid' });
+  assert.equal((await notice(byManager)).what, 'stopped');
+  setDisconnected(true);
+  assert.equal((await notice(ownerToken)).what, 'disconnected');
+  setDisconnected(false);
+
   // The shop apps have none of this
   setEditionForTests('zatca');
   const shop = express();

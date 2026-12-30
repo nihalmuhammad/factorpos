@@ -698,7 +698,8 @@
     "whatsapp": "WhatsApp",
     "inventory": "Bestand",
     "tables": "Tische",
-    "zatca": "ZATCA-Rechnungen"
+    "zatca": "ZATCA-Rechnungen",
+    "soldOut": "Ausverkauft"
   },
   "orders": {
     "active": "Aktiv",
@@ -1384,7 +1385,15 @@
     "validationShiftEvidenceHint": "Kontaktieren Sie den Support nur, wenn an diesem Terminal bereits eine Schicht geöffnet ist und dieser Fehler weiterhin auftritt.",
     "validationClosedBooksGuidance": "Der heutige Geschäftstag ist abgeschlossen und kann nicht wieder geöffnet werden. Neue Bestellungen und Bargeldbewegungen sind am nächsten Geschäftstag wieder möglich.",
     "validationClosedBooksEvidenceHint": "Kontaktieren Sie den Support nur, wenn der heutige Geschäftstag zum falschen Geschäftsdatum oder in der falschen Zeitzone als geschlossen angezeigt wird.",
-    "validationGenericEvidenceHint": "Kontaktieren Sie den Support nur, wenn diese Prüfung Ihrer Ansicht nach eine gültige Anfrage abgelehnt hat."
+    "validationGenericEvidenceHint": "Kontaktieren Sie den Support nur, wenn diese Prüfung Ihrer Ansicht nach eine gültige Anfrage abgelehnt hat.",
+    "soldOut": "Ausverkauft",
+    "soldOutAgain": "Ist es wieder verfügbar?",
+    "soldOutAvailable": "Verfügbar",
+    "soldOutBack": "Wieder verfügbar",
+    "soldOutHint": "Schalten Sie aus, was ausverkauft ist. Mitarbeitende können es erst wieder bestellen, wenn Sie es einschalten.",
+    "soldOutOnline": "Auch Kunden können es online nicht bestellen.",
+    "soldOutSettingHint": "Fügt eine Seite hinzu, auf der Mitarbeitende Gerichte als ausverkauft markieren. Sie werden in der Kasse grau angezeigt.",
+    "soldOutTitle": "{name} ist ausverkauft"
   },
   "printTest": {
     "amt": "Betrag",

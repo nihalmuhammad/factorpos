@@ -698,7 +698,8 @@
     "whatsapp": "WhatsApp",
     "inventory": "Kayan Ajiya",
     "tables": "Tebura",
-    "zatca": "Takardun kuɗi na ZATCA"
+    "zatca": "Takardun kuɗi na ZATCA",
+    "soldOut": "Ya ƙare"
   },
   "orders": {
     "active": "Masu aiki",
@@ -1384,7 +1385,15 @@
     "validationShiftEvidenceHint": "Tuntuɓi tallafi kawai idan an riga an buɗe shift a wannan na'urar kuma wannan kuskuren ya ci gaba.",
     "validationClosedBooksGuidance": "An rufe ranar kasuwanci ta yau kuma ba za a iya sake buɗe ta ba. Sabbin ododi da hada-hadar tsabar kuɗi za su ci gaba a ranar kasuwanci ta gaba.",
     "validationClosedBooksEvidenceHint": "Tuntuɓi tallafi kawai idan ranar kasuwanci ta yau ta nuna a rufe a kwanan wata ko yankin lokaci marar daidai.",
-    "validationGenericEvidenceHint": "Tuntuɓi tallafi kawai idan kuna ganin wannan tantancewar ta ƙi amsar ingantacciyar buƙata."
+    "validationGenericEvidenceHint": "Tuntuɓi tallafi kawai idan kuna ganin wannan tantancewar ta ƙi amsar ingantacciyar buƙata.",
+    "soldOut": "Ya ƙare",
+    "soldOutAgain": "Shin ya sake samuwa?",
+    "soldOutAvailable": "Akwai",
+    "soldOutBack": "Ya sake samuwa",
+    "soldOutHint": "Kashe abin da ya ƙare. Ma'aikata ba za su iya ƙara shi a oda ba sai kun sake kunna shi.",
+    "soldOutOnline": "Abokan ciniki ma ba za su iya yin odarsa ta intanet ba.",
+    "soldOutSettingHint": "Yana ƙara shafi inda ma'aikata ke yiwa abincin da ya ƙare alama. Suna zama launin toka a POS.",
+    "soldOutTitle": "{name} ya ƙare"
   },
   "printTest": {
     "amt": "Kuɗi",

@@ -10834,6 +10834,19 @@ export const FACTORPOS_MIGRATIONS: { id: string; up: () => void }[] = [
     },
   },
   {
+    // Dishes and sizes that are sold out for now (main/services/sold-out.ts).
+    id: '2026-12-30-sold-out',
+    up: () => {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS sold_out (
+          product_id TEXT NOT NULL,
+          variant_id TEXT NOT NULL DEFAULT '',
+          PRIMARY KEY (product_id, variant_id)
+        );
+      `);
+    },
+  },
+  {
     // Dunch POS: one menu for the till and the online store (dunch/pos/server/menu.ts).
     id: '2026-12-30-dunch-menu',
     up: () => {
@@ -10849,11 +10862,6 @@ export const FACTORPOS_MIGRATIONS: { id: string; up: () => void }[] = [
           refused TEXT NOT NULL DEFAULT '[]'
         );
         CREATE INDEX IF NOT EXISTS idx_dunch_menu_dish ON dunch_menu(dish_id);
-        CREATE TABLE IF NOT EXISTS dunch_sold_out (
-          product_id TEXT NOT NULL,
-          variant_id TEXT NOT NULL DEFAULT '',
-          PRIMARY KEY (product_id, variant_id)
-        );
         CREATE TABLE IF NOT EXISTS dunch_categories (
           category_id TEXT PRIMARY KEY,
           till_category_id TEXT NOT NULL,

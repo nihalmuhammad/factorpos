@@ -698,7 +698,8 @@
     "whatsapp": "WhatsApp",
     "inventory": "Voorraad",
     "tables": "Tafels",
-    "zatca": "ZATCA-facturen"
+    "zatca": "ZATCA-facturen",
+    "soldOut": "Uitverkocht"
   },
   "orders": {
     "active": "Actief",
@@ -1384,7 +1385,15 @@
     "validationShiftEvidenceHint": "Neem alleen contact op met support als er al een dienst open is op deze terminal en deze fout blijft optreden.",
     "validationClosedBooksGuidance": "De werkdag van vandaag is afgesloten en kan niet worden heropend. Nieuwe bestellingen en contante betalingen worden op de volgende werkdag hervat.",
     "validationClosedBooksEvidenceHint": "Neem alleen contact op met support als de werkdag van vandaag op een verkeerde winkeldatum of tijdzone als gesloten wordt weergegeven.",
-    "validationGenericEvidenceHint": "Neem alleen contact op met support als u denkt dat deze validatiecontrole een geldig verzoek heeft geweigerd."
+    "validationGenericEvidenceHint": "Neem alleen contact op met support als u denkt dat deze validatiecontrole een geldig verzoek heeft geweigerd.",
+    "soldOut": "Uitverkocht",
+    "soldOutAgain": "Is het weer beschikbaar?",
+    "soldOutAvailable": "Beschikbaar",
+    "soldOutBack": "Weer beschikbaar",
+    "soldOutHint": "Zet uit wat op is. Medewerkers kunnen het pas weer aan een bestelling toevoegen als je het aanzet.",
+    "soldOutOnline": "Klanten kunnen het ook niet online bestellen.",
+    "soldOutSettingHint": "Voegt een pagina toe waar medewerkers gerechten als uitverkocht markeren. Ze worden grijs in de kassa.",
+    "soldOutTitle": "{name} is uitverkocht"
   },
   "printTest": {
     "amt": "Bedrag",

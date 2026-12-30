@@ -129,3 +129,13 @@ export function editionProductName(edition: FactorposEdition): string {
 export function brandText(edition: FactorposEdition, text: string): string {
   return edition === 'dunch' ? text.replaceAll('FactorPOS', 'Dunch POS') : text;
 }
+
+/**
+ * The page "Sold out" and grey dishes on the POS (main/services/sold-out.ts). Always there in
+ * Dunch POS; on the shop tills the owner turns it on (settings `sold_out_page` = 'on').
+ */
+export const SOLD_OUT_SETTING = 'sold_out_page';
+
+export function soldOutOn(edition: FactorposEdition, setting: unknown): boolean {
+  return edition === 'dunch' || setting === 'on';
+}

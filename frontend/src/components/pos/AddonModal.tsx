@@ -286,7 +286,7 @@ export default function AddonModal({
                       </span>
                       {soldOut && (
                         <span className="rounded-full bg-red-100 dark:bg-red-950/40 px-2 py-0.5 text-[10px] font-bold text-red-700 dark:text-red-300">
-                          {t('outOfStock')}
+                          {t(variant.sold_out ? 'soldOut' : 'outOfStock')}
                         </span>
                       )}
                     </button>

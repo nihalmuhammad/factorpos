@@ -68,7 +68,7 @@ import {
   parseProductAnalyticsLevel,
 } from '../services/posthog-identity';
 import { currentEdition } from '../edition';
-import { kotTillLayoutOn } from '../../shared/edition';
+import { kotTillLayoutOn, soldOutOn } from '../../shared/edition';
 
 const router = Router();
 
@@ -131,7 +131,11 @@ export { getJWTSecret, clearJWTSecretCache } from '../security/jwt-secret';
 export { seedSetupProfile, ENGLISH_IDENTICAL_SEED_LANGUAGES } from '../setup/seed-data';
 
 /** Build synthetic tenant object from local settings for frontend routing. */
-export function buildLocalTenant(db: ReturnType<typeof getDatabase>, userId: string, userRole: string) {
+export function buildLocalTenant(
+  db: ReturnType<typeof getDatabase>,
+  userId: string,
+  userRole: string,
+) {
   const rows = db.prepare('SELECT key, value FROM settings').all() as {
     key: string;
     value: string;
@@ -159,6 +163,8 @@ export function buildLocalTenant(db: ReturnType<typeof getDatabase>, userId: str
     edition: currentEdition(),
     // FactorPOS: KOT till layout on/off (settings `kot_till_layout`).
     kot_till_layout: kotTillLayoutOn(currentEdition(), s.kot_till_layout),
+    // FactorPOS: the page "Sold out" (settings `sold_out_page`).
+    sold_out_page: soldOutOn(currentEdition(), s.sold_out_page),
     country: snapshot?.country || '',
     currency: snapshot?.currency || '',
     currency_symbol: snapshot?.currencySymbol || '',

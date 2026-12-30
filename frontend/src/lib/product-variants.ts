@@ -16,6 +16,7 @@ import type { AddonGroup, ProductVariant } from '@/lib/types';
  * precedence over `track_inventory`), so its own stock must not gate it.
  */
 export function isVariantSoldOut(variant: ProductVariant): boolean {
+  if (variant.sold_out) return true; // FactorPOS: staff said so on the page "Sold out"
   if (variant.inventory_product_id) return false;
   return Boolean(variant.track_inventory) && Number(variant.stock_quantity) <= 0;
 }

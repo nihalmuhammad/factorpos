@@ -128,7 +128,7 @@ function Lines(props: {
   const { lines, time, onDriver } = props;
   const text = useText();
   const money = useMoney();
-  const heads: TextKey[] = ['reconcile.bill', 'reconcile.time', 'reconcile.choice'];
+  const heads: TextKey[] = ['reconcile.bill', 'reconcile.time', 'reconcile.payment'];
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
@@ -153,7 +153,18 @@ function Lines(props: {
               >
                 <td className="whitespace-nowrap py-3 pe-3">{line.number}</td>
                 <td className="whitespace-nowrap py-3 pe-3">{time(line.at)}</td>
-                <td className="py-3 pe-3">{text(`pay.${line.choice}`)}</td>
+                <td className="py-3 pe-3">
+                  {line.paid && line.paid !== line.choice ? (
+                    <>
+                      <p className="font-semibold">{text(`pay.${line.paid}`)}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {text(`reconcile.chose_${line.choice}`)}
+                      </p>
+                    </>
+                  ) : (
+                    text(`pay.${line.choice}`)
+                  )}
+                </td>
                 <td className="py-3 pe-3">
                   <p>{text(`reconcile.${line.status}`)}</p>
                   {line.status !== 'delivered' && line.status !== 'returned' && (

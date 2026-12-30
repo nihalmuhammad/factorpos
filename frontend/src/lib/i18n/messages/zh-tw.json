@@ -698,7 +698,8 @@
     "user": "使用者",
     "whatsapp": "WhatsApp",
     "inventory": "庫存",
-    "zatca": "ZATCA 發票"
+    "zatca": "ZATCA 發票",
+    "soldOut": "售完"
   },
   "orders": {
     "active": "進行中",
@@ -1384,7 +1385,15 @@
     "validationShiftEvidenceHint": "僅在此終端機已開啟班次但錯誤持續發生時才聯繫支援。",
     "validationClosedBooksGuidance": "今日營業日已關帳且無法重新開啟。新訂單與現金作業將於下一個營業日恢復。",
     "validationClosedBooksEvidenceHint": "僅在今日營業日因門市日期或時區錯誤而顯示為已關帳時才聯繫支援。",
-    "validationGenericEvidenceHint": "僅在您認為此驗證檢查拒絕了有效請求時才聯繫支援。"
+    "validationGenericEvidenceHint": "僅在您認為此驗證檢查拒絕了有效請求時才聯繫支援。",
+    "soldOut": "售完",
+    "soldOutAgain": "現在又有供應了嗎？",
+    "soldOutAvailable": "供應中",
+    "soldOutBack": "恢復供應",
+    "soldOutHint": "關閉已售完的項目。在您重新開啟之前，員工無法將其加入訂單。",
+    "soldOutOnline": "顧客也無法在線上訂購。",
+    "soldOutSettingHint": "新增一個頁面，讓員工標記售完的餐點。這些餐點在 POS 上會變成灰色。",
+    "soldOutTitle": "{name} 已售完"
   },
   "printTest": {
     "amt": "金額",

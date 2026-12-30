@@ -597,7 +597,18 @@ export default function ServerStandalonePage() {
         }
       })
       .catch(() => toast.error(t('couldNotLoadData')));
+    // FactorPOS: what is sold out changes while the phone stays open.
+    const timer = setInterval(() => {
+      api
+        .get('/api/products', { params: { active: 'true' } })
+        .then(({ data }) => {
+          const marked = (data.products || []).some((p: Product) => p.sold_out !== undefined);
+          if (!cancelled && !sendInFlightRef.current && marked) setProducts(data.products);
+        })
+        .catch(() => {});
+    }, 30_000);
     return () => {
+      clearInterval(timer);
       cancelled = true;
     };
   }, [api, selectedTableId, userId, t]);
@@ -1868,19 +1879,19 @@ export default function ServerStandalonePage() {
               salesRank={salesRank}
               disabled={sending}
               onProductClick={(product, quantity) => {
-                if (sendInFlightRef.current) return;
+                if (sendInFlightRef.current || product.sold_out) return;
                 if (productNeedsCustomizer(product)) {
                   openAddonModal(product, quantity, null);
                 } else addDraftLine(product, quantity, [], '');
               }}
               onScannedVariant={(product, variant, quantity) => {
-                if (sendInFlightRef.current) return;
+                if (sendInFlightRef.current || product.sold_out) return;
                 if (scannedVariantNeedsCustomizer(product, variant)) {
                   openAddonModal(product, quantity, variant);
                 } else addDraftLine(product, quantity, [], '', variant);
               }}
               onScaledProduct={(product, quantity) => {
-                if (sendInFlightRef.current) return;
+                if (sendInFlightRef.current || product.sold_out) return;
                 addDraftLine(product, quantity, [], '');
               }}
               cartQuantities={draftQuantities}
