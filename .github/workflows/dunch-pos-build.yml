@@ -1,11 +1,15 @@
 # Builds the Dunch POS Windows installer, installs it on a clean Windows machine and
 # starts it. A test only: it publishes no release and keeps no installer, only a picture
-# of the running app. Runs when a Dunch POS branch is pushed.
+# of the running app. Runs when a Dunch POS branch is pushed, and before anything is
+# merged to main, so a change made for the shop tills can't break Dunch POS.
 name: Dunch POS test build
 
 on:
   push:
     branches: ['feat/dunch-pos-**']
+    paths-ignore: ['**/*.md', 'docs/**']
+  pull_request:
+    branches: [main]
     paths-ignore: ['**/*.md', 'docs/**']
 
 permissions:
