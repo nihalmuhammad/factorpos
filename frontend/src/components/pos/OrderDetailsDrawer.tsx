@@ -212,6 +212,7 @@ export function OrderDetailsDrawer({
                     );
                   })}
                   {customPaymentMethods.map((method) => {
+                    if (method.for_delivery) return null;
                     const selected = cart.expectedPaymentMethodId === method.id;
                     return (
                       <button

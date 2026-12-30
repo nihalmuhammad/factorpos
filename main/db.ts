@@ -10767,6 +10767,7 @@ export const FACTORPOS_MIGRATIONS: { id: string; up: () => void }[] = [
     // Dunch POS: orders from the QR code on a table (dunch/pos/server/tables.ts).
     id: '2026-12-30-dunch-tables',
     up: () => {
+      const known = db.pragma('table_info(dunch_orders)') as { name: string }[];
       for (const column of [
         'till_table_id TEXT',
         'placed_by TEXT',
@@ -10774,6 +10775,7 @@ export const FACTORPOS_MIGRATIONS: { id: string; up: () => void }[] = [
         'to_print INTEGER NOT NULL DEFAULT 0',
         'problem TEXT',
       ]) {
+        if (known.some((each) => each.name === column.split(' ')[0])) continue;
         db.exec(`ALTER TABLE dunch_orders ADD COLUMN ${column}`);
       }
       db.exec(`
@@ -10825,6 +10827,10 @@ export const FACTORPOS_MIGRATIONS: { id: string; up: () => void }[] = [
           created_at TEXT NOT NULL
         );
       `);
+      const held = db.pragma('table_info(held_orders)') as { name: string }[];
+      if (!held.some((column) => column.name === 'dunch_driver_id')) {
+        db.exec('ALTER TABLE held_orders ADD COLUMN dunch_driver_id TEXT');
+      }
     },
   },
 ];

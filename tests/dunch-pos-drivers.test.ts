@@ -154,6 +154,10 @@ async function main() {
   assert.equal(table.answer.code, 'delivery_only');
   const rename = await call(`/payment-methods/${delivery}`, { name: 'X' }, 'PUT', ownerHeaders);
   assert.equal(rename.status, 409);
+  const listed = await api(baseUrl, '/api/payment-methods', { headers });
+  const own = listed.data.payment_methods.find((each: any) => each.id === delivery);
+  assert.equal(own.for_delivery, true);
+  assert.equal(own.refund_only_here, undefined);
 
   // Chosen in the cart; Dunch hears of it with the bill, as the amount is final then
   const first = await place(SALIM);
@@ -222,12 +226,26 @@ async function main() {
   );
   assert.equal(salim.toCollectMinor, 4000);
 
+  // Another try with the same driver: Dunch hears of it again, once
+  assert.equal(chooseDriver(second.id, SALIM), null);
+  assert.deepEqual(
+    told().map((each: any) => [each.type, each.deliveryId]),
+    [['delivery.give', idOf(second)]],
+  );
+  assert.deepEqual(told(), []);
+  assert.equal(linesOf(SALIM).toCollectMinor, 8000);
+  keepDrivers(names, [news(idOf(second), { failedAt: '2026-12-30T11:00:00Z' })]);
+
   // It came back and is refunded: the money was never in the drawer
   const secondBill = db.prepare('SELECT id FROM bills WHERE order_id = ?').get(second.id) as any;
   db.prepare('UPDATE users SET pin_hash = ? WHERE id = ?').run(
     bcrypt.hashSync('1234', 4),
     owner.id,
   );
+  const forRefund = await api(baseUrl, `/api/payment-methods?bill_id=${secondBill.id}`, {
+    headers,
+  });
+  assert.ok(forRefund.data.payment_methods.some((each: any) => each.refund_only_here));
   const refund = await call(
     '/refunds',
     {

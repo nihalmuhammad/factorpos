@@ -20,6 +20,7 @@ export const LANDING_PAGE_CANDIDATES = [
   ['tables.view', '/tables'],
   ['whatsapp.use', '/whatsapp'],
   ['orders.create', '/whatsapp-orders'], // Dunch POS
+  ['payments.take', '/driver-reconciliation'], // Dunch POS
   ['catalog.manage', '/products'],
   ['inventory.view', '/inventory'],
   ['expenses.view', '/expenses'],
@@ -39,7 +40,7 @@ export function editionAllowsPath(tenant: Tenant | null | undefined, path: strin
   if (path === '/whatsapp' || path?.startsWith('/whatsapp/')) {
     return editionFeatures(normalizeEdition(tenant?.edition)).floExtras;
   }
-  if (path === '/whatsapp-orders') return DUNCH_BUILD;
+  if (path === '/whatsapp-orders' || path === '/driver-reconciliation') return DUNCH_BUILD;
   return true;
 }
 
@@ -109,6 +110,7 @@ export const PAGE_PERMISSIONS = [
   ['/customers', 'customers.view'],
   ['/whatsapp', 'whatsapp.use'],
   ['/whatsapp-orders', 'orders.create'], // Dunch POS
+  ['/driver-reconciliation', 'payments.take'], // Dunch POS
   ['/support', 'support.use'],
   ['/print-test', 'printers.manage'],
 ] as const;

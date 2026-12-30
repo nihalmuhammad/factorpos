@@ -5,9 +5,11 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { MessageCircle } from 'lucide-react';
+import { MessageCircle, Truck } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { SidebarMenuButton, SidebarMenuItem, useSidebar } from '@/components/ui/sidebar';
+import { tenantCan } from '@/lib/permissions';
+import { useAuthStore } from '@/store/auth';
 import { useMoney } from './money';
 import {
   dishCount,
@@ -27,7 +29,38 @@ import { problemText, useText } from './text';
 
 const PAGE = '/whatsapp-orders';
 
-export function WhatsAppMenuItem() {
+function ReconciliationMenuItem() {
+  const text = useText();
+  const pathname = usePathname();
+  const { isMobile, setOpenMobile } = useSidebar();
+  const allowed = useAuthStore((s) => tenantCan(s.currentTenant, 'payments.take'));
+  if (!allowed) return null;
+  return (
+    <SidebarMenuItem>
+      <SidebarMenuButton
+        asChild
+        isActive={pathname?.startsWith('/driver-reconciliation')}
+        tooltip={text('driver.title')}
+      >
+        <Link href="/driver-reconciliation" onClick={() => isMobile && setOpenMobile(false)}>
+          <Truck className="size-4 shrink-0" />
+          <span className="truncate">{text('driver.title')}</span>
+        </Link>
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  );
+}
+
+export function DunchMenuItems() {
+  return (
+    <>
+      <WhatsAppMenuItem />
+      <ReconciliationMenuItem />
+    </>
+  );
+}
+
+function WhatsAppMenuItem() {
   const text = useText();
   const pathname = usePathname();
   const { isMobile, setOpenMobile } = useSidebar();

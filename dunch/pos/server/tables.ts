@@ -24,6 +24,7 @@ import {
   type Outcome,
   type Row,
 } from './orders';
+import { driverOf } from './drivers';
 import { queueAction } from './outbox';
 import { planAllows } from './plan';
 
@@ -313,6 +314,7 @@ export const shownOrders = (from: string, to: string) =>
     ...order,
     tillTableId: order.table && tillTableOf(order.table, order.chosenTable),
     byItself: needsNobody(order, order.chosenTable),
+    driverId: order.tillOrderId ? driverOf(order.tillOrderId) : null,
   }));
 
 /** For the login screen, where nobody sees the orders: how many wait, and if one is late. */

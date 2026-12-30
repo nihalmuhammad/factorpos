@@ -65,15 +65,22 @@ export function guardBills(req: Request, res: Response, next: NextFunction): voi
   next();
 }
 
+/** The bill was left to the driver, who hasn't handed the money in yet. */
+function driverHasMoney(billId: unknown): boolean {
+  const bill = getDatabase().prepare('SELECT payment_details FROM bills WHERE id = ?').get(billId);
+  const { payment_details: paid } = (bill ?? {}) as { payment_details?: string | null };
+  const lines = [JSON.parse(paid || '[]')].flat();
+  return (
+    lines.length > 0 &&
+    lines.every(isDeliveryPayment) &&
+    orderOfBill(billId)?.state !== 'reconciled'
+  );
+}
+
 /** In front of /api/refunds: money that the driver still has can't come out of the drawer. */
 export function guardRefunds(req: Request, _res: Response, next: NextFunction): void {
   if (req.method === 'POST' && req.path === '/' && req.body?.bill_id) {
-    const bill = getDatabase()
-      .prepare('SELECT payment_details FROM bills WHERE id = ?')
-      .get(req.body.bill_id) as { payment_details: string | null } | undefined;
-    const lines = [JSON.parse(bill?.payment_details || '[]')].flat();
-    const withDriver = orderOfBill(req.body.bill_id)?.state !== 'reconciled';
-    if (withDriver && lines.length > 0 && lines.every(isDeliveryPayment)) req.body.method = NAME;
+    if (driverHasMoney(req.body.bill_id)) req.body.method = NAME;
   }
   next();
 }
@@ -83,6 +90,18 @@ export function guardMethods(req: Request, res: Response, next: NextFunction): v
   const own = Number(/^\/(\d+)/.exec(req.path)?.[1]) === deliveryMethodId();
   if (req.method !== 'GET' && own) {
     return refuse(res, 409, 'Dunch POS needs this payment method for deliveries', 'delivery_kept');
+  }
+  if (req.method === 'GET' && req.path === '/') {
+    const send = res.json.bind(res);
+    const id = deliveryMethodId();
+    res.json = (body: any) => {
+      for (const each of body?.payment_methods ?? []) {
+        if (each.id !== id) continue;
+        each.for_delivery = true;
+        if (req.query.bill_id && driverHasMoney(req.query.bill_id)) each.refund_only_here = true;
+      }
+      return send(body);
+    };
   }
   next();
 }

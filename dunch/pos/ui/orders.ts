@@ -52,6 +52,9 @@ export interface WhatsAppOrder {
   currency: string;
   payment: 'cash' | 'card';
   acceptedBy: { staff: string } | null;
+  /** Placed: the order on this till, and who delivers it. */
+  tillOrderId: number | null;
+  driverId: string | null;
   unknownDishes: { itemId: string; name: string }[];
 }
 /** What Accept gives back, for the cart on the POS page. */
@@ -74,7 +77,7 @@ export interface AgreedCart {
   }[];
 }
 
-async function ask(call: () => Promise<{ data: unknown }>): Promise<Answer> {
+export async function ask(call: () => Promise<{ data: unknown }>): Promise<Answer> {
   try {
     return (await call()).data as Answer;
   } catch (error) {

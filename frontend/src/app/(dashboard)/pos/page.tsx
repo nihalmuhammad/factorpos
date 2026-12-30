@@ -1836,6 +1836,7 @@ export default function POSPage() {
           : undefined,
       delivery_address:
         cartState.orderType === 'delivery' ? cartState.deliveryAddress || undefined : undefined,
+      dunch_driver_id: DUNCH_BUILD ? cartState.driverId || undefined : undefined,
       expected_payment_method:
         cartState.orderType === 'delivery'
           ? cartState.expectedPaymentMethod || undefined
@@ -2378,6 +2379,7 @@ export default function POSPage() {
               : undefined,
           delivery_address:
             cart.orderType === 'delivery' ? cart.deliveryAddress || undefined : undefined,
+          dunch_driver_id: DUNCH_BUILD ? cart.driverId || undefined : undefined,
           expected_payment_method:
             cart.orderType === 'delivery' ? cart.expectedPaymentMethod || undefined : undefined,
           expected_payment_method_id:
@@ -3153,6 +3155,7 @@ export default function POSPage() {
                 : undefined,
             delivery_address:
               cart.orderType === 'delivery' ? cart.deliveryAddress || undefined : undefined,
+            dunch_driver_id: DUNCH_BUILD ? cart.driverId || undefined : undefined,
             expected_payment_method:
               cart.orderType === 'delivery' ? cart.expectedPaymentMethod || undefined : undefined,
             expected_payment_method_id:
@@ -3720,6 +3723,7 @@ export default function POSPage() {
     if (held.deliveryNote) cart.setDeliveryNote(held.deliveryNote);
     if (held.onlinePlatform) cart.setOnlinePlatform(held.onlinePlatform);
     if (held.externalOrderId) cart.setExternalOrderId(held.externalOrderId);
+    if (held.driverId) cart.setDriverId(held.driverId);
   };
 
   const holdDetailsFromCart = (): HeldOrderDetails => ({
@@ -3733,6 +3737,7 @@ export default function POSPage() {
     expectedPaymentMethodId: cart.expectedPaymentMethodId,
     onlinePlatform: cart.onlinePlatform,
     externalOrderId: cart.externalOrderId,
+    driverId: cart.driverId,
   });
 
   const tableNames = Object.fromEntries(tables.map((tbl) => [tbl.id, tbl.name]));

@@ -6,9 +6,13 @@ import { getCurrencyFractionDigits } from '@countries';
 import { useAuthStore } from '@/store/auth';
 
 /** Dunch counts money in the smallest unit (6100 is 61.00). */
+export function useMinorFactor(): number {
+  const currency = useAuthStore((s) => s.currentTenant?.currency ?? '');
+  return 10 ** getCurrencyFractionDigits(currency);
+}
+
 export function useMoney(): (minor: number) => string {
   const format = useFormatCurrency();
-  const currency = useAuthStore((s) => s.currentTenant?.currency ?? '');
-  const factor = 10 ** getCurrencyFractionDigits(currency);
+  const factor = useMinorFactor();
   return (minor) => format(minor / factor);
 }

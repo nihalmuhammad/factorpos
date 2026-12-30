@@ -20,6 +20,8 @@ import { useFormatDate } from '@/hooks/useFormatDate';
 import api from '@/lib/api';
 import type { Product } from '@/lib/types';
 import type { Answer } from './api';
+import DriverRow from './DriverRow';
+import { chooseDriver } from './drivers';
 import { useMoney } from './money';
 import {
   isLate,
@@ -296,6 +298,17 @@ function Row(props: {
         </div>
         <div className="flex w-52 justify-end gap-2">{buttons}</div>
       </div>
+      {order.type === 'delivery' && order.state === 'placed' && order.tillOrderId && (
+        <div className="mt-3 max-w-sm">
+          <DriverRow
+            driverId={order.driverId}
+            onChoose={async (driverId) => {
+              const answer = await chooseDriver(order.tillOrderId!, driverId || null);
+              if (!answer.ok) toast.error(problemText(text, answer));
+            }}
+          />
+        </div>
+      )}
       {accept.problem && <Problem>{problemText(text, accept.problem)}</Problem>}
     </article>
   );

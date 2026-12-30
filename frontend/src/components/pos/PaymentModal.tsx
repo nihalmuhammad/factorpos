@@ -34,7 +34,11 @@ import { resolveTaxComponents } from '@/lib/printer/tax-components';
 import { useCartStore } from '@/store/cart';
 import { useConfirm } from '@/hooks/use-confirm';
 import { useTranslations, useLocale, type AppConfig } from 'use-intl';
-import { PAYMENT_METHODS, type CustomPaymentMethod } from '@/lib/payment-methods';
+import {
+  DeliveryPaymentIcon,
+  PAYMENT_METHODS,
+  type CustomPaymentMethod,
+} from '@/lib/payment-methods';
 import { useFormatCurrency } from '@/hooks/useFormatCurrency';
 import { useFormatNumber } from '@/hooks/useFormatNumber';
 import { useCurrencyUnitAdapter } from '@/hooks/useCurrencyUnitAdapter';
@@ -1116,6 +1120,7 @@ export default function PaymentModal({
       (method) => method.key === payment.method && payment.payment_method_id === undefined,
     );
     const custom = customMethods.find((method) => method.id === payment.payment_method_id);
+    if (custom?.for_delivery) return t('orderTypeDelivery');
     return builtIn ? t(BUILT_IN_PAYMENT_KEYS[builtIn.key]) : custom?.name || tCommon('unknown');
   };
 
@@ -1326,6 +1331,23 @@ export default function PaymentModal({
       allocateRemainingTo(idx);
     }
   };
+
+  // Dunch POS: the driver brings the money, so a delivery starts on "Delivery" with all of it.
+  const isDeliveryOrder = contextOrder?.type === 'delivery';
+  const isDeliveryPayment = (payment: Payment) =>
+    customMethods.some((each) => each.for_delivery && each.id === payment.payment_method_id);
+  const deliveryPaymentIndex = isDeliveryOrder ? payments.findIndex(isDeliveryPayment) : -1;
+  const deliveryFilledIn = useRef(false);
+  useEffect(() => {
+    if (deliveryPaymentIndex < 0 || deliveryFilledIn.current) return;
+    const timer = setTimeout(() => {
+      deliveryFilledIn.current = true;
+      if (paymentsTouched || payments.some((payment) => payment.amount)) return;
+      handleTenderButtonClick(deliveryPaymentIndex);
+    }, 0);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the methods are there
+  }, [deliveryPaymentIndex]);
 
   const activeAmountLabel =
     amountTarget?.kind === 'discount'
@@ -3293,12 +3315,13 @@ export default function PaymentModal({
             </div>
 
             {/* [2B] Core Built-in Tenders (Cash & Card) + Constant Terminal Reference Slot */}
-            <div className="shrink-0 space-y-2">
+            <div className="flex shrink-0 flex-col gap-2">
               {payments.map((payment, idx) => {
-                if (payment.payment_method_id !== undefined) return null;
+                const forDelivery = isDeliveryPayment(payment) && isDeliveryOrder;
+                if (payment.payment_method_id !== undefined && !forDelivery) return null;
                 const builtIn = PAYMENT_METHODS.find((method) => method.key === payment.method);
                 const label = tenderLabel(payment);
-                const Icon = builtIn?.icon;
+                const Icon = forDelivery ? DeliveryPaymentIcon : builtIn?.icon;
                 const isFocused = amountTarget?.kind === 'payment' && amountTarget.index === idx;
                 const isAppliedShare = appliedEqualShare?.index === idx;
                 const isAllocated = (parseFloat(payment.amount) || 0) > 0 || isAppliedShare;
@@ -3309,7 +3332,10 @@ export default function PaymentModal({
                   disabled: rowDisabled,
                 });
                 return (
-                  <div key={payment.method} className="space-y-0.5">
+                  <div
+                    key={payment.method}
+                    className={forDelivery ? 'order-first space-y-0.5' : 'space-y-0.5'}
+                  >
                     <div className="flex min-h-12">
                       <button
                         type="button"
@@ -3394,10 +3420,12 @@ export default function PaymentModal({
 
             {/* [2C] Contained Custom Tenders, Single Fixed-Height Loyalty Wallet & Equal/Item Split */}
             <div className="flex flex-col gap-2 max-lg:shrink-0 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
-              {customMethods.length > 0 && (
+              {customMethods.some((method) => !method.for_delivery) && (
                 <div className="max-h-[152px] shrink-0 space-y-2 overflow-y-auto pe-0.5">
                   {payments.map((payment, idx) => {
-                    if (payment.payment_method_id === undefined) return null;
+                    if (payment.payment_method_id === undefined || isDeliveryPayment(payment)) {
+                      return null;
+                    }
                     const label = tenderLabel(payment);
                     const isFocused =
                       amountTarget?.kind === 'payment' && amountTarget.index === idx;

@@ -19,6 +19,7 @@ export interface HeldOrderDetails {
   expectedPaymentMethodId?: number | null;
   onlinePlatform?: string;
   externalOrderId?: string;
+  driverId?: string;
 }
 
 export interface HeldOrder extends HeldOrderDetails {

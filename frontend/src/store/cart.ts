@@ -32,6 +32,8 @@ interface CartState {
   deliveryNote: string;
   onlinePlatform: string;
   externalOrderId: string;
+  /** Dunch POS: who takes this delivery. */
+  driverId: string;
   orderNotes: string;
   scheduledFor: string;
 
@@ -81,6 +83,7 @@ interface CartState {
   setDeliveryNote: (note: string) => void;
   setOnlinePlatform: (platform: string) => void;
   setExternalOrderId: (id: string) => void;
+  setDriverId: (id: string) => void;
   setOrderNotes: (notes: string) => void;
   setScheduledFor: (value: string) => void;
   /** Charge ids the cashier has waived in this cart. */
@@ -121,6 +124,7 @@ export const useCartStore = create<CartState>((set, get) => ({
   deliveryNote: '',
   onlinePlatform: '',
   externalOrderId: '',
+  driverId: '',
   orderNotes: '',
   scheduledFor: '',
   waivedChargeIds: new Set<string>(),
@@ -314,6 +318,7 @@ export const useCartStore = create<CartState>((set, get) => ({
       deliveryNote: '',
       onlinePlatform: '',
       externalOrderId: '',
+      driverId: '',
       orderNotes: '',
       scheduledFor: '',
       waivedChargeIds: new Set<string>(),
@@ -362,6 +367,7 @@ export const useCartStore = create<CartState>((set, get) => ({
       expectedPaymentMethodId: type !== 'delivery' ? null : state.expectedPaymentMethodId,
       deliveryNote: type !== 'delivery' ? '' : state.deliveryNote,
       onlinePlatform: type !== 'online' ? '' : state.onlinePlatform,
+      driverId: type !== 'delivery' ? '' : state.driverId,
       externalOrderId: type !== 'online' && type !== state.orderType ? '' : state.externalOrderId,
       scheduledFor: type === 'takeaway' || type === 'delivery' ? state.scheduledFor : '',
       // Only a real change of order type resets charges: re-selecting the type the
@@ -395,6 +401,7 @@ export const useCartStore = create<CartState>((set, get) => ({
   setDeliveryNote: (note) => set({ deliveryNote: note }),
   setOnlinePlatform: (platform) => set({ onlinePlatform: platform }),
   setExternalOrderId: (id) => set({ externalOrderId: id }),
+  setDriverId: (id) => set({ driverId: id }),
   setOrderNotes: (notes) => set({ orderNotes: notes }),
   setScheduledFor: (value) => set({ scheduledFor: value }),
 

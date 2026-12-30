@@ -53,6 +53,7 @@ interface HeldOrderRow {
   expected_payment_method_id: number | null;
   online_platform: string | null;
   external_order_id: string | null;
+  dunch_driver_id: string | null;
   customer_name: string | null;
   customer_phone: string | null;
   customer_phone_digits: string | null;
@@ -190,6 +191,7 @@ export interface HeldOrderInput {
   expectedPaymentMethodId: number | null;
   onlinePlatform: string | null;
   externalOrderId: string | null;
+  driverId: string | null; // Dunch POS
 }
 
 function validateHeldOrderInput(body: any, db: any): HeldOrderInput {
@@ -260,6 +262,7 @@ function validateHeldOrderInput(body: any, db: any): HeldOrderInput {
     expectedPaymentMethodId,
     onlinePlatform: optionalText(body.onlinePlatform, 'onlinePlatform', MAX_SHORT_TEXT_LENGTH),
     externalOrderId: optionalText(body.externalOrderId, 'externalOrderId', MAX_SHORT_TEXT_LENGTH),
+    driverId: optionalText(body.driverId, 'driverId', MAX_SHORT_TEXT_LENGTH),
   };
 }
 
@@ -305,6 +308,7 @@ function parseStoredHeldOrder(row: HeldOrderRow): Record<string, unknown> | null
       expectedPaymentMethodId: row.expected_payment_method_id ?? null,
       onlinePlatform: row.online_platform ?? '',
       externalOrderId: row.external_order_id ?? '',
+      driverId: row.dunch_driver_id ?? '',
       guestCount:
         Number.isSafeInteger(row.guest_count) && row.guest_count > 0 ? row.guest_count : 1,
       orderNotes: row.order_notes || '',
@@ -424,8 +428,8 @@ router.post(
               customer_id, guest_count, order_notes, waived_charge_ids, opted_in_charge_ids,
               delivery_address, delivery_note, expected_payment_method,
               expected_payment_method_id, online_platform, external_order_id,
-              created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              dunch_driver_id, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
           `).run(
             heldOrderId,
             input.tableId,
@@ -445,6 +449,7 @@ router.post(
             input.expectedPaymentMethodId,
             input.onlinePlatform,
             input.externalOrderId,
+            input.driverId,
             timestamp,
             timestamp,
           );

@@ -121,6 +121,7 @@ export interface CartStateForFingerprint {
   onlinePlatform?: string | null;
   externalOrderId?: string | null;
   deliveryAddress?: string | null;
+  driverId?: string | null;
   expectedPaymentMethod?: string | null;
   expectedPaymentMethodId?: number | string | null;
   deliveryNote?: string | null;
@@ -147,6 +148,7 @@ export function buildCartFingerprintFromState(
     external_order_id: cartState.orderType === 'online' ? cartState.externalOrderId : undefined,
     delivery_address:
       cartState.orderType === 'delivery' ? cartState.deliveryAddress || undefined : undefined,
+    dunch_driver_id: cartState.driverId || undefined,
     expected_payment_method:
       cartState.orderType === 'delivery' ? cartState.expectedPaymentMethod || undefined : undefined,
     expected_payment_method_id:

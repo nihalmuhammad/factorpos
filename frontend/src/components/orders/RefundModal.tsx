@@ -360,7 +360,7 @@ export default function RefundModal({
     if (!effectiveBill) return;
     let cancelled = false;
     api
-      .get('/payment-methods')
+      .get('/payment-methods', { params: { bill_id: effectiveBill.id } })
       .then((res) => setCustomMethods(res.data.payment_methods || []))
       .catch(() => setCustomMethods([]));
     api
@@ -381,6 +381,8 @@ export default function RefundModal({
     };
   }, [effectiveBill]);
 
+  // Dunch POS: the server records it this way too, whatever is sent.
+  const withDriver = customMethods.find((each) => each.refund_only_here);
   const paidCents = Math.round(Number(effectiveBill?.paid_amount || 0) * minorFactor);
   const refundableCents = Math.max(0, paidCents - refundedSoFarCents);
   const refundableDisplay = toDisplayUnit(refundableCents / minorFactor);
@@ -586,7 +588,8 @@ export default function RefundModal({
             </label>
             <select
               id="refundMethod"
-              value={method}
+              value={withDriver ? withDriver.name : method}
+              disabled={Boolean(withDriver)}
               onChange={(e) => setMethod(e.target.value)}
               className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
             >
@@ -596,10 +599,10 @@ export default function RefundModal({
                 </option>
               ))}
               {customMethods
-                .filter((m) => m.is_active)
+                .filter((m) => m.is_active && (!m.for_delivery || m === withDriver))
                 .map((m) => (
                   <option key={m.id} value={m.name}>
-                    {m.name}
+                    {m.for_delivery ? tPos('orderTypeDelivery') : m.name}
                   </option>
                 ))}
               {loyaltyEnabled && effectiveBill?.customer_id && (

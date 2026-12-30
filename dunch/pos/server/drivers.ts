@@ -101,6 +101,8 @@ const deliveryOf = (orderId: number) =>
     | Delivery
     | undefined;
 
+export const driverOf = (orderId: number) => deliveryOf(orderId)?.driver_id ?? null;
+
 /** Null: later, or nobody after all. */
 export function chooseDriver(orderId: number, driverId: string | null): string | null {
   const db = getDatabase();
@@ -118,6 +120,8 @@ export function chooseDriver(orderId: number, driverId: string | null): string |
     `INSERT INTO dunch_deliveries (id, order_id, driver_id, created_at) VALUES (?, ?, ?, ?)
      ON CONFLICT(order_id) DO UPDATE SET driver_id = excluded.driver_id`,
   ).run(randomUUID(), orderId, driverId, now());
+  // Another try, also with the same driver: Dunch has to be told again.
+  if (known && driverId && newsOf(known)?.failedAt) change(known.id, { news: null, told: 'again' });
   return null;
 }
 

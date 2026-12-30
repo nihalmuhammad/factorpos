@@ -29,6 +29,12 @@ Orders from a table's QR code skip the cart: `dunch/pos/server/tables.ts` puts t
 open order through the till's own order routes and prints them. The one hook is in
 `main/routes/orders.ts`: adding dishes to an order also takes the agreed online prices.
 
+Drivers: `dunch/pos/server/drivers.ts` and `delivery-payment.ts`. The routes in front of orders,
+bills, refunds and payment methods are mounted for Dunch POS only (`main/routes/index.ts`). On the
+screen, a payment method with `for_delivery` (sent by Dunch POS only) stands on top for delivery
+orders and is filled in (`PaymentModal.tsx`, `PrepaidCheckoutModal.tsx`); `RefundModal.tsx` follows
+`refund_only_here`. The cart, held orders and retries keep `driverId`.
+
 ## Product identity
 
 - Product and executable name: FactorPOS

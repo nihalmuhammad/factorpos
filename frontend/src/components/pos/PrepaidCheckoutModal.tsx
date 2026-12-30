@@ -12,7 +12,11 @@ import { useTaxPreview } from '@/hooks/use-tax-preview';
 import { useTranslations, useLocale, type AppConfig } from 'use-intl';
 import type { Bill } from '@/lib/types';
 import toast from 'react-hot-toast';
-import { PAYMENT_METHODS, type CustomPaymentMethod } from '@/lib/payment-methods';
+import {
+  DeliveryPaymentIcon,
+  PAYMENT_METHODS,
+  type CustomPaymentMethod,
+} from '@/lib/payment-methods';
 import { useFormatCurrency } from '@/hooks/useFormatCurrency';
 import { useFormatNumber } from '@/hooks/useFormatNumber';
 import { useCurrencyUnitAdapter } from '@/hooks/useCurrencyUnitAdapter';
@@ -618,6 +622,24 @@ export default function PrepaidCheckoutModal({
     }
   };
 
+  // Dunch POS: the driver brings the money, so a delivery starts on "Delivery" with all of it.
+  const isDeliveryPayment = (payment: Payment) =>
+    customMethods.some((each) => each.for_delivery && each.id === payment.payment_method_id);
+  const deliveryPaymentIndex =
+    cart.orderType === 'delivery' ? payments.findIndex(isDeliveryPayment) : -1;
+  const canFillDelivery = deliveryPaymentIndex >= 0 && !taxLoading && remainingMinor > 0;
+  const deliveryFilledIn = useRef(false);
+  useEffect(() => {
+    if (!canFillDelivery || deliveryFilledIn.current) return;
+    const timer = setTimeout(() => {
+      deliveryFilledIn.current = true;
+      if (paymentsTouched || payments.some((payment) => payment.amount)) return;
+      handleTenderButtonClick(deliveryPaymentIndex);
+    }, 0);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the total is there
+  }, [canFillDelivery]);
+
   const hasCash = payments.some((p) => p.method === 'cash' && (parseFloat(p.amount) || 0) > 0);
   const change =
     !taxLoading &&
@@ -643,6 +665,7 @@ export default function PrepaidCheckoutModal({
               const custom = customMethods.find(
                 (method) => method.id === payment.payment_method_id,
               );
+              if (custom?.for_delivery) return t('orderTypeDelivery');
               return builtIn
                 ? t(BUILT_IN_PAYMENT_KEYS[builtIn.key])
                 : custom?.name || tCommon('unknown');
@@ -1954,12 +1977,17 @@ export default function PrepaidCheckoutModal({
             </div>
 
             {/* [2B] Core Built-in Tenders (Cash & Card) + Fixed-Height Terminal Ref Slot */}
-            <div className="shrink-0 space-y-2">
+            <div className="flex shrink-0 flex-col gap-2">
               {payments.map((payment, idx) => {
-                if (payment.payment_method_id !== undefined) return null;
+                const forDelivery = idx === deliveryPaymentIndex;
+                if (payment.payment_method_id !== undefined && !forDelivery) return null;
                 const builtIn = PAYMENT_METHODS.find((method) => method.key === payment.method);
-                const label = builtIn ? t(BUILT_IN_PAYMENT_KEYS[builtIn.key]) : tCommon('unknown');
-                const Icon = builtIn?.icon;
+                const label = forDelivery
+                  ? t('orderTypeDelivery')
+                  : builtIn
+                    ? t(BUILT_IN_PAYMENT_KEYS[builtIn.key])
+                    : tCommon('unknown');
+                const Icon = forDelivery ? DeliveryPaymentIcon : builtIn?.icon;
                 const isFocused = amountTarget?.kind === 'payment' && amountTarget.index === idx;
                 const isAllocated = (parseFloat(payment.amount) || 0) > 0;
                 const rowClasses = getTenderRowClasses({
@@ -1968,7 +1996,10 @@ export default function PrepaidCheckoutModal({
                   disabled: locked,
                 });
                 return (
-                  <div key={payment.method} className="flex min-h-12">
+                  <div
+                    key={payment.method + (payment.payment_method_id ?? '')}
+                    className={`flex min-h-12 ${forDelivery ? 'order-first' : ''}`}
+                  >
                     <button
                       type="button"
                       title={label}
@@ -2043,10 +2074,12 @@ export default function PrepaidCheckoutModal({
 
             {/* [2C] Contained Custom Tenders & Single Fixed-Height Loyalty Wallet Card */}
             <div className="flex flex-col gap-2 max-lg:shrink-0 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
-              {customMethods.length > 0 && (
+              {customMethods.some((method) => !method.for_delivery) && (
                 <div className="max-h-[152px] shrink-0 space-y-2 overflow-y-auto pe-0.5">
                   {payments.map((payment, idx) => {
-                    if (payment.payment_method_id === undefined) return null;
+                    if (payment.payment_method_id === undefined || isDeliveryPayment(payment)) {
+                      return null;
+                    }
                     const custom = customMethods.find(
                       (method) => method.id === payment.payment_method_id,
                     );

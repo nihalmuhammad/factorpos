@@ -250,6 +250,11 @@ const WhatsAppInCart =
     ? lazy(() => import('@dunch/pos/ui/WhatsAppInCart'))
     : null;
 
+const DriverInCart =
+  process.env.NEXT_PUBLIC_FACTORPOS_EDITION === 'dunch'
+    ? lazy(() => import('@dunch/pos/ui/DriverRow'))
+    : null;
+
 export default function CartPanel({
   submitting,
   onPlaceOrder,
@@ -836,6 +841,14 @@ export default function CartPanel({
               </div>
             </div>
           </div>
+        )}
+
+        {DriverInCart && !existingOrder && cart.orderType === 'delivery' && (
+          <Suspense>
+            <div className="pb-1">
+              <DriverInCart driverId={cart.driverId || null} onChoose={cart.setDriverId} />
+            </div>
+          </Suspense>
         )}
 
         {!existingOrder && cart.orderType === 'online' && (

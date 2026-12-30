@@ -82,7 +82,7 @@ const WhatsAppMenuItem =
   process.env.NEXT_PUBLIC_FACTORPOS_EDITION === 'dunch'
     ? lazy(() =>
         import('@dunch/pos/ui/WhatsAppCard').then((m) => ({
-          default: m.WhatsAppMenuItem,
+          default: m.DunchMenuItems,
         })),
       )
     : null;
