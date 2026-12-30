@@ -64,16 +64,40 @@ export interface EditionFeatures {
    * after a sale, exact-cash finish. KOT edition only.
    */
   kotTill: boolean;
+  /**
+   * The FloCafe extras: WhatsApp by QR login, its QR menu, OrderFlow, the RevFlo phone app
+   * and More Apps. Off in Dunch POS, where Dunch has its own; the QR login's libraries
+   * (GPL) are not in that installer at all (scripts/editions/electron-builder-dunch.cjs).
+   */
+  floExtras: boolean;
 }
 
 export function editionFeatures(edition: FactorposEdition): EditionFeatures {
   switch (edition) {
     case 'zatca':
-      return { showsOrderToken: false, zatca: true, fastCheckout: true, kotTill: false };
+      return {
+        showsOrderToken: false,
+        zatca: true,
+        fastCheckout: true,
+        kotTill: false,
+        floExtras: true,
+      };
     case 'dunch':
-      return { showsOrderToken: true, zatca: false, fastCheckout: true, kotTill: false };
+      return {
+        showsOrderToken: true,
+        zatca: false,
+        fastCheckout: true,
+        kotTill: false,
+        floExtras: false,
+      };
     default:
-      return { showsOrderToken: true, zatca: false, fastCheckout: true, kotTill: true };
+      return {
+        showsOrderToken: true,
+        zatca: false,
+        fastCheckout: true,
+        kotTill: true,
+        floExtras: true,
+      };
   }
 }
 
@@ -90,4 +114,13 @@ export function kotTillLayoutOn(edition: FactorposEdition, setting: unknown): bo
 export function editionProductName(edition: FactorposEdition): string {
   if (edition === 'dunch') return 'Dunch POS';
   return edition === 'zatca' ? 'FactorPOS ZATCA' : 'FactorPOS';
+}
+
+/**
+ * Text written for FactorPOS, with this edition's product name. The sources keep
+ * "FactorPOS" (translations, dialogs, receipts); only Dunch POS shows another name, so
+ * the shop editions' text never changes.
+ */
+export function brandText(edition: FactorposEdition, text: string): string {
+  return edition === 'dunch' ? text.replaceAll('FactorPOS', 'Dunch POS') : text;
 }

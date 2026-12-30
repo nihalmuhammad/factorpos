@@ -85,6 +85,7 @@ import { CurrencyResetDialog } from '@/components/settings/CurrencyResetDialog';
 import { WhatsAppEnableCard } from '@/components/settings/WhatsAppEnableCard';
 import { TaxConfigurationPanel } from '@/components/settings/TaxConfigurationPanel';
 import { ZatcaSettingsCard } from '@/components/settings/ZatcaSettingsCard';
+import { DUNCH_BUILD, PRODUCT_LINKS } from '@/lib/product';
 import { useEdition } from '@/hooks/useEdition';
 import { billTemplateAllowed } from '@shared/edition';
 import { PaymentMethodsSettings } from '@/components/settings/PaymentMethodsSettings';
@@ -123,7 +124,11 @@ import { useFormatDate } from '@/hooks/useFormatDate';
 import { useUpdateStatus } from '@/hooks/useUpdateStatus';
 import { UpdateInstallGuardDialog } from '@/components/updates/UpdateInstallGuardDialog';
 import { tenantCan } from '@/lib/permissions';
-import { searchSettingsCatalog, type SettingsSearchResult } from '@/lib/settings-search';
+import {
+  FLO_EXTRA_TABS,
+  searchSettingsCatalog,
+  type SettingsSearchResult,
+} from '@/lib/settings-search';
 
 const HIGHLIGHT_CLASSES = ['ring-2', 'ring-brand', 'ring-offset-2', 'transition-all'] as const;
 
@@ -472,11 +477,12 @@ export default function SettingsPage() {
   const canManageTaxPacks = tenantCan(currentTenant, 'tax-packs.manage');
   const canManageTaxConfiguration = tenantCan(currentTenant, 'tax-configuration.manage');
   const canViewTaxConfiguration = tenantCan(currentTenant, 'tax-packs.view-test');
-  const canManageMobileAccess = tenantCan(currentTenant, 'mobile-access.manage');
+  const { floExtras } = useEdition(); // FactorPOS: off in Dunch POS
+  const canManageMobileAccess = floExtras && tenantCan(currentTenant, 'mobile-access.manage');
   const canManageCloud = tenantCan(currentTenant, 'cloud.manage');
   const canManageGoogleDrive = tenantCan(currentTenant, 'google-drive.manage');
   const canManageCatalog = tenantCan(currentTenant, 'catalog.manage');
-  const canManageQrMenu = canManageCatalog || canManageGoogleDrive;
+  const canManageQrMenu = floExtras && (canManageCatalog || canManageGoogleDrive);
   const canManagePrinters = tenantCan(currentTenant, 'printers.manage');
   const canManagePaymentMethods = tenantCan(currentTenant, 'payment-methods.manage');
   const canManageKitchenStations = tenantCan(currentTenant, 'kitchen.stations.manage');
@@ -690,6 +696,10 @@ export default function SettingsPage() {
 
   // Sync active settings tab when query string changes while mounted.
   useEffect(() => {
+    if (!floExtras && (FLO_EXTRA_TABS as readonly string[]).includes(requestedTab)) {
+      router.replace('/settings');
+      return;
+    }
     // Diagnostics moved to the Support hub, so an old link lands there instead
     // of on a tab Settings no longer has.
     if (requestedTab === 'diagnostics') {
@@ -699,7 +709,7 @@ export default function SettingsPage() {
     // This is navigation state arriving from Next.js, not an async data effect.
     // oxlint-disable-next-line react-hooks/set-state-in-effect
     setActiveTab(requestedTab);
-  }, [requestedTab, router]);
+  }, [requestedTab, router, floExtras]);
 
   const handleSettingsTabChange = (value: string) => {
     setActiveTab(value);
@@ -747,6 +757,7 @@ export default function SettingsPage() {
           canManageQrMenu,
           canManageMobileAccess,
           canManageDatabase,
+          floExtras,
         },
       )
     : [];
@@ -4754,12 +4765,14 @@ export default function SettingsPage() {
             />
             {/* WhatsApp opt-in lives under Operations because the receive-bill
                 workflow is what the cashier touches every time a customer pays. */}
-            <SettingsNavItem
-              label={t('tabWhatsapp')}
-              value="whatsapp"
-              active={activeTab}
-              onClick={handleSettingsTabChange}
-            />
+            {floExtras && (
+              <SettingsNavItem
+                label={t('tabWhatsapp')}
+                value="whatsapp"
+                active={activeTab}
+                onClick={handleSettingsTabChange}
+              />
+            )}
             {canManageQrMenu && (
               <SettingsNavItem
                 label={t('tabQrMenu')}
@@ -4816,12 +4829,14 @@ export default function SettingsPage() {
                 onClick={handleSettingsTabChange}
               />
             )}
-            <SettingsNavItem
-              label={t('tabOrderflow')}
-              value="orderflow"
-              active={activeTab}
-              onClick={handleSettingsTabChange}
-            />
+            {floExtras && (
+              <SettingsNavItem
+                label={t('tabOrderflow')}
+                value="orderflow"
+                active={activeTab}
+                onClick={handleSettingsTabChange}
+              />
+            )}
 
             {/* Account group */}
             <div className="hidden md:block px-3 pt-4 pb-2 mt-3 mb-1 border-b border-border">
@@ -7458,7 +7473,10 @@ export default function SettingsPage() {
                 className="bg-card rounded-xl border border-border p-6"
               >
                 <h2 className="font-semibold text-foreground mb-4">{t('aboutFloCafe')}</h2>
-                <p className="text-sm text-muted-foreground mb-6">{t('aboutDescription')}</p>
+                {/* It says free and open source, which Dunch POS is not (LICENSING.md). */}
+                {!DUNCH_BUILD && (
+                  <p className="text-sm text-muted-foreground mb-6">{t('aboutDescription')}</p>
+                )}
                 <div className="space-y-3">
                   <a
                     href="https://github.com/nihalmuhammad/factorpos"
@@ -7483,7 +7501,7 @@ export default function SettingsPage() {
                     {t('aboutGithub')}
                   </a>
                   <a
-                    href="https://github.com/nihalmuhammad/factorpos#readme"
+                    href={PRODUCT_LINKS.home}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex items-center gap-2 text-brand hover:underline"
@@ -7517,85 +7535,87 @@ export default function SettingsPage() {
               </div>
 
               {/* More Apps — moved here from the old Integrations tab */}
-              <div
-                data-setting-section="more-apps"
-                className="bg-card rounded-xl border border-border p-6"
-              >
-                <div className="flex items-center gap-2 mb-4">
-                  <Smartphone size={20} className="text-muted-foreground" />
-                  <h2 className="font-semibold text-foreground">{t('moreApps')}</h2>
-                </div>
-                <p className="text-sm text-muted-foreground mb-5">{t('moreAppsHint')}</p>
-
-                {moreAppsLoading && (
-                  <div className="flex items-center justify-center py-10">
-                    <div className="w-6 h-6 border-2 border-brand border-t-transparent rounded-full animate-spin" />
+              {floExtras && (
+                <div
+                  data-setting-section="more-apps"
+                  className="bg-card rounded-xl border border-border p-6"
+                >
+                  <div className="flex items-center gap-2 mb-4">
+                    <Smartphone size={20} className="text-muted-foreground" />
+                    <h2 className="font-semibold text-foreground">{t('moreApps')}</h2>
                   </div>
-                )}
+                  <p className="text-sm text-muted-foreground mb-5">{t('moreAppsHint')}</p>
 
-                {!moreAppsLoading && (
-                  <div className="space-y-4">
-                    {moreApps.map((app) => (
-                      <div
-                        key={app.id}
-                        className="flex flex-col sm:flex-row gap-5 items-start border border-border rounded-xl p-5"
-                      >
-                        <div className="shrink-0">
-                          {app.qr_data_url ? (
-                            <img
-                              src={app.qr_data_url}
-                              alt={t('appQrAlt', { name: app.name })}
-                              className="w-32 h-32 rounded-lg border border-border"
-                            />
-                          ) : (
-                            <div className="w-32 h-32 rounded-lg border border-border flex items-center justify-center text-muted-foreground">
-                              <QrCode size={36} />
+                  {moreAppsLoading && (
+                    <div className="flex items-center justify-center py-10">
+                      <div className="w-6 h-6 border-2 border-brand border-t-transparent rounded-full animate-spin" />
+                    </div>
+                  )}
+
+                  {!moreAppsLoading && (
+                    <div className="space-y-4">
+                      {moreApps.map((app) => (
+                        <div
+                          key={app.id}
+                          className="flex flex-col sm:flex-row gap-5 items-start border border-border rounded-xl p-5"
+                        >
+                          <div className="shrink-0">
+                            {app.qr_data_url ? (
+                              <img
+                                src={app.qr_data_url}
+                                alt={t('appQrAlt', { name: app.name })}
+                                className="w-32 h-32 rounded-lg border border-border"
+                              />
+                            ) : (
+                              <div className="w-32 h-32 rounded-lg border border-border flex items-center justify-center text-muted-foreground">
+                                <QrCode size={36} />
+                              </div>
+                            )}
+                          </div>
+                          <div className="flex-1">
+                            <div className="flex items-center gap-2 mb-1">
+                              <h3 className="font-semibold text-foreground">{app.name}</h3>
+                              {!app.available && (
+                                <span className="text-xs font-medium text-muted-foreground bg-muted px-2 py-0.5 rounded-full">
+                                  {t('comingSoon')}
+                                </span>
+                              )}
                             </div>
-                          )}
-                        </div>
-                        <div className="flex-1">
-                          <div className="flex items-center gap-2 mb-1">
-                            <h3 className="font-semibold text-foreground">{app.name}</h3>
-                            {!app.available && (
-                              <span className="text-xs font-medium text-muted-foreground bg-muted px-2 py-0.5 rounded-full">
-                                {t('comingSoon')}
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-sm text-muted-foreground mb-3">{app.tagline}</p>
-                          <div className="flex gap-3 text-sm">
-                            {app.ios_url && (
-                              <a
-                                href={app.ios_url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-brand hover:underline"
-                              >
-                                {t('downloadForIos')}
-                              </a>
-                            )}
-                            {app.android_url && (
-                              <a
-                                href={app.android_url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-brand hover:underline"
-                              >
-                                {t('downloadForAndroid')}
-                              </a>
-                            )}
+                            <p className="text-sm text-muted-foreground mb-3">{app.tagline}</p>
+                            <div className="flex gap-3 text-sm">
+                              {app.ios_url && (
+                                <a
+                                  href={app.ios_url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-brand hover:underline"
+                                >
+                                  {t('downloadForIos')}
+                                </a>
+                              )}
+                              {app.android_url && (
+                                <a
+                                  href={app.android_url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-brand hover:underline"
+                                >
+                                  {t('downloadForAndroid')}
+                                </a>
+                              )}
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    ))}
-                    {moreApps.length === 0 && (
-                      <p className="text-sm text-muted-foreground text-center py-10">
-                        {t('noAppsToShow')}
-                      </p>
-                    )}
-                  </div>
-                )}
-              </div>
+                      ))}
+                      {moreApps.length === 0 && (
+                        <p className="text-sm text-muted-foreground text-center py-10">
+                          {t('noAppsToShow')}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
             </SettingsTabShell>
           </TabsContent>
 

@@ -34,6 +34,9 @@ export function editionAllowsPath(tenant: Tenant | null | undefined, path: strin
   if (path === '/zatca' || path?.startsWith('/zatca/')) {
     return editionFeatures(normalizeEdition(tenant?.edition)).zatca;
   }
+  if (path === '/whatsapp' || path?.startsWith('/whatsapp/')) {
+    return editionFeatures(normalizeEdition(tenant?.edition)).floExtras;
+  }
   return true;
 }
 

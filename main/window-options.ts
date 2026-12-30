@@ -1,4 +1,5 @@
 import type { BrowserWindow, BrowserWindowConstructorOptions } from 'electron';
+import { branded } from './edition';
 import { resolveTitleBarOverlayColors, TITLE_BAR_HEIGHT } from './title-bar-theme';
 
 /** How the main window's caption controls are supplied. */
@@ -70,7 +71,7 @@ export function createMainWindow(
     height: 900,
     minWidth: 1024,
     minHeight: 768,
-    title: 'FactorPOS',
+    title: branded('FactorPOS'),
     titleBarStyle: platform === 'darwin' ? 'hiddenInset' : 'hidden',
     ...(resolvedTitleBarMode === 'native-overlay'
       ? {
@@ -138,7 +139,7 @@ export function getPopupWindowOptions(isBlank: boolean): BrowserWindowConstructo
   return {
     width: isBlank ? 800 : 1280,
     height: isBlank ? 600 : 800,
-    title: isBlank ? 'Print Receipt' : 'FactorPOS - Kitchen Display',
+    title: isBlank ? 'Print Receipt' : branded('FactorPOS - Kitchen Display'),
     autoHideMenuBar: isBlank,
     webPreferences: {
       contextIsolation: true,
@@ -151,7 +152,7 @@ export function getKdsWindowOptions(): BrowserWindowConstructorOptions {
   return {
     width: 1200,
     height: 800,
-    title: 'FactorPOS - Kitchen Display',
+    title: branded('FactorPOS - Kitchen Display'),
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,

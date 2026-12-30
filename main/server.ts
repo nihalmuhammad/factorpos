@@ -29,6 +29,8 @@ import {
   isTokenRevoked,
   isTokenStale,
 } from './middleware/security';
+import { brandText, editionFeatures } from '../shared/edition';
+import { currentEdition } from './edition';
 import { initFromDb as initWhatsAppFromDb } from './services/whatsapp';
 import { startScheduledOrderSweep, stopScheduledOrderSweep } from './services/scheduled-orders';
 import { postHogApiFailureMiddleware, apiSlowRequestMiddleware } from './services/posthog';
@@ -46,6 +48,18 @@ let startReject: ((error: Error) => void) | null = null;
 let stopping = false;
 
 /** JWT verification middleware protecting API routes from unauthenticated LAN access. Exported so tests can assert its path exemptions. */
+/** Dunch POS: error messages the screens show say "Dunch POS" (see shared/edition.ts). */
+function brandErrorsMiddleware(_req: Request, res: Response, next: NextFunction): void {
+  const send = res.json.bind(res);
+  res.json = (body: any) =>
+    send(
+      typeof body?.error === 'string'
+        ? { ...body, error: brandText(currentEdition(), body.error) }
+        : body,
+    );
+  next();
+}
+
 export function requireAuth(req: Request, res: Response, next: NextFunction): void {
   // Express matches routes case-insensitively by default, so /API/pos-info
   // reaches the same handler as /api/pos-info. Every path decision below must
@@ -200,6 +214,7 @@ export function startServer(): Promise<void> {
     app.use(cors(corsOptions));
     app.use(apiSlowRequestMiddleware);
     app.use(postHogApiFailureMiddleware);
+    if (currentEdition() === 'dunch') app.use(brandErrorsMiddleware);
     // Scope the anonymous pre-login route to a body limit far below the
     // general API import limit, so it can't force a large allocation.
     app.use('/api/support-ticket/pre-login', express.json({ limit: '300kb' }));
@@ -416,7 +431,7 @@ export function startServer(): Promise<void> {
 
         // This is the single startup owner for WhatsApp in every server mode.
         try {
-          initWhatsAppFromDb();
+          if (editionFeatures(currentEdition()).floExtras) initWhatsAppFromDb();
         } catch (error) {
           console.error('[Server] WhatsApp startup initialization failed:', error);
         }

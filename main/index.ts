@@ -50,7 +50,7 @@ import { capturePostHogException, startPostHog, stopPostHog } from './services/p
 import { googleDrive } from './services/google-drive';
 import { localBackup, SESSION_BACKUP_MIN_AGE_MS } from './services/local-backup';
 import { zatcaReporting } from './services/zatca/reporting-worker';
-import { currentEdition } from './edition';
+import { branded, currentEdition } from './edition';
 import { editionFeatures, editionProductName } from '../shared/edition';
 import {
   closeStatus,
@@ -697,14 +697,16 @@ async function showRuntimeStuckDialog(reason: string): Promise<void> {
       `URL: ${lastWindowLoadFailure.validatedURL ?? `http://localhost:${getServerPort()}`}`,
     );
   }
-  detailLines.push(`Platform: ${process.platform} | FactorPOS: ${app.getVersion()}`);
+  detailLines.push(`Platform: ${process.platform} | ${branded('FactorPOS')}: ${app.getVersion()}`);
 
   const { response } = await dialog.showMessageBox({
     type: 'error',
-    title: 'FactorPOS needs to restart',
+    title: branded('FactorPOS needs to restart'),
     message:
-      'FactorPOS could not recover automatically. This usually means another program ' +
-      '(antivirus, firewall, or a leftover FactorPOS process) is blocking its local server.\n\n' +
+      branded(
+        'FactorPOS could not recover automatically. This usually means another program ' +
+          '(antivirus, firewall, or a leftover FactorPOS process) is blocking its local server.\n\n',
+      ) +
       'Please quit and reopen the app. If this keeps happening, sending a diagnostic ' +
       'report helps us fix it — it contains no order, customer, or business data.',
     detail: detailLines.join('\n'),
@@ -1201,7 +1203,7 @@ function createTray(): void {
         },
       ]);
 
-      tray.setToolTip('FactorPOS');
+      tray.setToolTip(branded('FactorPOS'));
       tray.setContextMenu(linuxMenu);
       // Single-click also shows the window on Linux (no double-click standard).
       tray.on('click', () => {
@@ -1228,7 +1230,7 @@ function createTray(): void {
 
     const contextMenu = Menu.buildFromTemplate([
       {
-        label: 'Open FactorPOS',
+        label: branded('Open FactorPOS'),
         click: () => {
           showMainWindow();
         },
@@ -1243,7 +1245,7 @@ function createTray(): void {
       },
     ]);
 
-    tray.setToolTip('FactorPOS');
+    tray.setToolTip(branded('FactorPOS'));
     tray.setContextMenu(contextMenu);
     tray.on('double-click', () => {
       showMainWindow();
@@ -1257,7 +1259,7 @@ function startMdns(): void {
   try {
     bonjour = new Bonjour();
     bonjour.publish({
-      name: 'FactorPOS',
+      name: branded('FactorPOS'),
       type: 'http',
       port: getServerPort(),
       host: 'factorpos', // resolves as factorpos.local on the LAN
@@ -1491,7 +1493,7 @@ function createMenu(): void {
       label: 'Window',
       submenu: [
         {
-          label: 'FactorPOS',
+          label: branded('FactorPOS'),
           click: () => {
             if (showMainWindow()) mainWindow?.focus();
           },
@@ -1507,7 +1509,7 @@ function createMenu(): void {
       label: 'Help',
       submenu: [
         ...(process.platform !== 'darwin'
-          ? [{ label: 'About FactorPOS', click: () => showAbout() }]
+          ? [{ label: branded('About FactorPOS'), click: () => showAbout() }]
           : []),
         ...(isStoreBuild ? [] : [{ label: 'Check for Updates', click: () => checkForUpdates() }]),
         {
@@ -1540,14 +1542,25 @@ function createMenu(): void {
   Menu.setApplicationMenu(menu);
 }
 
+/** The recovery flow's dialogs with this build's product name (Dunch POS). */
+const brandedDialog: Pick<typeof dialog, 'showMessageBox'> = {
+  showMessageBox: ((options: Electron.MessageBoxOptions) =>
+    dialog.showMessageBox({
+      ...options,
+      title: options.title && branded(options.title),
+      message: branded(options.message),
+      detail: options.detail && branded(options.detail),
+    })) as typeof dialog.showMessageBox,
+};
+
 function showAbout(): void {
   const ip = getLocalIP();
   const kdsPort = getKdsPort();
   const serverAppPort = getServerAppPort();
   dialog.showMessageBox({
     type: 'info',
-    title: 'About FactorPOS',
-    message: 'FactorPOS',
+    title: branded('About FactorPOS'),
+    message: branded('FactorPOS'),
     detail: [
       `Version: ${app.getVersion()}`,
       `Electron: ${process.versions.electron}`,
@@ -1735,7 +1748,7 @@ async function initialize(): Promise<void> {
 
           const recoveryOutcome = await runDowngradeRecoveryFlow(error, {
             appVersion: app.getVersion(),
-            dialog,
+            dialog: brandedDialog,
             shell,
             log,
             isShutdownRequested,
@@ -1802,7 +1815,7 @@ async function initialize(): Promise<void> {
       try {
         dialog.showErrorBox(
           'Initialization Error',
-          `Failed to start FactorPOS: ${fatalStartupError}`,
+          `${branded('Failed to start FactorPOS')}: ${fatalStartupError}`,
         );
       } catch (dialogError) {
         console.error('[Flo] Failed to display initialization error dialog:', dialogError);

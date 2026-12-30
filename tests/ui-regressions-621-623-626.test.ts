@@ -366,10 +366,14 @@ async function run() {
         darkBrandLight = decl.value;
       });
     });
-    assert.equal(themeBrandColor, '#3248FF', 'parsed globals.css @theme defines --color-brand');
+    assert.equal(
+      themeBrandColor,
+      'var(--edition-brand, #3248FF)',
+      'parsed globals.css @theme defines --color-brand',
+    );
     assert.equal(
       themeBrandLight,
-      '#e8ebff',
+      'var(--edition-brand-light, #e8ebff)',
       'parsed globals.css @theme defines --color-brand-light',
     );
     assert.equal(

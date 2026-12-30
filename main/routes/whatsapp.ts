@@ -7,8 +7,22 @@ import { getHttpRequestSignal, trackHttpRequestWork } from '../shutdown';
 import * as whatsapp from '../services/whatsapp';
 import * as QRCode from 'qrcode';
 import { parsePhoneE164 } from '../lib/phone';
+import { currentEdition } from '../edition';
+import { editionFeatures } from '../../shared/edition';
 
 const router = Router();
+
+// Dunch POS has no WhatsApp by QR login (its library is not in that installer). Screens
+// still ask for the status, so it answers "off"; everything else is absent.
+router.use((req, res, next) => {
+  if (editionFeatures(currentEdition()).floExtras) return next();
+  if (req.method === 'GET' && req.path === '/status') {
+    return res.json({ enabled: false, state: 'disconnected' });
+  }
+  return res
+    .status(404)
+    .json({ error: 'Not available in this edition', code: 'whatsapp_not_in_edition' });
+});
 
 function parsePaginationParam(value: unknown, fallback: number, max?: number): number | null {
   if (value === undefined) return fallback;

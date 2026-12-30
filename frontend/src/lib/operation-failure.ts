@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from '@/lib/product';
 import { sanitizeServerError } from './order-attempt';
 
 export const OPERATION_REFERENCE_V4 =
@@ -633,7 +634,7 @@ export function resolvePosFailureSupportMetadata(input: {
       isExpectedRejection: false,
       variant: 'error',
       category: isPrinter ? 'printer' : 'bug',
-      subject: isPrinter ? 'FactorPOS printer problem' : 'FactorPOS order problem',
+      subject: isPrinter ? `${PRODUCT_NAME} printer problem` : `${PRODUCT_NAME} order problem`,
       rejectionKind: null,
       affectedItem: null,
     };
@@ -654,7 +655,7 @@ export function resolvePosFailureSupportMetadata(input: {
       isExpectedRejection: true,
       variant: 'validation',
       category: 'general',
-      subject: 'FactorPOS inventory or stock validation help',
+      subject: `${PRODUCT_NAME} inventory or stock validation help`,
       rejectionKind: 'stock_insufficient',
       affectedItem,
     };
@@ -672,7 +673,7 @@ export function resolvePosFailureSupportMetadata(input: {
       isExpectedRejection: true,
       variant: 'validation',
       category: 'general',
-      subject: 'FactorPOS business day or shift validation help',
+      subject: `${PRODUCT_NAME} business day or shift validation help`,
       rejectionKind: 'closed_books',
       affectedItem: null,
     };
@@ -690,7 +691,7 @@ export function resolvePosFailureSupportMetadata(input: {
       isExpectedRejection: true,
       variant: 'validation',
       category: 'general',
-      subject: 'FactorPOS business day or shift validation help',
+      subject: `${PRODUCT_NAME} business day or shift validation help`,
       rejectionKind: 'shift_required',
       affectedItem: null,
     };
@@ -698,10 +699,10 @@ export function resolvePosFailureSupportMetadata(input: {
 
   const subject =
     reasonCode === 'payment.invalid'
-      ? 'FactorPOS payment validation help'
+      ? `${PRODUCT_NAME} payment validation help`
       : reasonCode === 'discount.rejected'
-        ? 'FactorPOS discount validation help'
-        : 'FactorPOS order validation help';
+        ? `${PRODUCT_NAME} discount validation help`
+        : `${PRODUCT_NAME} order validation help`;
 
   return {
     isExpectedRejection: true,

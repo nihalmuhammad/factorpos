@@ -448,10 +448,10 @@ div:hover > .flo-toast-drain,
   --color-sidebar-ring: var(--sidebar-ring);
 
   /* Brand colors */
-  --color-brand: #3248FF;
-  --color-brand-light: #e8ebff;
-  --color-brand-hover: #2538d4;
-  --color-brand-ring: #3248FF80;
+  --color-brand: var(--edition-brand, #3248FF);
+  --color-brand-light: var(--edition-brand-light, #e8ebff);
+  --color-brand-hover: var(--edition-brand-hover, #2538d4);
+  --color-brand-ring: var(--edition-brand-ring, #3248FF80);
   --color-success: #00cc61;
   --color-success-light: #dcfce7;
   --color-success-hover: #00b355;
@@ -506,6 +506,37 @@ html.dark::-webkit-scrollbar-thumb,
 html.dark::-webkit-scrollbar-thumb:hover,
 .dark ::-webkit-scrollbar-thumb:hover {
   background: #6b7280;
+}
+
+/* Dunch POS (shared/edition.ts): the Dunch green instead of the FactorPOS blue. The
+ * attribute is on <html> only in a Dunch POS build; the shop editions never match. */
+html[data-edition='dunch'] {
+  --edition-brand: #156b4f;
+  --edition-brand-light: #e6f0d9;
+  --edition-brand-hover: #0f5a41;
+  --edition-brand-ring: #156b4f80;
+  --primary: #156b4f;
+  --primary-foreground: #ffffff;
+  --selected-row: #e6f0d9;
+  --sidebar-primary: #156b4f;
+  --sidebar-accent: #e6f0d9;
+  --sidebar-accent-foreground: #156b4f;
+  --sidebar-ring: #156b4f;
+}
+
+html[data-edition='dunch'].dark {
+  --edition-brand: #1f8563;
+  --edition-brand-light: #20352b;
+  --color-brand-light: #20352b;
+  --edition-brand-hover: #27976f;
+  --edition-brand-ring: #1f856380;
+  --primary: #1f8563;
+  --primary-foreground: #ffffff;
+  --selected-row: #20352b;
+  --sidebar-primary: #1f8563;
+  --sidebar-accent: #20352b;
+  --sidebar-accent-foreground: #dff277;
+  --sidebar-ring: #1f8563;
 }
 
 @layer base {

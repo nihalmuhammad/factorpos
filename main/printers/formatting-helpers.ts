@@ -31,6 +31,7 @@ import {
 } from '../../shared/print/raster';
 import { isGeneratedPrintLanguage } from '../print/print-labels.generated';
 import { isExcludedFromBillReceipt } from '../../shared/order-item-status';
+import { branded } from '../edition';
 import type { PrinterCutMode } from './profiles';
 
 export type { PrintWarning };
@@ -504,7 +505,7 @@ export function pushCenteredWrapped(
 
 export function appendPoweredByFooter(lines: string[], cols: number = 48): void {
   lines.push('', '');
-  for (const line of wrapText(RECEIPT_BRANDING, cols)) {
+  for (const line of wrapText(branded(RECEIPT_BRANDING), cols)) {
     lines.push('{CENTER}{FONT_B}' + line + '{/FONT_B}{/CENTER}');
   }
 }

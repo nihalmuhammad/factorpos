@@ -28,6 +28,8 @@ export interface SettingsPermissions {
   canManageQrMenu: boolean;
   canManageMobileAccess: boolean;
   canManageDatabase: boolean;
+  /** Editions with the FloCafe extras (shared/edition.ts); off in Dunch POS. */
+  floExtras: boolean;
 }
 
 export const DEFAULT_SETTINGS_PERMISSIONS: SettingsPermissions = {
@@ -37,6 +39,7 @@ export const DEFAULT_SETTINGS_PERMISSIONS: SettingsPermissions = {
   canManageQrMenu: true,
   canManageMobileAccess: true,
   canManageDatabase: true,
+  floExtras: true,
 };
 
 export type SettingsPermissionKey = keyof SettingsPermissions;
@@ -2018,10 +2021,21 @@ export function resolveSettingsKey(
   return cleanDisplayString(translators.settings(keySpec, DEFAULT_ICU_VALUES));
 }
 
+/** Settings tabs that exist only with the FloCafe extras. */
+export const FLO_EXTRA_TABS: readonly SettingsTabValue[] = [
+  'whatsapp',
+  'qr-menu',
+  'mobile-access',
+  'orderflow',
+];
+
 export function isSettingsEntryVisible(
   entry: SettingsSearchEntry,
   permissions: SettingsPermissions = DEFAULT_SETTINGS_PERMISSIONS,
 ): boolean {
+  if (!permissions.floExtras && (FLO_EXTRA_TABS.includes(entry.tab) || entry.id === 'more-apps')) {
+    return false;
+  }
   if (!entry.permission) return true;
   return Boolean(permissions[entry.permission]);
 }

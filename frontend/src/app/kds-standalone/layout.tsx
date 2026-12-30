@@ -1,9 +1,10 @@
 import type { Metadata } from 'next';
 import '../globals.css';
+import { PRODUCT_NAME } from '@/lib/product';
 import { KdsHtmlLang } from '@/components/kds/KdsHtmlLang';
 
 export const metadata: Metadata = {
-  title: 'FactorPOS KDS - Kitchen Display',
+  title: `${PRODUCT_NAME} KDS - Kitchen Display`,
   description: 'Kitchen Display System',
 };
 

@@ -47,7 +47,7 @@ import { findDbProfile, findDbProfileById } from './capability-db';
 import { withNetworkPortLock } from './network-port-lock';
 import { DLE_EOT } from './escpos-status';
 import { withWindowsQueueBypass } from './windows-queue-bypass';
-import { currentEdition } from '../edition';
+import { branded, currentEdition } from '../edition';
 import { editionFeatures } from '../../shared/edition';
 import {
   WINSPOOL_HELPER_SCRIPT,
@@ -1528,7 +1528,7 @@ export async function printPaymentTicket(
     } = resolvePrinterContext(printer || { paper_width: '80mm' });
     const readSetting = (key: string): string | null =>
       options.settings !== undefined ? (options.settings[key] ?? null) : getSettingValue(key);
-    const storeName = readSetting('business_name') || 'FactorPOS';
+    const storeName = readSetting('business_name') || branded('FactorPOS');
     const snapshot = resolveRegionalSnapshot({
       country: readSetting('country') || undefined,
       currency: readSetting('currency') || undefined,
@@ -4191,7 +4191,7 @@ function buildTestPageLines(
   const edgeProbe = 'X'.repeat(width);
   const lines = [
     '{INIT}',
-    '{CENTER}{BOLD}' + label('print.test.title') + '{/BOLD}{/CENTER}',
+    '{CENTER}{BOLD}' + branded(label('print.test.title')) + '{/BOLD}{/CENTER}',
     '',
     bar,
     '{CENTER}' + label('print.test.networkUsb') + '{/CENTER}',

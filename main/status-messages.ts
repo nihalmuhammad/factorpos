@@ -1,3 +1,5 @@
+import { branded } from './edition';
+
 export type StatusKey =
   | 'starting'
   | 'checking'
@@ -391,5 +393,6 @@ export function resolveStatusLanguage(tag: string | null | undefined): string {
 }
 
 export function getStatusMessage(key: StatusKey, language: string): StatusMessage {
-  return (TABLES[language] ?? en)[key];
+  const [title, detail] = (TABLES[language] ?? en)[key];
+  return [branded(title), branded(detail)];
 }

@@ -1,3 +1,5 @@
+import { PRODUCT_NAME } from '@/lib/product';
+
 /** Copy-diagnostic-and-hand-off-to-AI helper for the printer support-error panel. */
 
 export interface AiProvider {
@@ -17,11 +19,11 @@ const TROUBLESHOOTING_URL = 'https://github.com/nihalmuhammad/factorpos/blob/mai
 async function resolveAppContext(): Promise<string> {
   try {
     const info = await window.electronAPI?.getAppInfo?.();
-    if (info && 'version' in info) return `FactorPOS ${info.version} on ${info.platform}`;
+    if (info && 'version' in info) return `${PRODUCT_NAME} ${info.version} on ${info.platform}`;
   } catch {
     /* best-effort only */
   }
-  return 'FactorPOS (desktop app)';
+  return `${PRODUCT_NAME} (desktop app)`;
 }
 
 /** Builds the prompt copied to the clipboard for AI hand-off on a printer failure. */
@@ -40,9 +42,9 @@ export async function buildPrinterDiagnosticPrompt(
   }
   lines.push(
     '',
-    `FactorPOS printer guide: ${TROUBLESHOOTING_URL}`,
+    `${PRODUCT_NAME} printer guide: ${TROUBLESHOOTING_URL}`,
     '',
-    'Please help me diagnose and fix it. If it turns out to need FactorPOS support directly, tell me to send a ticket from Settings → Support in the app.',
+    `Please help me diagnose and fix it. If it turns out to need ${PRODUCT_NAME} support directly, tell me to send a ticket from Settings → Support in the app.`,
   );
   return lines.join('\n');
 }

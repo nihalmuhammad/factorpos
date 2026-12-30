@@ -1,0 +1,107 @@
+# Builds the Dunch POS Windows installer, installs it on a clean Windows machine and
+# starts it. A test only: it publishes no release and keeps no installer, only a picture
+# of the running app. Runs when a Dunch POS branch is pushed.
+name: Dunch POS test build
+
+on:
+  push:
+    branches: ['feat/dunch-pos-**']
+    paths-ignore: ['**/*.md', 'docs/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dunch-pos-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Build, install and start (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: false
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build the Dunch POS frontend
+        run: npm run build:frontend
+        env:
+          FACTORPOS_EDITION: dunch
+
+      - name: Compile backend
+        run: npm run build
+
+      - name: Build the unsigned installer
+        shell: bash
+        run: npx electron-builder --config scripts/editions/electron-builder-dunch.cjs --win nsis --x64 --publish never --config.npmRebuild=false
+
+      - name: Install and start it
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem release -Filter 'dunch-pos-*-win-x64.exe' | Select-Object -First 1
+          if ($null -eq $installer) { throw 'No Dunch POS installer was built.' }
+          Write-Output "$($installer.Name): $([math]::Round($installer.Length / 1MB)) MB"
+          $install = Start-Process -FilePath $installer.FullName -ArgumentList '/S' -PassThru -Wait
+          if ($install.ExitCode -ne 0) { throw "Silent install failed with exit code $($install.ExitCode)." }
+
+          $app = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Filter 'Dunch POS.exe' -File -Recurse | Select-Object -First 1
+          if ($null -eq $app) { throw 'Installed Dunch POS.exe was not found.' }
+          $resources = Join-Path $app.DirectoryName 'resources'
+          Get-Content (Join-Path $resources 'app-update.yml')
+          if (-not (Select-String -Path (Join-Path $resources 'app-update.yml') -Pattern 'dunch-pos-updates' -Quiet)) {
+            throw 'Dunch POS must update only from the dunch-pos-updates feed.'
+          }
+          if (-not (Select-String -Path (Join-Path $resources 'app-update.yml') -Pattern 'dunch-pos-updater' -Quiet)) {
+            throw 'Dunch POS shares its update folder with FactorPOS.'
+          }
+          foreach ($notice in 'LICENSE-MIT.txt', 'LICENSE-Dunch-POS.md', 'LICENSING.md') {
+            if (-not (Test-Path (Join-Path $resources "licenses\$notice"))) { throw "Missing $notice" }
+          }
+          $packed = npx asar list (Join-Path $resources 'app.asar')
+          if ($LASTEXITCODE -ne 0) { throw 'Could not read app.asar.' }
+          if ($packed -match 'libsignal|whiskeysockets') { throw 'The GPL WhatsApp library is in the installer.' }
+
+          Start-Process -FilePath $app.FullName | Out-Null
+          $healthy = $false
+          for ($attempt = 1; $attempt -le 60; $attempt++) {
+            try {
+              $response = Invoke-RestMethod -Uri 'http://127.0.0.1:3001/api/health' -TimeoutSec 2
+              if ($response.status -eq 'ok') { $healthy = $true; break }
+            } catch {
+              Start-Sleep -Seconds 2
+            }
+          }
+          if (-not $healthy) { throw 'Installed Dunch POS did not start within 120 seconds.' }
+          if (-not (Test-Path "$env:APPDATA\Dunch POS")) { throw 'Dunch POS has no data folder of its own.' }
+          if (Test-Path "$env:APPDATA\FactorPOS") { throw 'Dunch POS wrote to the FactorPOS data folder.' }
+
+          Start-Sleep -Seconds 12
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bitmap = New-Object System.Drawing.Bitmap $screen.Width, $screen.Height
+          [System.Drawing.Graphics]::FromImage($bitmap).CopyFromScreen(0, 0, 0, 0, $bitmap.Size)
+          $bitmap.Save("$pwd\dunch-pos-started.png")
+
+      - name: Keep the picture
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: dunch-pos-started
+          path: dunch-pos-started.png
+          retention-days: 7
+          if-no-files-found: ignore

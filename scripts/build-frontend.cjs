@@ -16,7 +16,9 @@ function hasCurrentFrontendDependencies() {
   if (!fs.existsSync(nodeModulesDir) || !fs.existsSync(installedLockPath)) return false;
 
   try {
-    const lockfile = JSON.parse(fs.readFileSync(path.join(frontendDir, 'package-lock.json'), 'utf8'));
+    const lockfile = JSON.parse(
+      fs.readFileSync(path.join(frontendDir, 'package-lock.json'), 'utf8'),
+    );
     const installedLockfile = JSON.parse(fs.readFileSync(installedLockPath, 'utf8'));
     if (lockfile.lockfileVersion !== installedLockfile.lockfileVersion) return false;
 
@@ -26,7 +28,11 @@ function hasCurrentFrontendDependencies() {
 
     for (const [packagePath, installedPackage] of Object.entries(installedPackages)) {
       if (packagePath === '') continue;
-      if (!lockedPackages[packagePath] || !isDeepStrictEqual(installedPackage, lockedPackages[packagePath])) return false;
+      if (
+        !lockedPackages[packagePath] ||
+        !isDeepStrictEqual(installedPackage, lockedPackages[packagePath])
+      )
+        return false;
     }
 
     for (const [packagePath, lockedPackage] of Object.entries(lockedPackages)) {
@@ -57,6 +63,11 @@ if (!hasCurrentFrontendDependencies()) {
   }
 }
 
+// The installers are separate builds: FACTORPOS_EDITION=dunch gives the Dunch POS name,
+// colours and logo (frontend/src/lib/product.ts, dunch/branding). Unset is FactorPOS, for
+// both shop editions.
+const edition = process.env.FACTORPOS_EDITION === 'dunch' ? 'dunch' : 'factorpos';
+
 const buildResult = spawnSync(npmCmd, ['run', 'build'], {
   cwd: frontendDir,
   stdio: 'inherit',
@@ -64,9 +75,19 @@ const buildResult = spawnSync(npmCmd, ['run', 'build'], {
   env: {
     ...process.env,
     NEXT_BUILD_MODE: 'desktop',
+    NEXT_PUBLIC_FACTORPOS_EDITION: edition === 'dunch' ? 'dunch' : '',
   },
 });
 
 if (buildResult.status !== 0) {
   process.exit(buildResult.status ?? 1);
+}
+
+const outDir = path.join(frontendDir, 'out');
+if (edition === 'dunch') {
+  fs.cpSync(path.join(rootDir, 'dunch/branding/public'), outDir, { recursive: true });
+}
+// Read by scripts/editions/check-frontend-edition.cjs, so no installer ships another's look.
+if (fs.existsSync(outDir)) {
+  fs.writeFileSync(path.join(outDir, 'edition.json'), `${JSON.stringify({ edition })}\n`);
 }

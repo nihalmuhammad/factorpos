@@ -44,6 +44,9 @@ const { authRoutes } = require('../main/routes/auth');
 const { zatcaRoutes } = require('../main/routes/zatca');
 const { activeZatcaEnvironment } = require('../main/services/zatca-fiscal');
 const { formatKOT, escPosToText } = require('../main/printers/thermal');
+const { appendPoweredByFooter } = require('../main/printers/formatting-helpers');
+const { getStatusMessage } = require('../main/status-messages');
+const { whatsappRoutes } = require('../main/routes/whatsapp');
 
 function setSetting(db: any, key: string, value: string) {
   db.prepare('INSERT OR REPLACE INTO settings (key, value, updated_at) VALUES (?, ?, ?)').run(
@@ -94,6 +97,21 @@ async function main() {
   assertEqualOrThrow(editionFeatures('dunch').kotTill, false, 'Dunch POS: standard layout');
   assertEqualOrThrow(editionFeatures('dunch').zatca, false, 'Dunch POS: no ZATCA yet');
   assertOrThrow(billTemplateAllowed('dunch', { source: 'core', id: 'classic' }), 'Dunch: classic');
+  assertEqualOrThrow(editionFeatures('dunch').floExtras, false, 'Dunch POS: no FloCafe extras');
+  assertEqualOrThrow(editionFeatures('kot').floExtras, true, 'KOT keeps the extras');
+  assertEqualOrThrow(editionFeatures('zatca').floExtras, true, 'ZATCA keeps the extras');
+  for (const [edition, name] of [
+    ['kot', 'FactorPOS'],
+    ['zatca', 'FactorPOS'],
+    ['dunch', 'Dunch POS'],
+  ]) {
+    setEditionForTests(edition);
+    const footer: string[] = [];
+    appendPoweredByFooter(footer);
+    assertOrThrow(footer.join('').includes(`Powered by ${name}`), `${edition}: receipt footer`);
+    assertEqualOrThrow(getStatusMessage('starting', 'en')[0], `Starting ${name}`, 'start window');
+  }
+  setEditionForTests(null);
 
   setEditionForTests(null);
   assertEqualOrThrow(currentEdition(), 'kot', 'a build without factorposEdition is KOT');
@@ -104,6 +122,7 @@ async function main() {
   setSetting(db, 'timezone', 'Asia/Riyadh');
   const { authHeader } = seedOwnerUser(db);
   const app = createApp({
+    '/api/whatsapp': whatsappRoutes,
     '/api/settings': settingsRoutes,
     '/api/auth': authRoutes,
     '/api/zatca': zatcaRoutes,
@@ -203,6 +222,18 @@ async function main() {
       setSetting(db, 'zatca_environment', 'disabled');
     }
     const zatcaKitchen = kitchenTicket();
+
+    console.log('\n─── Dunch POS ───');
+    setEditionForTests('dunch');
+    const waStatus = await api(baseUrl, '/api/whatsapp/status', { headers: authHeader });
+    assertEqualOrThrow(waStatus.data.enabled, false, 'old WhatsApp login reads as off');
+    const waConnect = await api(baseUrl, '/api/whatsapp/connect', {
+      method: 'POST',
+      headers: authHeader,
+    });
+    assertEqualOrThrow(waConnect.status, 404, 'old WhatsApp login is absent');
+    assertEqualOrThrow(waConnect.data.code, 'whatsapp_not_in_edition', 'refusal code');
+    setEditionForTests('zatca');
 
     console.log('\n─── Kitchen KOT tickets are the same in both ───');
     assertOrThrow(kotKitchen.includes('Chicken Mandi'), 'KOT edition prints the kitchen ticket');

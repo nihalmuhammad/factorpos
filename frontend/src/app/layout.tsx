@@ -10,6 +10,7 @@ import { NumberInputWheelGuard } from '@/components/layout/NumberInputWheelGuard
 import { DirectionalToaster } from '@/components/layout/DirectionalToaster';
 import DesktopDragSurface from '@/components/layout/DesktopDragSurface';
 import { I18nProvider } from '@/components/providers/I18nProvider';
+import { DUNCH_BUILD, PRODUCT_COLOR, PRODUCT_NAME } from '@/lib/product';
 import { PostHogBootstrap } from '@/components/analytics/PostHogBootstrap';
 
 const geistSans = Geist({
@@ -26,13 +27,13 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'FactorPOS',
+  title: PRODUCT_NAME,
   description: 'Smart Point of Sale for restaurants',
   manifest: '/manifest.json',
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
-    title: 'FactorPOS',
+    title: PRODUCT_NAME,
   },
   icons: {
     icon: [
@@ -44,7 +45,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#3248FF',
+  themeColor: PRODUCT_COLOR,
   width: 'device-width',
   initialScale: 1,
   maximumScale: 1,
@@ -57,7 +58,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" data-edition={DUNCH_BUILD ? 'dunch' : undefined} suppressHydrationWarning>
       <head>
         {/* gh-513 FOUC guard: apply the last-resolved palette before first
             paint. Priority: ?theme= URL param (standalone windows opened by

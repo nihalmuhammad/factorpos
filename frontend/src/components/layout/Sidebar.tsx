@@ -35,7 +35,8 @@ import {
   useCloudAttentionStore,
 } from '@/store/cloud-attention';
 import { usePosSettingsStore } from '@/store/pos-settings';
-import { getLandingPage } from '@/components/layout/AuthGuard';
+import { DUNCH_BUILD } from '@/lib/product';
+import { editionAllowsPath, getLandingPage } from '@/components/layout/AuthGuard';
 import api from '@/lib/api';
 import { useConfirm } from '@/hooks/use-confirm';
 import { useThemeModeToggle } from '@/hooks/useThemeModeToggle';
@@ -62,7 +63,6 @@ import {
   SidebarRail,
   useSidebar,
 } from '@/components/ui/sidebar';
-import { editionFeatures, normalizeEdition } from '@shared/edition';
 
 // Leaf keys of the `nav` message namespace (use-intl resolves leaf keys
 // within the namespace scope, so no dotted keys).
@@ -209,8 +209,7 @@ export default function AppSidebar() {
     if (item.href === '/settings?tab=kds' && !kdsEnabled) return false;
     // WhatsApp integration not enabled on this tenant → hide the nav entry.
     if (item.href === '/whatsapp' && !whatsappEnabled) return false;
-    if (item.href === '/zatca' && !editionFeatures(normalizeEdition(currentTenant?.edition)).zatca)
-      return false;
+    if (!editionAllowsPath(currentTenant, item.href)) return false;
     const permitted =
       item.href === '/staff'
         ? tenantCan(currentTenant, 'staff.view') || tenantCan(currentTenant, 'authorization.manage')
@@ -276,9 +275,13 @@ export default function AppSidebar() {
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" asChild>
               <Link href={homeHref}>
-                <div className="flex aspect-square size-8 shrink-0 items-center justify-center rounded-md bg-sidebar-primary text-sidebar-primary-foreground font-semibold">
-                  {(currentTenant?.business_name || tCommon('brandName')).charAt(0).toUpperCase()}
-                </div>
+                {DUNCH_BUILD ? (
+                  <img src="/logo.svg" alt="" className="size-8 shrink-0" />
+                ) : (
+                  <div className="flex aspect-square size-8 shrink-0 items-center justify-center rounded-md bg-sidebar-primary text-sidebar-primary-foreground font-semibold">
+                    {(currentTenant?.business_name || tCommon('brandName')).charAt(0).toUpperCase()}
+                  </div>
+                )}
                 <div className="flex flex-col gap-0.5 min-w-0 leading-none">
                   <span className="font-semibold truncate">
                     {currentTenant?.business_name || tCommon('brandName')}

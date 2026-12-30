@@ -2,13 +2,14 @@ import type { Metadata } from 'next';
 import { Inter } from 'next/font/google';
 import '../globals.css';
 import { DirectionalToaster } from '@/components/layout/DirectionalToaster';
+import { PRODUCT_NAME } from '@/lib/product';
 import { KdsHtmlLang } from '@/components/kds/KdsHtmlLang';
 
 const inter = Inter({ subsets: ['latin'] });
 
 export const metadata: Metadata = {
-  title: 'FactorPOS Server App',
-  description: 'Tableside ordering for FactorPOS',
+  title: `${PRODUCT_NAME} Server App`,
+  description: `Tableside ordering for ${PRODUCT_NAME}`,
 };
 
 export default function ServerStandaloneLayout({ children }: { children: React.ReactNode }) {

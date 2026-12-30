@@ -51,7 +51,7 @@ test('product identity stays FactorPOS', () => {
     /app\.setPath\('userData', path\.join\(os\.homedir\(\), '\.config', 'factorpos'\)\)/,
     'shop data stays in the factorpos data folder',
   );
-  assert.match(indexTs, /label: 'About FactorPOS'/);
+  assert.match(indexTs, /label: branded\('About FactorPOS'\)/);
 
   assert.equal(
     findKey(read('frontend/src/lib/i18n/messages/en.json'), 'aboutFloCafe'),
@@ -85,7 +85,7 @@ test('what cashiers, owners and customers see says FactorPOS, not Flo', () => {
   );
   assert.match(read('main/printers/document-menu.ts'), /Powered by FactorPOS/);
   assert.doesNotMatch(read('frontend/src/lib/printer/menu-web-print.ts'), /Powered by FloCafe/);
-  assert.match(read('main/window-options.ts'), /title: 'FactorPOS',/);
+  assert.match(read('main/window-options.ts'), /title: branded\('FactorPOS'\),/);
   assert.match(
     read('main/index.ts'),
     /host: 'factorpos'/,
@@ -676,6 +676,7 @@ test('editions: Dunch POS shares no identity or update feed with the FactorPOS t
   const dunch = require('../scripts/editions/electron-builder-dunch.cjs');
   assert.equal(dunch.extraMetadata.factorposEdition, 'dunch');
   assert.equal(dunch.productName, 'Dunch POS');
+  assert.equal(dunch.extraMetadata.name, 'dunch-pos', 'own update download folder');
   assert.equal(dunch.extraMetadata.productName, 'Dunch POS', 'own data folder');
   assert.equal(new Set([pkg.build.appId, zatca.appId, dunch.appId]).size, 3, 'three app IDs');
   assert.equal(dunch.publish.provider, 'generic');
@@ -956,4 +957,57 @@ test('Delivery panel finds the customer by phone and offers the saved address', 
     /savedAddress && savedAddress !== cart\.deliveryAddress\.trim\(\)[\s\S]*?onClick=\{\(\) => cart\.setDeliveryAddress\(savedAddress\)\}/,
     'a typed address is kept; the saved one is a one-tap choice',
   );
+});
+
+test('Dunch POS has its own look and leaves the shop editions alone', () => {
+  const pkg = require('../package.json');
+  const zatca = require('../scripts/editions/electron-builder-zatca.cjs');
+  const dunch = require('../scripts/editions/electron-builder-dunch.cjs');
+  const { checkFrontendEdition } = require('../scripts/editions/check-frontend-edition.cjs');
+
+  assert.equal(dunch.win.icon, 'dunch/branding/assets/icon.ico');
+  assert.equal(pkg.build.win.icon, 'assets/icon.ico', 'shop tills keep the FactorPOS icon');
+  assert.equal(zatca.win.icon, 'assets/icon.ico', 'shop tills keep the FactorPOS icon');
+  assert.equal(pkg.build.beforePack, 'scripts/editions/check-frontend-edition.cjs');
+  assert.equal(zatca.beforePack, pkg.build.beforePack, 'both shop editions check the build');
+  assert.notEqual(dunch.beforePack, pkg.build.beforePack);
+
+  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'edition-build-'));
+  const file = path.join(dir, 'edition.json');
+  fs.writeFileSync(file, '{"edition":"dunch"}');
+  assert.doesNotThrow(() => checkFrontendEdition('dunch', file));
+  assert.throws(() => checkFrontendEdition('factorpos', file), /not 'factorpos'/);
+  fs.rmSync(dir, { recursive: true, force: true });
+  assert.throws(() => checkFrontendEdition('dunch', file), /'unknown' build/);
+
+  const css = read('frontend/src/app/globals.css');
+  assert.match(css, /--color-brand: var\(--edition-brand, #3248FF\);/, 'FactorPOS stays blue');
+  assert.match(css, /html\[data-edition='dunch'\] \{\s*--edition-brand: #156b4f;/);
+});
+
+test('Dunch POS code is noncommercial, the rest stays MIT, and no GPL code is packed', () => {
+  assert.match(read('LICENSE'), /^MIT License\s+Copyright \(c\) 2025-2026 FloCafe Contributors/);
+  assert.match(read('dunch/LICENSE.md'), /^# PolyForm Noncommercial License 1\.0\.0/);
+  assert.match(read('dunch/README.md'), /Required Notice: Copyright \(c\) 2026 Factor Spaces LLC/);
+
+  const root = path.join(__dirname, '..');
+  const files = fs
+    .readdirSync(path.join(root, 'dunch'), { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile() && /\.(c|m)?(j|t)sx?$|\.css$/.test(entry.name))
+    .map((entry) => path.join(entry.parentPath, entry.name));
+  assert.ok(files.length > 0);
+  for (const file of files) {
+    const head = fs.readFileSync(file, 'utf8').slice(0, 300);
+    assert.match(head, /SPDX-License-Identifier: PolyForm-Noncommercial-1\.0\.0/, file);
+    assert.match(head, /SPDX-FileCopyrightText: 2026 Factor Spaces LLC/, file);
+  }
+
+  const dunch = require('../scripts/editions/electron-builder-dunch.cjs');
+  for (const name of ['@whiskeysockets', 'libsignal']) {
+    assert.ok(dunch.files.includes(`!node_modules/${name}/**`), `${name} is left out`);
+  }
+  const shipped = dunch.extraResources.map((entry: { from: string }) => entry.from);
+  for (const notice of ['LICENSE', 'dunch/LICENSE.md', 'LICENSING.md']) {
+    assert.ok(shipped.includes(notice), `${notice} ships with the app`);
+  }
 });

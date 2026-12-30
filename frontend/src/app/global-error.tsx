@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { PRODUCT_COLOR, PRODUCT_NAME } from '@/lib/product';
 import { reportRendererError } from '@/lib/report-renderer-error';
 
 /** Root error boundary catching layout-level exceptions;
@@ -48,10 +49,10 @@ export default function GlobalError({
         >
           <div style={{ maxWidth: 420, textAlign: 'center' }}>
             <h1 style={{ fontSize: 18, fontWeight: 600, marginBottom: 8 }}>
-              FactorPOS needs to restart
+              {PRODUCT_NAME} needs to restart
             </h1>
             <p style={{ fontSize: 14, color: '#555', marginBottom: 16 }}>
-              Something went wrong loading Flo. Your data is safe.{' '}
+              Something went wrong loading {PRODUCT_NAME}. Your data is safe.{' '}
               {reportStatus === 'pending' && 'Sending a diagnostic report…'}
               {reportStatus === 'sent' && 'A diagnostic report was sent automatically.'}
               {reportStatus === 'failed' && "Couldn't send a diagnostic report automatically."}
@@ -63,7 +64,7 @@ export default function GlobalError({
                   padding: '8px 16px',
                   borderRadius: 6,
                   border: 'none',
-                  background: '#3248FF',
+                  background: PRODUCT_COLOR,
                   color: '#fff',
                   cursor: 'pointer',
                 }}
