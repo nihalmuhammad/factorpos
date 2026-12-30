@@ -10723,6 +10723,19 @@ export const FACTORPOS_MIGRATIONS: { id: string; up: () => void }[] = [
       `);
     },
   },
+  {
+    // MUH-183: finding the bills that changed, without reading all of them.
+    id: '2026-12-30-dunch-bill-changes',
+    up: () => {
+      if (!hasColumn('dunch_outbox', 'mark')) {
+        db.exec('ALTER TABLE dunch_outbox ADD COLUMN mark TEXT');
+      }
+      db.exec(`
+        CREATE INDEX IF NOT EXISTS idx_bills_updated_at ON bills(updated_at);
+        CREATE INDEX IF NOT EXISTS idx_orders_cancelled_updated ON orders(updated_at) WHERE status = 'cancelled';
+      `);
+    },
+  },
 ];
 
 const heldOrdersAnyOrderDdl = (name: string) => `

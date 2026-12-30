@@ -19,18 +19,19 @@ export function queueAction(type: string, staff: string, fields: Record<string, 
     .run(action.id, JSON.stringify(action), at);
 }
 
-/** A bill or a shift as it is now. Takes the place of an older state that is still waiting. */
+/** A bill or a shift as it is now. Takes the place of an older state that is still waiting. `mark`: to see later what changed. */
 export function queueLatest(
   queue: 'bills' | 'shifts',
   body: { id: string; version: number } & Record<string, unknown>,
+  mark: string | null = null,
 ): void {
   getDatabase()
     .prepare(
-      `INSERT INTO dunch_outbox (id, queue, body, created_at) VALUES (?, ?, ?, ?)
-       ON CONFLICT(id) DO UPDATE SET body = excluded.body, sent_at = NULL, problem = NULL
+      `INSERT INTO dunch_outbox (id, queue, body, mark, created_at) VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET body = excluded.body, mark = excluded.mark, sent_at = NULL, problem = NULL
        WHERE json_extract(excluded.body, '$.version') > json_extract(dunch_outbox.body, '$.version')`,
     )
-    .run(body.id, queue, JSON.stringify(body), new Date().toISOString());
+    .run(body.id, queue, JSON.stringify(body), mark, new Date().toISOString());
 }
 
 /** The next ones to send. `heldType`: actions of that type wait for something else. */

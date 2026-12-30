@@ -18,6 +18,9 @@ Dunch POS connects to a store and signs in by PIN with its own code: `dunch/pos/
 `main/routes/index.ts`) and `dunch/pos/ui` (loaded by the setup and login pages). The shop apps are
 built and packed without it.
 
+Sales reach the dashboard without a hook in the billing code: `dunch/pos/server/bills.ts` looks for
+bills whose `updated_at` moved, so every new place that changes a bill must set it (they all do).
+
 ## Product identity
 
 - Product and executable name: FactorPOS

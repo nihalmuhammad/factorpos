@@ -7,6 +7,7 @@
  */
 import { getSettingValue, getDatabase } from '../../../main/db';
 import { upsertSettings } from '../../../main/routes/auth';
+import { collectBills } from './bills';
 import {
   callDunch,
   callDunchTagged,
@@ -202,7 +203,9 @@ async function poll(link: DunchLink): Promise<number> {
 
 /** One total for a driver only makes sense at Dunch after the bills it settles. */
 const heldAction = () =>
-  currentPlan().state === 'stopped' || waitingCount('bills') > 0 ? 'driver.reconcile' : null;
+  currentPlan().state === 'stopped' || !collectBills() || waitingCount('bills') > 0
+    ? 'driver.reconcile'
+    : null;
 
 async function sendBatch(queue: OutboxQueue, key: string, rows: Waiting[]): Promise<DunchAnswer> {
   return callDunch(`/${queue}`, {
@@ -230,8 +233,9 @@ function send(queue: OutboxQueue) {
   return async (link: DunchLink): Promise<number> => {
     const paidOnly = queue !== 'actions';
     if (paidOnly && currentPlan().state === 'stopped') return POLL_MS;
+    const all = queue !== 'bills' || collectBills();
     const rows = nextWaiting(queue, BATCH[queue], paidOnly ? null : heldAction());
-    if (!rows.length) return POLL_MS;
+    if (!rows.length) return all ? POLL_MS : 0;
     let done = 0;
     try {
       const answer = await sendBatch(queue, link.key, rows);
