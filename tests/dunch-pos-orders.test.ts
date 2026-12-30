@@ -263,9 +263,28 @@ async function main() {
   assert.equal(cancel.reason, 'No answer');
   assert.ok(cancel.manager);
 
+  // Two dishes of the store are one dish here: each keeps its own price
+  const lines = [line('i-small', 'Small Grill', 1, 3000), line('i-big', 'Big Grill', 1, 6000)];
+  keepOrders([arriving('WA-7', { ...pickup, lines, totalMinor: 9000 })]);
+  linkDish('i-small', { productId: 'grill', variantId: null });
+  linkDish('i-big', { productId: 'grill', variantId: null });
+  const twoPrices = (await acceptOrder('WA-7', 'Ahmed')).cart;
+  const asShown = twoPrices.items.map((item: any) => ({
+    product_id: item.productId,
+    quantity: item.quantity,
+    price_override: { price: item.price, reason: 'WhatsApp price' },
+  }));
+  const seventh = (await place(twoPrices, { items: asShown })).data.order;
+  assert.equal(seventh.total, 90);
+  assert.deepEqual(
+    told().map((action: any) => action.type),
+    ['order.step'],
+  );
+
   // Another till was first; one is rejected; one nobody saw
   const theirs = { step: 'accepted', acceptedBy: { staff: 'Omar', tillId: 'other', at: '' } };
   keepOrders([arriving('WA-4'), arriving('WA-5'), arriving('WA-6')]);
+  assert.deepEqual(dunchOrders.waitingOrders(), { count: 0, late: false }, 'no time to show yet');
   answer = () => ({ ok: false, problem: 'taken', order: arriving('WA-4', theirs) });
   assert.deepEqual(await acceptOrder('WA-4', 'Ahmed'), {
     ok: false,

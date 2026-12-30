@@ -21,6 +21,10 @@ built and packed without it.
 Sales reach the dashboard without a hook in the billing code: `dunch/pos/server/bills.ts` looks for
 bills whose `updated_at` moved, so every new place that changes a bill must set it (they all do).
 
+WhatsApp orders on the screen are in `dunch/pos/ui` too: the card and menu item (`Sidebar.tsx`,
+`(dashboard)/layout.tsx`), the page `/whatsapp-orders`, and Accept into the cart (`pos/page.tsx`,
+`CartPanel.tsx`). Each is loaded only when `NEXT_PUBLIC_FACTORPOS_EDITION` is `dunch`.
+
 ## Product identity
 
 - Product and executable name: FactorPOS

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import AppSidebar from '@/components/layout/Sidebar';
 import AuthGuard from '@/components/layout/AuthGuard';
@@ -15,9 +15,19 @@ import { ZatcaReportingAlert } from '@/components/settings/ZatcaReportingAlert';
 import { usePrinterStatusSync } from '@/hooks/usePrinter';
 import { useReceiptSettingsSync } from '@/hooks/useReceiptSettingsSync';
 import { normalizePathname } from '@/lib/utils';
+import { tenantCan } from '@/lib/permissions';
 import { useAuthStore } from '@/store/auth';
 import { usePosSettingsStore } from '@/store/pos-settings';
 import api from '@/lib/api';
+
+const WhatsAppWatch =
+  process.env.NEXT_PUBLIC_FACTORPOS_EDITION === 'dunch'
+    ? lazy(() =>
+        import('@dunch/pos/ui/WhatsAppCard').then((m) => ({
+          default: m.WhatsAppWatch,
+        })),
+      )
+    : null;
 
 function useIdleAutoLock(): void {
   const token = useAuthStore((s) => s.token);
@@ -79,6 +89,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const pathname = normalizePathname(usePathname());
   const isPos = pathname === '/pos' || pathname === '/kds';
   const isSettings = pathname === '/settings';
+  const takesOrders = useAuthStore((s) => tenantCan(s.currentTenant, 'orders.create'));
   // Sync printer status early so hardware and WebUSB reconnect before first print.
   usePrinterStatusSync();
   // Hydrate receipt display settings from backend so browser print has current store details.
@@ -119,6 +130,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             <StatusBar showUpdateBadge={false} />
           </SidebarInset>
         </div>
+        {WhatsAppWatch && takesOrders && (
+          <Suspense>
+            <WhatsAppWatch />
+          </Suspense>
+        )}
         <UpdateAvailableDialog />
         {!isPos && <ProductAnalyticsDialog />}
         <DiagnosticsPromptCard />

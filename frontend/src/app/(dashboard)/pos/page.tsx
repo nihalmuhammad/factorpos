@@ -1,7 +1,16 @@
 'use client';
 
 import { classifyTransportFailure } from '@/lib/transport-failure';
-import { useState, useEffect, useRef, useCallback, type SetStateAction } from 'react';
+import {
+  lazy,
+  Suspense,
+  useState,
+  useEffect,
+  useRef,
+  useCallback,
+  type SetStateAction,
+} from 'react';
+import { DUNCH_BUILD } from '@/lib/product';
 import api from '@/lib/api';
 import { useAuthStore } from '@/store/auth';
 import { getSessionBoundaryEpoch } from '@/store/session-events';
@@ -286,6 +295,11 @@ const parsePrepaidPaymentRequest = (serialized: string): PrepaidPaymentRequest |
     return null;
   }
 };
+
+const WhatsAppToCart =
+  process.env.NEXT_PUBLIC_FACTORPOS_EDITION === 'dunch'
+    ? lazy(() => import('@dunch/pos/ui/WhatsAppToCart'))
+    : null;
 
 export default function POSPage() {
   const { currentTenant, user, token } = useAuthStore();
@@ -1280,7 +1294,10 @@ export default function POSPage() {
     getCountryByCode(currentTenant?.country ?? '')?.locale,
   );
   const { printBill, printKot, printDeliverySlip } = usePrinterStore();
-  const billingIsPrepaid = billingType === 'prepaid';
+  // A WhatsApp order in Dunch POS is placed first: its fee and coupon come from the agreed order.
+  const isWhatsAppOrder =
+    DUNCH_BUILD && cart.orderType !== 'online' && Boolean(cart.externalOrderId);
+  const billingIsPrepaid = billingType === 'prepaid' && !isWhatsAppOrder;
   // FactorPOS KOT till: Express always takes payment now (the pay-first flow),
   // whatever the till's billing type, and never holds.
   const shouldTakePaymentNow = billingIsPrepaid || (kotTill && cart.express);
@@ -1814,7 +1831,9 @@ export default function POSPage() {
       online_platform:
         cartState.orderType === 'online' ? cartState.onlinePlatform || undefined : undefined,
       external_order_id:
-        cartState.orderType === 'online' ? cartState.externalOrderId || undefined : undefined,
+        cartState.orderType === 'online' || DUNCH_BUILD
+          ? cartState.externalOrderId || undefined
+          : undefined,
       delivery_address:
         cartState.orderType === 'delivery' ? cartState.deliveryAddress || undefined : undefined,
       expected_payment_method:
@@ -2354,7 +2373,9 @@ export default function POSPage() {
           online_platform:
             cart.orderType === 'online' ? cart.onlinePlatform || undefined : undefined,
           external_order_id:
-            cart.orderType === 'online' ? cart.externalOrderId || undefined : undefined,
+            cart.orderType === 'online' || DUNCH_BUILD
+              ? cart.externalOrderId || undefined
+              : undefined,
           delivery_address:
             cart.orderType === 'delivery' ? cart.deliveryAddress || undefined : undefined,
           expected_payment_method:
@@ -3127,7 +3148,9 @@ export default function POSPage() {
             online_platform:
               cart.orderType === 'online' ? cart.onlinePlatform || undefined : undefined,
             external_order_id:
-              cart.orderType === 'online' ? cart.externalOrderId || undefined : undefined,
+              cart.orderType === 'online' || DUNCH_BUILD
+                ? cart.externalOrderId || undefined
+                : undefined,
             delivery_address:
               cart.orderType === 'delivery' ? cart.deliveryAddress || undefined : undefined,
             expected_payment_method:
@@ -4741,6 +4764,21 @@ export default function POSPage() {
       </Drawer>
 
       {/* Modals */}
+      {WhatsAppToCart && (
+        <Suspense>
+          <WhatsAppToCart
+            busy={submitting || showPrepaidCheckout || cartPanelModalOpen}
+            addingToOrder={pendingOrder !== null}
+            hold={async () =>
+              (isRestaurant &&
+                Boolean(cart.tableId) &&
+                !cart.express &&
+                (await handleHoldTable(cart.tableId!))) ||
+              parkCart()
+            }
+          />
+        </Suspense>
+      )}
       <CashDrawerMovementModal model={cashDrawer} />
       <ShiftOpenModal model={shift} />
       <ShiftCloseModal model={shift} />

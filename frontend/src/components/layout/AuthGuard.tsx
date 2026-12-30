@@ -9,6 +9,7 @@ import { showPrintLanguageLoadErrorsToast } from '@/lib/printer/warnings-toast';
 import { tenantCan } from '@/lib/permissions';
 import { clearStaleBodyPointerEvents, normalizePathname } from '@/lib/utils';
 import type { Tenant } from '@/lib/types';
+import { DUNCH_BUILD } from '@/lib/product';
 import { editionFeatures, normalizeEdition } from '@shared/edition';
 
 export const LANDING_PAGE_CANDIDATES = [
@@ -18,6 +19,7 @@ export const LANDING_PAGE_CANDIDATES = [
   ['kitchen.use', '/kds'],
   ['tables.view', '/tables'],
   ['whatsapp.use', '/whatsapp'],
+  ['orders.create', '/whatsapp-orders'], // Dunch POS
   ['catalog.manage', '/products'],
   ['inventory.view', '/inventory'],
   ['expenses.view', '/expenses'],
@@ -37,6 +39,7 @@ export function editionAllowsPath(tenant: Tenant | null | undefined, path: strin
   if (path === '/whatsapp' || path?.startsWith('/whatsapp/')) {
     return editionFeatures(normalizeEdition(tenant?.edition)).floExtras;
   }
+  if (path === '/whatsapp-orders') return DUNCH_BUILD;
   return true;
 }
 
@@ -105,6 +108,7 @@ export const PAGE_PERMISSIONS = [
   ['/tables', 'tables.view'],
   ['/customers', 'customers.view'],
   ['/whatsapp', 'whatsapp.use'],
+  ['/whatsapp-orders', 'orders.create'], // Dunch POS
   ['/support', 'support.use'],
   ['/print-test', 'printers.manage'],
 ] as const;

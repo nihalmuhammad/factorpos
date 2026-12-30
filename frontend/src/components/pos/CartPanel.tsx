@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   ShoppingCart,
   UtensilsCrossed,
@@ -244,6 +244,11 @@ function ItemQuantityControl({
     </>
   );
 }
+
+const WhatsAppInCart =
+  process.env.NEXT_PUBLIC_FACTORPOS_EDITION === 'dunch'
+    ? lazy(() => import('@dunch/pos/ui/WhatsAppInCart'))
+    : null;
 
 export default function CartPanel({
   submitting,
@@ -1097,6 +1102,11 @@ export default function CartPanel({
             </span>
           </span>
         </div>
+        {WhatsAppInCart && cart.externalOrderId && (
+          <Suspense>
+            <WhatsAppInCart />
+          </Suspense>
+        )}
         {(appliedCharges.length > 0 || addableCharges.length > 0) && (
           <div className="space-y-1 text-[11px] leading-tight" data-testid="cart-charges">
             {appliedCharges.map((charge) => {

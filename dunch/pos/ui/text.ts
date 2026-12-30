@@ -17,7 +17,8 @@ export function useText(): Text {
 
 /** The sentence for an answer that isn't ok. */
 export function problemText(text: Text, answer: Record<string, any>, retrying = false): string {
-  const code = answer.problem === 'offline' && !retrying ? 'offlineOnce' : answer.problem;
+  let code = answer.problem === 'offline' && !retrying ? 'offlineOnce' : answer.problem;
+  if (code === 'taken' && !answer.acceptedBy) code = 'takenElsewhere';
   const key = `problem.${code}` as TextKey;
   return text(key in english ? key : 'problem.failed', answer);
 }

@@ -178,6 +178,18 @@ const unknownDishes = (order: DunchOrder) =>
 
 // ── The list and the cart ───────────────────────────────────────────────────
 
+/** For the login screen, where nobody sees the orders: only how many wait, and if one is late. */
+export function waitingOrders() {
+  const rows = getDatabase()
+    .prepare("SELECT * FROM dunch_orders WHERE state = 'new'")
+    .all() as Row[];
+  const waiting = rows.map(orderOf).filter((order) => Date.parse(order.showAt) <= Date.now());
+  return {
+    count: waiting.length,
+    late: waiting.some((order) => Date.parse(order.lateAt) <= Date.now()),
+  };
+}
+
 export function listOrders(from: string, to: string) {
   const rows = getDatabase()
     .prepare(
@@ -340,21 +352,31 @@ export function placeAtAgreedPrices(req: Request, res: Response, next: NextFunct
   const order = orderOf(row);
   const currency = getTenantCurrency(db);
   const factor = getCurrencyMinorUnitFactor(currency);
-  const agreed = new Map(order.lines.map((line) => [keyOf(dishOf(line)), line.unitPriceMinor]));
+  // Two dishes of the store can be one dish here, each with its own price.
+  const agreed = new Map<string, number[]>();
+  for (const line of order.lines) {
+    const key = keyOf(dishOf(line));
+    agreed.set(key, [...(agreed.get(key) ?? []), line.unitPriceMinor]);
+  }
   let onlyAgreed = true;
   for (const item of body.items) {
     if (!item || typeof item !== 'object') continue;
     const variantId = item.variant_id ?? null;
-    const price = agreed.get(keyOf({ productId: String(item.product_id), variantId }));
-    if (price === undefined) {
+    const prices = agreed.get(keyOf({ productId: String(item.product_id), variantId }));
+    if (!prices) {
       if (item.price_override) onlyAgreed = false;
       continue;
     }
     const menu = variantId
       ? db.prepare('SELECT price FROM product_variants WHERE id = ?').get(variantId)
       : db.prepare('SELECT price FROM products WHERE id = ?').get(item.product_id);
+    const menuPrice = Math.round(Number((menu as { price: number } | undefined)?.price) * factor);
+    const shown = item.price_override
+      ? Math.round(Number(item.price_override.price) * factor)
+      : menuPrice;
+    const price = prices.includes(shown) ? shown : prices[0];
     delete item.price_override;
-    if (Math.round(Number((menu as { price: number } | undefined)?.price) * factor) !== price) {
+    if (menuPrice !== price) {
       item.price_override = { price: price / factor, reason: 'WhatsApp price' };
     }
   }

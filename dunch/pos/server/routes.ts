@@ -41,7 +41,14 @@ import {
 import type { PosUser } from './accounts';
 import { callDunch, DunchDisconnected, DunchUnreachable, type DunchAnswer } from './client';
 import { canKeepLink, readLink, saveLink, type DunchLink } from './link';
-import { acceptOrder, linkDish, listOrders, rejectOrder, type Outcome } from './orders';
+import {
+  acceptOrder,
+  linkDish,
+  listOrders,
+  rejectOrder,
+  waitingOrders,
+  type Outcome,
+} from './orders';
 import { queueAction } from './outbox';
 import { currentPlan, disconnectedAt } from './plan';
 import { currentNews, restartSync, syncState, wakeSync } from './sync';
@@ -90,6 +97,7 @@ router.get('/status', authRateLimit(POLL_LIMIT), (_req, res) => {
     ownerWithoutPin: owner && !owner.pin_hash ? { id: owner.id, name: owner.name } : null,
     masterPinSet: isMasterPinSet(),
     testBuild: isTestBuild(),
+    waitingOrders: waitingOrders(),
   });
 });
 

@@ -28,7 +28,9 @@
       "react/*": ["./node_modules/@types/react/*"],
       "next/*": ["./node_modules/next/*"],
       "use-intl": ["./node_modules/use-intl"],
-      "lucide-react": ["./node_modules/lucide-react"]
+      "lucide-react": ["./node_modules/lucide-react"],
+      "react-hot-toast": ["./node_modules/react-hot-toast"],
+      "zustand": ["./node_modules/zustand/esm/index.d.mts"]
     }
   },
   "include": [

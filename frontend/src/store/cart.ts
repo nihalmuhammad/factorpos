@@ -362,7 +362,7 @@ export const useCartStore = create<CartState>((set, get) => ({
       expectedPaymentMethodId: type !== 'delivery' ? null : state.expectedPaymentMethodId,
       deliveryNote: type !== 'delivery' ? '' : state.deliveryNote,
       onlinePlatform: type !== 'online' ? '' : state.onlinePlatform,
-      externalOrderId: type !== 'online' ? '' : state.externalOrderId,
+      externalOrderId: type !== 'online' && type !== state.orderType ? '' : state.externalOrderId,
       scheduledFor: type === 'takeaway' || type === 'delivery' ? state.scheduledFor : '',
       // Only a real change of order type resets charges: re-selecting the type the
       // cart already has must not silently un-waive a fee the cashier removed.

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useState } from 'react';
+import { Fragment, lazy, Suspense, useEffect, useId, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -77,6 +77,22 @@ interface NavItem {
 }
 
 // null = show for all business types
+const inDunch = process.env.NEXT_PUBLIC_FACTORPOS_EDITION === 'dunch';
+const WhatsAppMenuItem = inDunch
+  ? lazy(() =>
+      import('@dunch/pos/ui/WhatsAppCard').then((m) => ({
+        default: m.WhatsAppMenuItem,
+      })),
+    )
+  : null;
+const WhatsAppCard = inDunch
+  ? lazy(() =>
+      import('@dunch/pos/ui/WhatsAppCard').then((m) => ({
+        default: m.WhatsAppCard,
+      })),
+    )
+  : null;
+
 const ALL_NAV_ITEMS: NavItem[] = [
   { href: '/pos', labelKey: 'pos', icon: ShoppingCart, permission: 'pos.use', businessTypes: null },
   {
@@ -171,7 +187,7 @@ export default function AppSidebar() {
   const { user, currentTenant, logout, lock } = useAuthStore();
   const { tablesRequired, kdsEnabled, whatsappEnabled, setKdsEnabled, setWhatsappEnabled } =
     usePosSettingsStore();
-  const { isMobile, setOpenMobile } = useSidebar();
+  const { isMobile, setOpenMobile, state } = useSidebar();
   const t = useTranslations('nav');
   const tAuth = useTranslations('auth');
   const tPos = useTranslations('pos');
@@ -203,6 +219,7 @@ export default function AppSidebar() {
   const ThemeModeIcon = themeModeIcon;
 
   const businessType = currentTenant?.business_type || 'restaurant';
+  const takesOrders = tenantCan(currentTenant, 'orders.create');
   const navItems = ALL_NAV_ITEMS.filter((item) => {
     if (item.href === '/tables' && !tablesRequired) return false;
     // Hide KDS settings navigation when KDS is disabled.
@@ -302,7 +319,7 @@ export default function AppSidebar() {
                   const [hrefPath, hrefQuery] = item.href.split('?');
                   const isActive =
                     !hrefQuery && (pathname === hrefPath || pathname?.startsWith(hrefPath + '/'));
-                  return (
+                  const nav = (
                     <SidebarMenuItem key={item.href}>
                       <SidebarMenuButton asChild isActive={isActive} tooltip={t(item.labelKey)}>
                         <Link
@@ -334,6 +351,15 @@ export default function AppSidebar() {
                       )}
                     </SidebarMenuItem>
                   );
+                  if (item.href !== '/orders' || !WhatsAppMenuItem || !takesOrders) return nav;
+                  return (
+                    <Fragment key={item.href}>
+                      {nav}
+                      <Suspense>
+                        <WhatsAppMenuItem />
+                      </Suspense>
+                    </Fragment>
+                  );
                 })}
               </SidebarMenu>
             </nav>
@@ -342,6 +368,11 @@ export default function AppSidebar() {
       </SidebarContent>
 
       <SidebarFooter>
+        {WhatsAppCard && takesOrders && !isMobile && state !== 'collapsed' && (
+          <Suspense>
+            <WhatsAppCard />
+          </Suspense>
+        )}
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton

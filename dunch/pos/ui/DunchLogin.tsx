@@ -23,6 +23,7 @@ import { StorageUnavailableError, useAuthStore } from '@/store/auth';
 import { dunch, type Answer } from './api';
 import { OwnerPin } from './OwnerPin';
 import { Logo, Page, Problem } from './parts';
+import { useRing } from './sound';
 import { useText } from './text';
 
 interface Person {
@@ -34,6 +35,28 @@ interface Person {
 function useRoleName() {
   const staff = useTranslations('staff');
   return (role: string) => (ROLE_LABEL_KEYS[role] ? staff(ROLE_LABEL_KEYS[role]) : role);
+}
+
+/** Orders keep coming while the POS is locked. */
+function OrdersWait() {
+  const text = useText();
+  const [waiting, setWaiting] = useState({ count: 0, late: false });
+  useEffect(() => {
+    const look = async () => {
+      const answer = await dunch('/status');
+      if (answer.ok) setWaiting(answer.waitingOrders);
+    };
+    void look();
+    const timer = setInterval(() => void look(), 5000);
+    return () => clearInterval(timer);
+  }, []);
+  useRing(waiting.count, waiting.late);
+  if (!waiting.count) return null;
+  return (
+    <p role="alert" className="mb-4 rounded-xl bg-primary p-3 text-center text-primary-foreground">
+      {text(waiting.count === 1 ? 'login.order' : 'login.orders', { count: waiting.count })}
+    </p>
+  );
 }
 
 function PinPad(props: { person: Person; onCancel: () => void; onForgot: (() => void) | null }) {
@@ -222,6 +245,7 @@ export default function DunchLogin() {
         <Logo className="mx-auto mb-3" />
         <p className="text-muted-foreground">{t('signInTitle')}</p>
       </div>
+      {status?.connected && <OrdersWait />}
       {people && (
         <Card data-testid="pin-user-picker">
           <CardContent>
