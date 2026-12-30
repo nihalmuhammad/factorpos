@@ -41,15 +41,17 @@ import {
 import type { PosUser } from './accounts';
 import { callDunch, DunchDisconnected, DunchUnreachable, type DunchAnswer } from './client';
 import { canKeepLink, readLink, saveLink, type DunchLink } from './link';
-import {
-  acceptOrder,
-  linkDish,
-  listOrders,
-  rejectOrder,
-  waitingOrders,
-  type Outcome,
-} from './orders';
+import { acceptOrder, linkDish, orderOf, rejectOrder, rowOf, type Outcome } from './orders';
 import { queueAction } from './outbox';
+import {
+  acceptTableOrder,
+  chooseTable,
+  printed,
+  shownOrders,
+  tablesToChoose,
+  toPrint,
+  waitingOrders,
+} from './tables';
 import { currentPlan, disconnectedAt } from './plan';
 import { currentNews, restartSync, syncState, wakeSync } from './sync';
 import { isTestBuild, TEST_STORE } from './test-build';
@@ -362,11 +364,17 @@ signedInRoutes.get('/orders', (req, res) => {
   const time = (value: unknown, standard: number) =>
     new Date(Date.parse(String(value)) || standard).toISOString().slice(0, 19).replace('T', ' ');
   const day = 24 * 3600_000;
-  const orders = listOrders(
+  const orders = shownOrders(
     time(req.query.from, Date.now() - day),
     time(req.query.to, Date.now() + day),
   );
-  res.json({ ok: true, orders, whatsapp: currentNews().whatsapp });
+  res.json({
+    ok: true,
+    orders,
+    whatsapp: currentNews().whatsapp,
+    tables: tablesToChoose(),
+    toPrint: toPrint(),
+  });
 });
 
 const staffName = (req: Request) =>
@@ -376,6 +384,14 @@ const staffName = (req: Request) =>
       .get((req as any).user.userId) as { name: string } | undefined
   )?.name ?? '';
 
+/** A WhatsApp order goes to the cart; one from a table straight to the kitchen. */
+const accept = (reference: string, req: Request): Promise<Outcome> => {
+  const row = rowOf(reference);
+  return row && orderOf(row).kind === 'table'
+    ? acceptTableOrder(reference, staffName(req), (req as any).user.userId)
+    : acceptOrder(reference, staffName(req));
+};
+
 const answerWith = (res: Response, outcome: Outcome) => {
   res.status(outcome.ok ? 200 : 409).json(outcome);
   wakeSync();
@@ -384,7 +400,7 @@ const answerWith = (res: Response, outcome: Outcome) => {
 signedInRoutes.post(
   '/orders/:reference/accept',
   asyncHandler(async (req, res) =>
-    answerWith(res, await acceptOrder(String(req.params.reference), staffName(req))),
+    answerWith(res, await accept(String(req.params.reference), req)),
   ),
 );
 
@@ -404,6 +420,20 @@ signedInRoutes.post('/orders/dishes', (req, res) => {
   if (!right || !linkDish(itemId, { productId, variantId: variantId ?? null })) {
     return void problem(res, 400, 'dish');
   }
+  res.json({ ok: true });
+});
+
+/** Which table of this till the order is for. */
+signedInRoutes.post('/orders/:reference/table', (req, res) => {
+  if (!chooseTable(String(req.params.reference), String(req.body?.tillTableId))) {
+    return void problem(res, 400, 'table');
+  }
+  res.json({ ok: true });
+});
+
+/** Kitchen tickets that the server couldn't print itself; the screen does it. */
+signedInRoutes.post('/orders/:reference/printed', (req, res) => {
+  printed(String(req.params.reference));
   res.json({ ok: true });
 });
 signedInRoutes.use('/orders', dunchErrors);

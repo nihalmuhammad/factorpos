@@ -25,6 +25,10 @@ WhatsApp orders on the screen are in `dunch/pos/ui` too: the card and menu item 
 `(dashboard)/layout.tsx`), the page `/whatsapp-orders`, and Accept into the cart (`pos/page.tsx`,
 `CartPanel.tsx`). Each is loaded only when `NEXT_PUBLIC_FACTORPOS_EDITION` is `dunch`.
 
+Orders from a table's QR code skip the cart: `dunch/pos/server/tables.ts` puts them on the table's
+open order through the till's own order routes and prints them. The one hook is in
+`main/routes/orders.ts`: adding dishes to an order also takes the agreed online prices.
+
 ## Product identity
 
 - Product and executable name: FactorPOS

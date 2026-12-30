@@ -26,6 +26,7 @@ import {
   type Waiting,
 } from './outbox';
 import { keepOrders, reportOrders } from './orders';
+import { placeTableOrders, reportTables } from './tables';
 import { currentPlan, disconnectedAt, savePlan, setDisconnected } from './plan';
 
 const POLL_MS = 10_000;
@@ -195,7 +196,10 @@ async function poll(link: DunchLink): Promise<number> {
       untold: answer.untold ?? [],
     };
     // A stopped plan shows no orders; that doesn't mean they are gone.
-    if (answer.plan.state !== 'stopped') keepOrders(news.orders);
+    if (answer.plan.state !== 'stopped') {
+      keepOrders(news.orders);
+      void placeTableOrders();
+    }
     if (stoppedBefore && answer.plan.state !== 'stopped') wakeSync(); // paid: send what waited
     await refreshStore(link, answer.storeVersion);
   }
@@ -236,7 +240,10 @@ function send(queue: OutboxQueue) {
   return async (link: DunchLink): Promise<number> => {
     const paidOnly = queue !== 'actions';
     if (paidOnly && currentPlan().state === 'stopped') return POLL_MS;
-    if (queue === 'actions') reportOrders();
+    if (queue === 'actions') {
+      reportOrders();
+      reportTables(news.tables);
+    }
     const all = queue !== 'bills' || collectBills();
     const rows = nextWaiting(queue, BATCH[queue], paidOnly ? null : heldAction());
     if (!rows.length) return all ? POLL_MS : 0;

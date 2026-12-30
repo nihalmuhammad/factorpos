@@ -10763,6 +10763,32 @@ export const FACTORPOS_MIGRATIONS: { id: string; up: () => void }[] = [
       `);
     },
   },
+  {
+    // Dunch POS: orders from the QR code on a table (dunch/pos/server/tables.ts).
+    id: '2026-12-30-dunch-tables',
+    up: () => {
+      for (const column of [
+        'till_table_id TEXT',
+        'placed_by TEXT',
+        'item_ids TEXT',
+        'to_print INTEGER NOT NULL DEFAULT 0',
+        'problem TEXT',
+      ]) {
+        db.exec(`ALTER TABLE dunch_orders ADD COLUMN ${column}`);
+      }
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS dunch_tables (
+          table_id TEXT PRIMARY KEY,
+          till_table_id TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS dunch_open_tables (
+          till_table_id TEXT PRIMARY KEY,
+          body TEXT NOT NULL,
+          at TEXT NOT NULL
+        );
+      `);
+    },
+  },
 ];
 
 const heldOrdersAnyOrderDdl = (name: string) => `

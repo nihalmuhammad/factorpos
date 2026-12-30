@@ -49,6 +49,7 @@ const { orderRoutes } = require('../main/routes/orders');
 const { billRoutes } = require('../main/routes/bills');
 const { saveLink } = require('../dunch/pos/server/link');
 const dunchOrders = require('../dunch/pos/server/orders');
+const { waitingOrders } = require('../dunch/pos/server/tables');
 const { collectBills } = require('../dunch/pos/server/bills');
 const { nextWaiting, markSent } = require('../dunch/pos/server/outbox');
 
@@ -284,7 +285,7 @@ async function main() {
   // Another till was first; one is rejected; one nobody saw
   const theirs = { step: 'accepted', acceptedBy: { staff: 'Omar', tillId: 'other', at: '' } };
   keepOrders([arriving('WA-4'), arriving('WA-5'), arriving('WA-6')]);
-  assert.deepEqual(dunchOrders.waitingOrders(), { count: 0, late: false }, 'no time to show yet');
+  assert.deepEqual(waitingOrders(), { count: 0, late: false, toPrint: 0 }, 'no time to show yet');
   answer = () => ({ ok: false, problem: 'taken', order: arriving('WA-4', theirs) });
   assert.deepEqual(await acceptOrder('WA-4', 'Ahmed'), {
     ok: false,

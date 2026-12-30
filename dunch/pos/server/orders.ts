@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
 /**
- * WhatsApp orders on the till: kept from the moment they arrive, accepted at Dunch first, then
+ * WhatsApp orders on the till (orders from a table are in tables.ts): kept from the moment they arrive, accepted at Dunch first, then
  * put in the cart. Place Order links the till's own order to it; from there Dunch hears what
  * happens by looking at that order, so the till's order code knows nothing about Dunch.
  */
@@ -27,7 +27,7 @@ import { queueAction } from './outbox';
  */
 type State = 'new' | 'accepted' | 'placed' | 'closed' | 'taken';
 
-interface Line {
+export interface Line {
   itemId: string;
   name: string;
   nameEn: string;
@@ -46,6 +46,8 @@ export interface DunchOrder {
   lateAt: string;
   showAt: string;
   wantedAt: string | null;
+  needsTap: boolean;
+  table: { id: string | null; name: string; area: string } | null;
   customer: { name: string; phone: string };
   address: string;
   mapUrl: string;
@@ -59,7 +61,7 @@ export interface DunchOrder {
   payment: 'cash' | 'card';
   acceptedBy: { staff: string; tillId: string; at: string } | null;
 }
-interface Row {
+export interface Row {
   reference: string;
   state: State;
   body: string;
@@ -69,16 +71,21 @@ interface Row {
   told: string | null;
   told_step: string | null;
   seen_at: string;
+  till_table_id: string | null;
+  placed_by: string | null;
+  item_ids: string | null;
+  to_print: number;
+  problem: string | null;
 }
 type Dish = { productId: string; variantId: string | null };
 
-const rowOf = (reference: string) =>
+export const rowOf = (reference: string) =>
   getDatabase().prepare('SELECT * FROM dunch_orders WHERE reference = ?').get(reference) as
     | Row
     | undefined;
-const orderOf = (row: Row) => JSON.parse(row.body) as DunchOrder;
+export const orderOf = (row: Row) => JSON.parse(row.body) as DunchOrder;
 
-function update(reference: string, fields: Partial<Record<keyof Row, unknown>>): void {
+export function update(reference: string, fields: Partial<Record<keyof Row, unknown>>): void {
   const names = Object.keys(fields);
   getDatabase()
     .prepare(
@@ -99,7 +106,6 @@ export function keepOrders(orders: DunchOrder[]): void {
   );
   db.transaction(() => {
     for (const order of orders) {
-      if (order.kind !== 'whatsapp') continue;
       const row = rowOf(order.reference);
       if (!row || row.state === 'new' || row.state === 'taken') {
         const mine = order.acceptedBy?.tillId === tillId;
@@ -122,7 +128,8 @@ export function keepOrders(orders: DunchOrder[]): void {
 
 // ── Which dish of this till it is ───────────────────────────────────────────
 
-const plain = (name: string) => name.normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase();
+export const plain = (name: string) =>
+  name.normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase();
 
 /** The dish a line was linked to, or the only one with exactly this name. */
 function dishOf(line: Line): Dish | null {
@@ -178,18 +185,6 @@ const unknownDishes = (order: DunchOrder) =>
 
 // ── The list and the cart ───────────────────────────────────────────────────
 
-/** For the login screen, where nobody sees the orders: only how many wait, and if one is late. */
-export function waitingOrders() {
-  const rows = getDatabase()
-    .prepare("SELECT * FROM dunch_orders WHERE state = 'new'")
-    .all() as Row[];
-  const waiting = rows.map(orderOf).filter((order) => Date.parse(order.showAt) <= Date.now());
-  return {
-    count: waiting.length,
-    late: waiting.some((order) => Date.parse(order.lateAt) <= Date.now()),
-  };
-}
-
 export function listOrders(from: string, to: string) {
   const rows = getDatabase()
     .prepare(
@@ -207,6 +202,8 @@ export function listOrders(from: string, to: string) {
       result: row.result,
       tillOrderId: row.till_order_id,
       unknownDishes: waits || row.state === 'accepted' ? unknownDishes(order) : [],
+      problem: row.problem,
+      chosenTable: row.till_table_id,
     };
   });
 }
@@ -235,7 +232,7 @@ function customerFor(order: DunchOrder) {
   return db.prepare('SELECT * FROM customers WHERE id = ?').get(id) as any;
 }
 
-const cut = (text: string, setting: string, standard: number) =>
+export const cut = (text: string, setting: string, standard: number) =>
   text.slice(0, Number(getSettingValue(setting)) || standard);
 
 /** Same shape as a held order, which the POS page knows how to put in the cart. */
@@ -255,13 +252,20 @@ function cartFor(order: DunchOrder) {
     externalOrderId: order.reference,
     // The customer agreed to the total; a service charge on top would change it.
     waivedChargeIds: charges.map((charge) => charge.id),
-    items: order.lines.map((line) => ({
-      ...dishOf(line)!,
-      quantity: line.quantity,
-      price: line.unitPriceMinor / factor,
-      note: cut(line.note || '', 'max_item_notes_length', 100),
-    })),
+    items: tillLines(order)!,
   };
+}
+
+/** The lines as dishes of this till. Null when it doesn't know one of them. */
+export function tillLines(order: DunchOrder) {
+  const factor = getCurrencyMinorUnitFactor(getTenantCurrency());
+  const lines = order.lines.map((line) => ({
+    ...dishOf(line),
+    quantity: line.quantity,
+    price: line.unitPriceMinor / factor,
+    note: cut(line.note || '', 'max_item_notes_length', 100),
+  }));
+  return lines.every((line) => line.productId) ? (lines as (Dish & (typeof lines)[0])[]) : null;
 }
 
 // ── Accept and reject: asked at Dunch directly, never later ─────────────────
@@ -301,7 +305,8 @@ const others = (reference: string) =>
       .all(reference) as Row[]
   ).map(orderOf);
 
-export async function acceptOrder(reference: string, staff: string): Promise<Outcome> {
+/** Checks that this till can make it, then asks Dunch: the first till wins. */
+export async function acceptAtDunch(reference: string, staff: string): Promise<Outcome> {
   const row = rowOf(reference);
   if (!row) return { ok: false, problem: 'not_found' };
   const order = orderOf(row);
@@ -316,7 +321,12 @@ export async function acceptOrder(reference: string, staff: string): Promise<Out
     const body = JSON.stringify({ ...order, step: 'accepted', acceptedBy });
     update(reference, { state: 'accepted', body, action_id: null });
   }
-  return { ok: true, cart: cartFor(order) };
+  return { ok: true };
+}
+
+export async function acceptOrder(reference: string, staff: string): Promise<Outcome> {
+  const outcome = await acceptAtDunch(reference, staff);
+  return outcome.ok ? { ok: true, cart: cartFor(orderOf(rowOf(reference)!)) } : outcome;
 }
 
 export async function rejectOrder(
@@ -340,11 +350,14 @@ export async function rejectOrder(
  */
 export function placeAtAgreedPrices(req: Request, res: Response, next: NextFunction): void {
   const body = req.body;
-  const reference = body?.external_order_id;
-  if (req.method !== 'POST' || req.path !== '/' || typeof reference !== 'string') return next();
+  // A later order of a table goes on the order that is open there.
+  const onTable = /^\/\d+\/items$/.test(req.path);
+  const reference = onTable ? body?.dunch_reference : body?.external_order_id;
+  const known = onTable || req.path === '/';
+  if (req.method !== 'POST' || !known || typeof reference !== 'string') return next();
   const row = rowOf(reference);
   if (!row || !Array.isArray(body.items)) return next();
-  if (row.state !== 'accepted' && row.state !== 'placed') {
+  if (row.state !== 'accepted' && (onTable || row.state !== 'placed')) {
     res.status(409).json({ error: 'This WhatsApp order is not open any more', code: row.state });
     return;
   }
@@ -377,12 +390,15 @@ export function placeAtAgreedPrices(req: Request, res: Response, next: NextFunct
     const price = prices.includes(shown) ? shown : prices[0];
     delete item.price_override;
     if (menuPrice !== price) {
-      item.price_override = { price: price / factor, reason: 'WhatsApp price' };
+      item.price_override = {
+        price: price / factor,
+        reason: onTable || order.kind === 'table' ? 'Online price' : 'WhatsApp price',
+      };
     }
   }
   if (body.type === 'delivery') body.delivery_charge = order.deliveryMinor / factor;
   res.locals.agreedPrices = onlyAgreed;
-  res.locals.orderPlaced = (orderId: number) => placed(reference, orderId, order);
+  if (!onTable) res.locals.orderPlaced = (orderId: number) => placed(reference, orderId, order);
   next();
 }
 
@@ -402,12 +418,15 @@ function placed(reference: string, orderId: number, agreed: DunchOrder): void {
   });
 }
 
-function takeOff(orderId: number, agreed: DunchOrder): void {
+/** Takes the order's discount off the till order, on top of what is already taken off. */
+export function takeOff(orderId: number, agreed: DunchOrder): void {
   const db = getDatabase();
   const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId) as any;
   const currency = getTenantCurrency(db);
   const totals = calculateOrderTotals(db, orderId);
-  const wanted = agreed.discountMinor / getCurrencyMinorUnitFactor(currency);
+  const wanted =
+    Number(order.discount_amount || 0) +
+    agreed.discountMinor / getCurrencyMinorUnitFactor(currency);
   const discountAmount = Number(
     Math.min(wanted, totals.subtotal).toFixed(getCurrencyFractionDigits(currency)),
   );
@@ -468,7 +487,7 @@ function sumUp(lines: { key: string; quantity: number; minor: number }[]) {
   return Object.fromEntries(Object.entries(dishes).sort(([a], [b]) => (a < b ? -1 : 1)));
 }
 
-const agreedLines = (order: DunchOrder): Paid => ({
+export const agreedLines = (order: DunchOrder): Paid => ({
   dishes: sumUp(
     order.lines.map((line) => ({
       key: keyOf(dishOf(line)),
@@ -481,19 +500,53 @@ const agreedLines = (order: DunchOrder): Paid => ({
   type: order.type,
 });
 
+/**
+ * A table can have several orders on one bill. Each guest only hears about their own dishes,
+ * never about what a waiter added. A dish that staff changed is a new line on the till.
+ */
+function ownItems(row: Row, all: any[]): any[] {
+  if (!row.item_ids) return all;
+  const own = new Set(JSON.parse(row.item_ids) as number[]);
+  const edits = getDatabase()
+    .prepare(
+      `SELECT order_item_id AS old, json_extract(details_json, '$.new_item_id') AS new
+       FROM order_audit_log WHERE order_id = ? AND action = 'item_edited' ORDER BY id`,
+    )
+    .all(row.till_order_id) as { old: unknown; new: number | null }[];
+  for (const edit of edits) if (edit.new && own.has(Number(edit.old))) own.add(edit.new);
+  return all.filter((item) => own.has(item.id));
+}
+
 function reportChange(row: Row, order: any, staff: string): void {
   const db = getDatabase();
   if (db.prepare('SELECT 1 FROM bills WHERE order_id = ?').get(order.id)) return; // too late
   const agreed = orderOf(row);
   const factor = getCurrencyMinorUnitFactor(getTenantCurrency(db));
   const minor = (amount: unknown) => Math.round(Number(amount || 0) * factor);
-  const items = (
-    db.prepare('SELECT * FROM order_items WHERE order_id = ? ORDER BY id').all(order.id) as any[]
-  ).filter((item) => !isTerminalItemStatus(item.status) && item.quantity > 0);
-  if (!items.length) return;
+  const all = db
+    .prepare('SELECT * FROM order_items WHERE order_id = ? ORDER BY id')
+    .all(order.id) as any[];
+  const items = ownItems(
+    row,
+    all.filter((item) => !isTerminalItemStatus(item.status) && item.quantity > 0),
+  );
+  if (!items.length) {
+    if (agreed.kind !== 'table') return;
+    const reason = 'Cancelled by the restaurant';
+    const fields = { reference: row.reference, reason, manager: staff || 'Manager' };
+    queueAction('order.cancel', staff, fields);
+    update(row.reference, { state: 'closed', result: `cancelled: ${reason}` });
+    return;
+  }
   const key = (item: any) => keyOf({ productId: item.product_id, variantId: item.variant_id });
   const type =
-    order.type === 'delivery' ? 'delivery' : order.type === 'takeaway' ? 'pickup' : agreed.type;
+    agreed.kind === 'table'
+      ? agreed.type
+      : order.type === 'delivery'
+        ? 'delivery'
+        : order.type === 'takeaway'
+          ? 'pickup'
+          : agreed.type;
   const paid: Paid = {
     dishes: sumUp(
       items.map((item) => ({
@@ -502,8 +555,9 @@ function reportChange(row: Row, order: any, staff: string): void {
         minor: minor(item.total),
       })),
     ),
-    delivery: type === 'pickup' ? 0 : minor(order.delivery_charge),
-    discount: minor(order.discount_amount),
+    delivery: type !== 'delivery' ? 0 : minor(order.delivery_charge),
+    // What staff take off a table's bill isn't about one guest's order.
+    discount: agreed.kind === 'table' ? agreed.discountMinor : minor(order.discount_amount),
     type,
   };
   const told = JSON.stringify(paid);
@@ -573,6 +627,7 @@ export function reportOrders(): void {
         return;
       }
       reportChange(row, order, staff);
+      if (rowOf(reference)?.state !== 'placed') return;
       let step = row.told_step;
       if (!step && order.release_status !== 'scheduled') tell((step = 'preparing'));
       if (order.type === 'delivery') {
@@ -584,7 +639,8 @@ export function reportOrders(): void {
         tell((step = 'ready'));
       }
       if (step === 'ready' && order.status === 'completed') {
-        tell('delivered');
+        // Dunch closes a table's orders with the table (tables.ts).
+        if (orderOf(row).kind !== 'table') tell('delivered');
         update(reference, { state: 'closed', result: 'delivered' });
       }
     })();
@@ -594,7 +650,7 @@ export function reportOrders(): void {
 /** The WhatsApp order that a till order came from, for its bill. */
 export function referenceOf(tillOrderId: number): string | null {
   const row = getDatabase()
-    .prepare('SELECT reference FROM dunch_orders WHERE till_order_id = ?')
+    .prepare('SELECT reference FROM dunch_orders WHERE till_order_id = ? ORDER BY rowid LIMIT 1')
     .get(tillOrderId) as { reference: string } | undefined;
   return row?.reference ?? null;
 }

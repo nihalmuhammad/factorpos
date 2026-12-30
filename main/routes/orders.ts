@@ -3202,7 +3202,10 @@ router.post(
           customer,
           isOnlineOrder,
           actorUserId: idempotencyUserId,
-          canOverridePrice: hasPermission(idempotencyUserId, ITEM_PRICE_OVERRIDE_PERMISSION),
+          // Dunch POS: a table's later order, at the prices the guest saw.
+          canOverridePrice:
+            res.locals.agreedPrices === true ||
+            hasPermission(idempotencyUserId, ITEM_PRICE_OVERRIDE_PERMISSION),
           deferStockDeduction: deferUnreleased,
         });
 
