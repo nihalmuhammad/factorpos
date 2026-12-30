@@ -11,7 +11,8 @@ upstream merges do not silently remove FactorPOS behavior.
 - Long-lived branch: `main`
 - Source and release repository (public): `https://github.com/nihalmuhammad/factorpos`
 
-The upstream MIT license and copyright notice remain in `LICENSE`.
+The upstream MIT license and copyright notice remain in `LICENSE`. New Dunch POS code goes
+in `dunch/`, under a noncommercial license: see `LICENSING.md`.
 
 ## Product identity
 

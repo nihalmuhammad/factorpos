@@ -532,4 +532,4 @@ If FactorPOS is useful to you, consider starring the repository.
 
 ## License
 
-FactorPOS is open-source software licensed under the [MIT License](LICENSE).
+FactorPOS is open-source software licensed under the [MIT License](LICENSE). The `dunch/` folder is public too, but for noncommercial use only: see [LICENSING.md](LICENSING.md).
