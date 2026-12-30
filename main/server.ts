@@ -204,6 +204,11 @@ export function resolveStaticPage(frontendDir: string, reqPath: string): string 
   return fs.existsSync(candidate) ? candidate : path.join(frontendDir, 'index.html');
 }
 
+/** Dunch POS only: the shop apps' installers don't have this code. */
+function dunchSync(): { startSync(): void; stopSync(): void } | null {
+  return editionFeatures(currentEdition()).dunch ? require('../dunch/pos/server/sync') : null;
+}
+
 export function startServer(): Promise<void> {
   stopPromise = null;
   stopping = false;
@@ -437,6 +442,7 @@ export function startServer(): Promise<void> {
         }
 
         startScheduledOrderSweep();
+        dunchSync()?.startSync();
 
         resolve();
       };
@@ -474,6 +480,7 @@ export function stopServer(): Promise<void> {
 
   stopping = true;
   stopScheduledOrderSweep();
+  dunchSync()?.stopSync();
   const rejectStart = startReject;
   startReject = null;
   rejectStart?.(createShutdownCancellationError('Main server'));

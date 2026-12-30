@@ -116,6 +116,7 @@ export function registerRoutes(app: Express): void {
     const dunch = require('../../dunch/pos/server/routes');
     app.use('/api/auth/dunch', dunch.default);
     app.use('/api/auth', dunch.pinOnlySignIn);
+    app.use('/api/dunch', dunch.signedInRoutes);
     app.use(['/api/staff', '/api/users'], dunch.pinOnlyStaff);
   }
   app.use('/api/auth', authRoutes);

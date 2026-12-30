@@ -20,6 +20,7 @@ export class DunchUnreachable extends Error {
   constructor(
     readonly status: number | null,
     message: string,
+    readonly retryAfterMs: number | null = null,
   ) {
     super(message);
     this.name = 'DunchUnreachable';
@@ -34,10 +35,34 @@ export class DunchDisconnected extends Error {
   }
 }
 
-export async function callDunch(
+/** Dunch can't read what this till sent. Sending the same again won't help. */
+export class DunchRefused extends Error {
+  constructor() {
+    super('Dunch answered 400');
+    this.name = 'DunchRefused';
+  }
+}
+
+interface CallOptions {
+  body?: unknown;
+  key?: string;
+  timeoutMs?: number;
+}
+
+function retryAfterMs(response: Response): number | null {
+  const seconds = Number(response.headers.get('retry-after') ?? NaN);
+  return seconds > 0 ? Math.min(seconds, 3600) * 1000 : null;
+}
+
+export async function callDunch(path: string, options: CallOptions = {}): Promise<DunchAnswer> {
+  return (await callDunchTagged(path, options)).answer!;
+}
+
+/** With `etag` from the last answer: `answer` is null when nothing changed since. */
+export async function callDunchTagged(
   path: string,
-  options: { body?: unknown; key?: string; timeoutMs?: number } = {},
-): Promise<DunchAnswer> {
+  options: CallOptions & { etag?: string | null } = {},
+): Promise<{ answer: DunchAnswer | null; etag: string | null }> {
   let response: Response;
   try {
     response = await fetch(`${baseUrl()}${path}`, {
@@ -45,6 +70,7 @@ export async function callDunch(
       headers: {
         'X-Till-Version': app.getVersion(),
         ...(options.body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        ...(options.etag ? { 'If-None-Match': options.etag } : {}),
         ...(options.key ? { Authorization: `Bearer ${options.key}` } : {}),
       },
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
@@ -55,9 +81,15 @@ export async function callDunch(
     throw new DunchUnreachable(null, 'No answer from Dunch');
   }
   if (response.status === 401 && options.key) throw new DunchDisconnected();
+  if (response.status === 304 && options.etag) return { answer: null, etag: options.etag };
+  if (response.status === 400 && options.key) throw new DunchRefused();
   const answer = (await response.json().catch(() => null)) as DunchAnswer | null;
-  if (!answer || typeof answer.ok !== 'boolean') {
-    throw new DunchUnreachable(response.status, `Dunch answered ${response.status}`);
+  if (!answer || typeof answer.ok !== 'boolean' || response.status >= 500) {
+    throw new DunchUnreachable(
+      response.status,
+      `Dunch answered ${response.status}`,
+      retryAfterMs(response),
+    );
   }
-  return answer;
+  return { answer, etag: response.headers.get('etag') };
 }

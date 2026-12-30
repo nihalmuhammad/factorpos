@@ -10,7 +10,11 @@ import { Router, type NextFunction, type Request, type Response } from 'express'
 import { app } from 'electron';
 import QRCode from 'qrcode';
 import { asyncHandler } from '../../../main/middleware/async-handler';
-import { authRateLimit, withPinVerificationLock } from '../../../main/middleware/security';
+import {
+  authRateLimit,
+  requireRole,
+  withPinVerificationLock,
+} from '../../../main/middleware/security';
 import {
   buildLocalTenant,
   requireLocalSetup,
@@ -35,8 +39,10 @@ import {
 } from './accounts';
 import type { PosUser } from './accounts';
 import { callDunch, DunchDisconnected, DunchUnreachable, type DunchAnswer } from './client';
-import { canKeepLink, readLink, saveLink } from './link';
+import { canKeepLink, readLink, saveLink, type DunchLink } from './link';
 import { queueAction } from './outbox';
+import { currentPlan, disconnectedAt } from './plan';
+import { restartSync, syncState, wakeSync } from './sync';
 import { isTestBuild, TEST_STORE } from './test-build';
 
 const router = Router();
@@ -104,24 +110,42 @@ function finishConnecting(res: Response, answer: DunchAnswer) {
   };
   const wrong = storeProblem(link);
   if (wrong) return problem(res, 409, 'store', { detail: wrong });
+  // Connected again: this till's menu and sales belong to one store.
+  if (userCount() > 0 && knownStoreId() !== null && knownStoreId() !== link.store.id) {
+    connecting = null;
+    void callDunch('/disconnect', { key: link.key, body: {} }).catch(() => {}); // not used
+    return problem(res, 409, 'other_store', { store: link.store.name });
+  }
   saveLink(link);
+  upsertSettings(getDatabase(), { [STORE_ID]: link.store.id });
   connecting = null;
+  restartSync();
   return res.json({ ok: true, connected: true });
 }
 
-/** Only a new till connects here. Connecting one that is in use needs a signed-in owner. */
-function mayConnect(res: Response): boolean {
-  if (userCount() > 0) problem(res, 403, 'in_use');
+const STORE_ID = 'dunch_store_id';
+const knownStoreId = () => readLink()?.store.id ?? (getSettingValue(STORE_ID) || null);
+const isConnected = () => readLink() !== null && disconnectedAt() === null;
+
+/**
+ * A new till connects before anyone signs in. One that is in use connects again from
+ * /api/dunch, where only a signed-in owner gets in.
+ */
+function mayConnect(req: Request, res: Response): boolean {
+  const byOwner = (req as any).user?.role === 'owner';
+  if (userCount() > 0 && !byOwner) problem(res, 403, 'in_use');
   else if (!canKeepLink()) problem(res, 503, 'no_safe_storage');
   else return true;
   return false;
 }
 
-router.post(
+const connectRoutes = Router();
+
+connectRoutes.post(
   '/connect/start',
   authRateLimit(POLL_LIMIT),
-  asyncHandler(async (_req, res) => {
-    if (!mayConnect(res)) return;
+  asyncHandler(async (req, res) => {
+    if (!mayConnect(req, res)) return;
     const answer = await callDunch('/connect', {
       body: { tillName: 'POS', version: app.getVersion() },
     });
@@ -136,12 +160,12 @@ router.post(
   }),
 );
 
-router.post(
+connectRoutes.post(
   '/connect/check',
   authRateLimit(POLL_LIMIT),
-  asyncHandler(async (_req, res) => {
-    if (readLink()) return res.json({ ok: true, connected: true });
-    if (!mayConnect(res)) return;
+  asyncHandler(async (req, res) => {
+    if (isConnected()) return res.json({ ok: true, connected: true });
+    if (!mayConnect(req, res)) return;
     if (!connecting) return problem(res, 409, 'expired');
     finishConnecting(
       res,
@@ -150,11 +174,11 @@ router.post(
   }),
 );
 
-router.post(
+connectRoutes.post(
   '/connect/code',
   authRateLimit({ max: 30 }),
   asyncHandler(async (req, res) => {
-    if (!mayConnect(res)) return;
+    if (!mayConnect(req, res)) return;
     const code = String(req.body?.code ?? '').trim();
     if (!code || code.length > 40) return problem(res, 400, 'code');
     if (!connecting) return problem(res, 409, 'expired');
@@ -164,6 +188,8 @@ router.post(
     );
   }),
 );
+
+router.use(connectRoutes);
 
 /** The first PINs, right after connecting. Signs that person in. */
 router.post('/first-pin', authRateLimit(), (req, res) => {
@@ -285,19 +311,45 @@ router.post(
       if (masterPin === pin) return problem(res, 400, 'same_pins');
       const user = setOwnerPin(owner, pin, 'Master PIN', req.ip || '127.0.0.1');
       clearMasterTries();
-      if (readLink()) queueAction('owner.pin_reset', ''); // the owner sees it in the dashboard
+      if (readLink()) {
+        queueAction('owner.pin_reset', ''); // the owner sees it in the dashboard
+        wakeSync();
+      }
       return res.json(session(user));
     });
   }),
 );
 
-router.use((error: unknown, _req: Request, res: Response, next: NextFunction) => {
+function dunchErrors(error: unknown, _req: Request, res: Response, next: NextFunction) {
   if (error instanceof DunchUnreachable) {
     return problem(res, 503, error.status === 429 ? 'busy' : 'offline');
   }
   if (error instanceof DunchDisconnected) return problem(res, 409, 'disconnected');
   next(error);
+}
+router.use(dunchErrors);
+
+// ── For people who are signed in: /api/dunch ───────────────────────────────
+
+export const signedInRoutes = Router();
+
+signedInRoutes.get('/state', (_req, res) => {
+  const link = readLink();
+  res.json({
+    ok: true,
+    ...syncState(),
+    connected: isConnected(),
+    plan: currentPlan(),
+    till: link && { name: link.till.name },
+    store: link && { name: link.store.name },
+  });
 });
+
+signedInRoutes.use(requireRole('owner'), (req, res, next) => {
+  if (requireLocalSetup(req, res)) next();
+});
+signedInRoutes.use(connectRoutes);
+signedInRoutes.use(dunchErrors);
 
 /**
  * FactorPOS's own ways in that Dunch POS doesn't have: passwords, email recovery and a setup

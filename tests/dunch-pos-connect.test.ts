@@ -250,6 +250,34 @@ async function main() {
   assert.equal((await signIn(added.staff.id, '3333')).status, 200);
   assert.equal((await staff('PUT', `/${owner.user.id}`, { pin: '3333' }, byManager)).status, 403);
 
+  // The owner disconnected this till in the dashboard and connects it again
+  const { setDisconnected } = require('../dunch/pos/server/plan');
+  const again = async (url: string, token?: string) => {
+    const response = await fetch(base.replace('/auth', '/dunch') + url, {
+      method: url === '/state' ? 'GET' : 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+      body: url === '/state' ? undefined : '{}',
+    });
+    return { status: response.status, ...(await response.json()) };
+  };
+  const ownerToken = (await signIn(owner.user.id, '1357')).access_token;
+  setDisconnected(true);
+  assert.equal((await again('/state', byManager)).connected, false);
+  assert.equal((await again('/connect/start', 'none')).status, 401);
+  assert.equal((await again('/connect/start', byManager)).status, 403, 'only the owner');
+  assert.equal((await call('/dunch/connect/start', {})).problem, 'in_use', 'not before signing in');
+  assert.equal((await again('/connect/start', ownerToken)).code, 'K7M4-Q2XP');
+  dunch.connected = true;
+  STORE.id = 'store-2';
+  const other = await again('/connect/check', ownerToken);
+  assert.equal(other.problem, 'other_store', 'this till belongs to one store');
+  await new Promise((done) => setTimeout(done, 200));
+  assert.equal(asked.at(-1)?.path, '/disconnect', 'and the new key is given back');
+  STORE.id = 'store-1';
+  await again('/connect/start', ownerToken);
+  assert.equal((await again('/connect/check', ownerToken)).connected, true);
+  assert.equal((await again('/state', byManager)).connected, true);
+
   // The shop apps have none of this
   setEditionForTests('zatca');
   const shop = express();
