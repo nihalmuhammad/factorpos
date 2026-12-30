@@ -2,21 +2,26 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
 /** The left menu: "WhatsApp orders" with a number, and the green card of the next order. */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { MessageCircle } from 'lucide-react';
+import toast from 'react-hot-toast';
 import { SidebarMenuButton, SidebarMenuItem, useSidebar } from '@/components/ui/sidebar';
 import { useMoney } from './money';
 import {
   dishCount,
   isLate,
   isWaiting,
+  needsChoice,
+  notInKitchen,
   phoneOf,
   useNow,
   useOrders,
+  useTableName,
   type WhatsAppOrder,
 } from './orders';
+import { PrintTickets } from './PrintTickets';
 import { useRing } from './sound';
 import { problemText, useText } from './text';
 
@@ -71,17 +76,41 @@ export function WhatsAppWatch() {
   }, [load]);
 
   const waiting = orders.filter((order) => isWaiting(order, now));
+  useMoreOrders(orders);
   useRing(
     waiting.length,
     waiting.some((order) => isLate(order, now)),
   );
 
-  if (!isMobile && state !== 'collapsed') return null;
   return (
-    <div className="fixed bottom-4 start-16 z-40 w-64 drop-shadow-xl max-md:start-4">
-      <WhatsAppCard />
-    </div>
+    <>
+      <PrintTickets />
+      {(isMobile || state === 'collapsed') && (
+        <div className="fixed bottom-4 start-16 z-40 w-64 drop-shadow-xl max-md:start-4">
+          <WhatsAppCard />
+        </div>
+      )}
+    </>
   );
+}
+
+/** A later order of a table goes to the kitchen without a tap: staff still hear of it. */
+function useMoreOrders(orders: WhatsAppOrder[]) {
+  const text = useText();
+  const tableName = useTableName();
+  const known = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    const through = orders.filter(
+      (order) => order.state === 'placed' && order.acceptedBy?.staff === 'Automatic',
+    );
+    for (const order of through) {
+      const fresh = Date.now() - Date.parse(order.sentAt) < 10 * 60_000;
+      if (known.current && fresh && !known.current.has(order.reference)) {
+        toast.success(text('orders.more', { table: tableName(order) }));
+      }
+    }
+    if (orders.length) known.current = new Set(through.map((order) => order.reference));
+  }, [orders, text, tableName]);
 }
 
 export function WhatsAppCard() {
@@ -100,18 +129,21 @@ export function WhatsAppCard() {
       </p>
     );
   }
+  const title = text(next.kind === 'table' ? 'card.tableTitle' : 'card.title');
   return (
     <section
       data-testid="whatsapp-card"
-      aria-label={text('card.title')}
+      aria-label={title}
       className="rounded-xl bg-primary p-3 text-primary-foreground"
     >
-      <h2 className="text-sm font-semibold">{text('card.title')}</h2>
+      <h2 className="text-sm font-semibold">
+        {notInKitchen(next) ? text('card.notInKitchen') : title}
+      </h2>
       <Summary order={next} />
       <AcceptRow
         order={next}
         onView={() => router.push(PAGE)}
-        onAccepted={() => router.push('/pos')}
+        onAccepted={() => next.kind !== 'table' && router.push('/pos')}
       />
       {waiting.length > 1 && (
         <p className="mt-2 text-center text-xs opacity-80">
@@ -125,15 +157,19 @@ export function WhatsAppCard() {
 function Summary({ order }: { order: WhatsAppOrder }) {
   const text = useText();
   const money = useMoney();
+  const tableName = useTableName();
+  const onTable = order.kind === 'table';
   return (
     <div className="mt-1 text-sm">
       <p className="flex justify-between gap-2">
-        <span className="truncate">{order.customer.name}</span>
+        <span className="truncate">{onTable ? tableName(order, false) : order.customer.name}</span>
         <span className="shrink-0 font-semibold">{money(order.totalMinor)}</span>
       </p>
-      <p className="text-xs opacity-80">
-        <span dir="ltr">{phoneOf(order)}</span>
-      </p>
+      {!onTable && (
+        <p className="text-xs opacity-80">
+          <span dir="ltr">{phoneOf(order)}</span>
+        </p>
+      )}
       <p className="text-xs opacity-80">
         {text(`type.${order.type}`)} ·{' '}
         {dishCount(order) === 1
@@ -150,7 +186,8 @@ function AcceptRow(props: { order: WhatsAppOrder; onView: () => void; onAccepted
   const accept = useOrders((s) => s.accept);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<{ of: string; why: string } | null>(null);
-  const unknown = order.unknownDishes.length > 0;
+  const unknown = needsChoice(order);
+  const tableName = useTableName();
   return (
     <>
       <div className="mt-2 grid grid-cols-2 gap-2">
@@ -169,14 +206,20 @@ function AcceptRow(props: { order: WhatsAppOrder; onView: () => void; onAccepted
             const answer = await accept(order.reference);
             setBusy(false);
             setFailed(answer.ok ? null : { of: order.reference, why: problemText(text, answer) });
-            if (answer.ok) onAccepted();
+            if (!answer.ok) return;
+            if (answer.placed) toast.success(text('orders.sent', { table: tableName(order) }));
+            onAccepted();
           }}
           className="h-9 rounded-lg bg-[#dcf26b] text-sm font-semibold text-[#0f3d2e] disabled:opacity-50"
         >
-          {text('orders.accept')}
+          {text(notInKitchen(order) ? 'card.again' : 'orders.accept')}
         </button>
       </div>
-      {unknown && <p className="mt-2 text-xs">{text('card.unknown')}</p>}
+      {unknown && (
+        <p className="mt-2 text-xs">
+          {text(order.unknownDishes.length ? 'card.unknown' : 'card.unknownTable')}
+        </p>
+      )}
       {failed?.of === order.reference && (
         <p role="alert" className="mt-2 text-xs font-medium">
           {failed.why}

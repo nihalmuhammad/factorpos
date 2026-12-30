@@ -31,6 +31,11 @@ const nextConfig: NextConfig = {
       ...(config.resolve.modules ?? ['node_modules']),
       path.resolve(process.cwd(), 'node_modules'),
     ];
+    // One copy for dunch/ and the app: a message from a second copy never shows.
+    config.resolve.alias['react-hot-toast$'] = path.resolve(
+      process.cwd(),
+      'node_modules/react-hot-toast/dist/index.mjs',
+    );
     return config;
   },
 

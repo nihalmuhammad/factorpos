@@ -40,7 +40,7 @@ function useRoleName() {
 /** Orders keep coming while the POS is locked. */
 function OrdersWait() {
   const text = useText();
-  const [waiting, setWaiting] = useState({ count: 0, late: false });
+  const [waiting, setWaiting] = useState({ count: 0, late: false, toPrint: 0 });
   useEffect(() => {
     const look = async () => {
       const answer = await dunch('/status');
@@ -50,12 +50,23 @@ function OrdersWait() {
     const timer = setInterval(() => void look(), 5000);
     return () => clearInterval(timer);
   }, []);
-  useRing(waiting.count, waiting.late);
-  if (!waiting.count) return null;
+  useRing(waiting.count + waiting.toPrint, waiting.late);
   return (
-    <p role="alert" className="mb-4 rounded-xl bg-primary p-3 text-center text-primary-foreground">
-      {text(waiting.count === 1 ? 'login.order' : 'login.orders', { count: waiting.count })}
-    </p>
+    <>
+      {waiting.count > 0 && (
+        <p
+          role="alert"
+          className="mb-4 rounded-xl bg-primary p-3 text-center text-primary-foreground"
+        >
+          {text(waiting.count === 1 ? 'login.order' : 'login.orders', { count: waiting.count })}
+        </p>
+      )}
+      {waiting.toPrint > 0 && (
+        <p role="alert" className="mb-4 rounded-xl bg-amber-100 p-3 text-center text-amber-950">
+          {text('login.tickets')}
+        </p>
+      )}
+    </>
   );
 }
 

@@ -176,6 +176,8 @@ async function place(row: Row): Promise<Outcome> {
   }
   const added: any[] = answer.data.added_items ?? answer.data.order.items;
   const orderId = answer.data.order.id;
+  const prints = printsTickets();
+  if (prints) printing.add(reference);
   getDatabase().transaction(() => {
     // For a new order, the till's own route already took it off.
     if (open && order.discountMinor > 0) takeOff(orderId, order);
@@ -185,10 +187,10 @@ async function place(row: Row): Promise<Outcome> {
       told: JSON.stringify(agreedLines(order)),
       item_ids: JSON.stringify(added.map((item) => item.id)),
       problem: null,
-      to_print: isKotPrintingEnabled() ? 1 : 0,
+      to_print: prints ? 1 : 0,
     });
   })();
-  await print(rowOf(reference)!, user);
+  if (prints) await print(rowOf(reference)!, user).finally(() => printing.delete(reference));
   return { ok: true };
 }
 
@@ -197,7 +199,6 @@ async function place(row: Row): Promise<Outcome> {
  * finds the order under "to print".
  */
 async function print(row: Row, user: User): Promise<void> {
-  if (!row.to_print) return;
   const ticket = ticketOf(row);
   const answer = await askTill(user, '/printers/print-kot', {
     orderId: row.till_order_id,
@@ -225,7 +226,9 @@ export function toPrint() {
   const rows = getDatabase()
     .prepare("SELECT * FROM dunch_orders WHERE state = 'placed' AND to_print = 1 ORDER BY rowid")
     .all() as Row[];
-  return rows.map((row) => ({ reference: row.reference, order: ticketOf(row) }));
+  return rows
+    .filter((row) => !printing.has(row.reference))
+    .map((row) => ({ reference: row.reference, order: ticketOf(row) }));
 }
 export const printed = (reference: string) => update(reference, { to_print: 0 });
 export const tablesToChoose = () => tillTables();
@@ -259,12 +262,25 @@ export function acceptTableOrder(
   });
 }
 
+/** At once, as nobody stands at the till; not in a shop without a kitchen printer. */
+const printsTickets = () =>
+  isKotPrintingEnabled() &&
+  (getSettingValue('auto_print_kot') === 'true' ||
+    getDatabase().prepare('SELECT 1 FROM printers LIMIT 1').get() !== undefined);
+
+/** Given to the printer now, so the screen must not print it too. */
+const printing = new Set<string>();
+
 /** A later order of an open table: nobody has to tap. */
 const goesByItself = (order: DunchOrder, chosen: string | null) =>
   order.kind === 'table' &&
   !order.needsTap &&
   tillLines(order) !== null &&
   tillTableOf(order.table!, chosen) !== null;
+
+/** It should be through within half a minute. If not, staff have to see it. */
+const needsNobody = (order: DunchOrder, chosen: string | null) =>
+  goesByItself(order, chosen) && Date.now() - Date.parse(order.showAt) < 30_000;
 
 let working = false;
 
@@ -296,16 +312,20 @@ export const shownOrders = (from: string, to: string) =>
   listOrders(from, to).map((order) => ({
     ...order,
     tillTableId: order.table && tillTableOf(order.table, order.chosenTable),
-    byItself: goesByItself(order, order.chosenTable),
+    byItself: needsNobody(order, order.chosenTable),
   }));
 
 /** For the login screen, where nobody sees the orders: how many wait, and if one is late. */
 export function waitingOrders() {
   const rows = getDatabase()
-    .prepare("SELECT * FROM dunch_orders WHERE state = 'new'")
+    .prepare(
+      `SELECT * FROM dunch_orders
+       WHERE state = 'new' OR (state = 'accepted' AND problem IS NOT NULL)`,
+    )
     .all() as Row[];
   const waiting = rows
-    .filter((row) => !goesByItself(orderOf(row), row.till_table_id))
+    // Accepted and stuck: the kitchen doesn't know yet.
+    .filter((row) => row.state === 'accepted' || !needsNobody(orderOf(row), row.till_table_id))
     .map(orderOf)
     .filter((order) => Date.parse(order.showAt) <= Date.now());
   return {

@@ -1,9 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Factor Spaces LLC
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
-/** The page "WhatsApp orders": what waits, what is being made and what is finished. */
+/** The page "WhatsApp orders", with those from the tables too: what waits, what is being made and what is finished. */
 import { useEffect, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
+import toast from 'react-hot-toast';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -23,11 +24,14 @@ import { useMoney } from './money';
 import {
   isLate,
   isWaiting,
+  needsChoice,
+  notInKitchen,
   phoneOf,
   shortNumber,
   useDishName,
   useNow,
   useOrders,
+  useTableName,
   type WhatsAppOrder,
 } from './orders';
 import { Problem } from './parts';
@@ -50,13 +54,18 @@ const typedDay = (date: Date) =>
 
 function statusOf(text: Text, order: WhatsAppOrder): string {
   if (order.state === 'taken') return text('state.taken');
+  if (notInKitchen(order)) {
+    const reason = order.problem === 'unknown_table' ? text('table.title') : order.problem!;
+    return text('state.notInKitchen', { reason });
+  }
   if (order.state === 'accepted') return text('state.accepted');
   if (order.state === 'placed') {
-    const key = `state.${order.step}` as TextKey;
-    return text(order.step === 'accepted' ? 'state.preparing' : key);
+    const started = order.step === 'accepted' || order.step === 'new';
+    return text(started ? 'state.preparing' : (`state.${order.step}` as TextKey));
   }
   const [what, ...reason] = (order.result ?? 'missed').split(': ');
   if (what === 'delivered') {
+    if (order.kind === 'table') return text('state.served');
     return text(order.type === 'pickup' ? 'state.picked_up' : 'state.delivered');
   }
   return text(`state.${what}` as TextKey, { reason: reason.join(': ') });
@@ -70,8 +79,15 @@ export default function WhatsAppOrders() {
   const [rejecting, setRejecting] = useState<string | null>(null);
 
   const waiting = orders.filter((order) => isWaiting(order, now));
-  const later = orders.filter((order) => order.state === 'new' && !isWaiting(order, now));
-  const going = orders.filter((order) => order.state === 'accepted' || order.state === 'placed');
+  const later = orders.filter(
+    (order) => order.state === 'new' && !isWaiting(order, now) && !order.byItself,
+  );
+  const going = orders.filter(
+    (order) =>
+      (order.state === 'accepted' && !notInKitchen(order)) ||
+      order.state === 'placed' ||
+      (order.state === 'new' && order.byItself),
+  );
   const finished = orders.filter((order) => order.state === 'closed' || order.state === 'taken');
   const byReference = (reference: string | null) =>
     orders.find((order) => order.reference === reference);
@@ -173,12 +189,15 @@ function useAccept(order: WhatsAppOrder) {
   const accept = useOrders((s) => s.accept);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Answer | null>(null);
+  const text = useText();
+  const tableName = useTableName();
   const run = async () => {
     setBusy(true);
     const answer = await accept(order.reference);
     setBusy(false);
     setProblem(answer.ok ? null : answer);
-    if (answer.ok) router.push('/pos');
+    if (answer.placed) toast.success(text('orders.sent', { table: tableName(order) }));
+    else if (answer.ok) router.push('/pos');
   };
   return { run, busy, problem };
 }
@@ -195,11 +214,13 @@ function Row(props: {
   const { formatDateTime } = useFormatDate();
   const accept = useAccept(order);
   const nameOf = useDishName();
+  const tableName = useTableName();
+  const onTable = order.kind === 'table';
   const waits = order.state === 'new';
   const minutes = Math.floor((now - Date.parse(order.showAt)) / 60_000);
   const late = waits && isLate(order, now);
   const time = minutes < 1 ? text('orders.now') : text('orders.minutes', { count: minutes });
-  const unknown = order.unknownDishes.length > 0;
+  const unknown = needsChoice(order);
 
   let buttons: ReactNode = (
     <Button variant="outline" onClick={onOpen}>
@@ -215,7 +236,15 @@ function Row(props: {
           </Button>
         )}
         <Button disabled={accept.busy} onClick={unknown ? onOpen : () => void accept.run()}>
-          {text(unknown ? 'orders.open' : waits ? 'orders.accept' : 'orders.toTill')}
+          {text(
+            unknown
+              ? 'orders.open'
+              : waits
+                ? 'orders.accept'
+                : onTable
+                  ? 'card.again'
+                  : 'orders.toTill',
+          )}
         </Button>
       </>
     );
@@ -230,10 +259,14 @@ function Row(props: {
           <span dir="ltr">{shortNumber(order)}</span>
         </button>
         <div className="w-40">
-          <p className="truncate font-semibold">{order.customer.name}</p>
-          <p className="text-xs text-muted-foreground">
-            <span dir="ltr">{phoneOf(order)}</span>
+          <p className="truncate font-semibold">
+            {onTable ? tableName(order) : order.customer.name}
           </p>
+          {!onTable && (
+            <p className="text-xs text-muted-foreground">
+              <span dir="ltr">{phoneOf(order)}</span>
+            </p>
+          )}
           <p className="text-xs text-muted-foreground">{text(`type.${order.type}`)}</p>
         </div>
         <p className="min-w-40 flex-1 text-muted-foreground">
@@ -271,6 +304,8 @@ function Row(props: {
 function Reject({ order, onClose }: { order: WhatsAppOrder; onClose: () => void }) {
   const text = useText();
   const reject = useOrders((s) => s.reject);
+  const onTable = order.kind === 'table';
+  const reasons = REASONS.filter((reason) => !onTable || reason !== 'reason.far');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Answer | null>(null);
   const send = async (reason: string) => {
@@ -285,10 +320,12 @@ function Reject({ order, onClose }: { order: WhatsAppOrder; onClose: () => void 
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{text('reject.title')}</DialogTitle>
-          <DialogDescription>{text('reject.hint')}</DialogDescription>
+          <DialogDescription>
+            {text(onTable ? 'reject.tableHint' : 'reject.hint')}
+          </DialogDescription>
         </DialogHeader>
         <div className="grid grid-cols-2 gap-2">
-          {REASONS.map((reason) => (
+          {reasons.map((reason) => (
             <Button
               key={reason}
               variant="outline"
@@ -315,6 +352,8 @@ function Details({ order, onClose }: { order: WhatsAppOrder; onClose: () => void
   const text = useText();
   const money = useMoney();
   const nameOf = useDishName();
+  const tableName = useTableName();
+  const onTable = order.kind === 'table';
   const amount = (label: string, minor: number, sign = '') => (
     <div className="flex justify-between gap-4">
       <span>{label}</span>
@@ -329,11 +368,17 @@ function Details({ order, onClose }: { order: WhatsAppOrder; onClose: () => void
       <DialogContent className="max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
-            <span dir="ltr">{shortNumber(order)}</span> · {order.customer.name}
+            <span dir="ltr">{shortNumber(order)}</span> ·{' '}
+            {onTable ? tableName(order) : order.customer.name}
           </DialogTitle>
           <DialogDescription>
-            {text(`type.${order.type}`)} · {text(`pay.${order.payment}`)} ·{' '}
-            <span dir="ltr">{phoneOf(order)}</span>
+            {text(`type.${order.type}`)}
+            {!onTable && (
+              <>
+                {' '}
+                · {text(`pay.${order.payment}`)} · <span dir="ltr">{phoneOf(order)}</span>
+              </>
+            )}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3 text-sm">
@@ -352,6 +397,7 @@ function Details({ order, onClose }: { order: WhatsAppOrder; onClose: () => void
             {order.discountMinor > 0 && amount(text('orders.discount'), order.discountMinor, '−')}
             <div className="font-bold">{amount(text('orders.total'), order.totalMinor)}</div>
           </div>
+          {onTable && !order.tillTableId && <ChooseTable order={order} />}
           {order.unknownDishes.length > 0 && <ChooseDishes dishes={order.unknownDishes} />}
           {order.state !== 'new' && (
             <p className="text-muted-foreground">{statusOf(text, order)}</p>
@@ -359,6 +405,42 @@ function Details({ order, onClose }: { order: WhatsAppOrder; onClose: () => void
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** A table's code, or a name the guest typed, that this POS has no table for. */
+function ChooseTable({ order }: { order: WhatsAppOrder }) {
+  const text = useText();
+  const { tables, chooseTable } = useOrders();
+  const [problem, setProblem] = useState<Answer | null>(null);
+  const name = order.table?.name ?? '';
+  return (
+    <div className="space-y-3 rounded-xl border border-primary p-3">
+      <label className="block space-y-1">
+        <span className="font-semibold">{text('table.title')}</span>
+        <span className="block text-xs text-muted-foreground">
+          {order.table?.id ? text('table.once') : text('table.typed', { name })}
+        </span>
+        <select
+          defaultValue=""
+          onChange={async (event) => {
+            const answer = await chooseTable(order.reference, event.target.value);
+            setProblem(answer.ok ? null : answer);
+          }}
+          className="h-11 w-full rounded-lg border border-input bg-background px-3"
+        >
+          <option value="" disabled>
+            {text('table.choose')}
+          </option>
+          {tables.map((table) => (
+            <option key={table.id} value={table.id}>
+              {table.area ? `${table.name} · ${table.area}` : table.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      {problem && <Problem>{problemText(text, problem)}</Problem>}
+    </div>
   );
 }
 

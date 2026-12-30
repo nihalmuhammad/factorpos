@@ -164,6 +164,8 @@ async function main() {
     features: { tableOrders: true },
   });
 
+  // As in a shop with a kitchen printer
+  set.run('auto_print_kot', 'true');
   const tickets: any[] = [];
   let printer = 200;
   const app = createApp({});
@@ -225,6 +227,7 @@ async function main() {
   const second = arriving('TB-2', {
     needsTap: false,
     note: 'Spicy',
+    showAt: new Date().toISOString(),
     lines: [line('i-grill', 'Mixed Grill', 1, 4000)],
     discountMinor: 500,
     couponCode: 'FIVE',

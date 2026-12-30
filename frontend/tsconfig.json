@@ -29,7 +29,7 @@
       "next/*": ["./node_modules/next/*"],
       "use-intl": ["./node_modules/use-intl"],
       "lucide-react": ["./node_modules/lucide-react"],
-      "react-hot-toast": ["./node_modules/react-hot-toast"],
+      "react-hot-toast": ["./node_modules/react-hot-toast/dist/index.d.ts"],
       "zustand": ["./node_modules/zustand/esm/index.d.mts"]
     }
   },
