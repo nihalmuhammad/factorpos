@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { lazy, Suspense, useState, useEffect, useCallback, useRef } from 'react';
 import axios from 'axios';
 import api from '@/lib/api';
 import { validatePassword } from '@shared/password-policy';
@@ -93,7 +93,13 @@ function hasSuspectEmailDomain(email: string): boolean {
   return SUSPECT_EMAIL_TLDS.has(tld);
 }
 
-export default function SetupPage() {
+// Written out in full so that the shop builds leave Dunch POS's screens out.
+const DunchSetup =
+  process.env.NEXT_PUBLIC_FACTORPOS_EDITION === 'dunch'
+    ? lazy(() => import('@dunch/pos/ui/DunchSetup'))
+    : null;
+
+function SetupPage() {
   const { logout } = useAuthStore();
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
@@ -1246,3 +1252,9 @@ export default function SetupPage() {
     </div>
   );
 }
+
+function DunchSetupPage() {
+  return <Suspense>{DunchSetup && <DunchSetup />}</Suspense>;
+}
+
+export default DunchSetup ? DunchSetupPage : SetupPage;

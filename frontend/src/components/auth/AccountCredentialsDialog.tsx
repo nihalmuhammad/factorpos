@@ -8,6 +8,7 @@ import toast from 'react-hot-toast';
 import defaultApi from '@/lib/api';
 import { useAuthStore } from '@/store/auth';
 import { validatePassword } from '@shared/password-policy';
+import { DUNCH_BUILD } from '@/lib/product';
 import {
   Dialog,
   DialogContent,
@@ -38,6 +39,7 @@ export interface AccountCredentialsDialogProps {
   getSessionToken?: () => string | null;
 }
 
+const FIRST_TAB = DUNCH_BUILD ? 'pin' : 'password'; // Dunch POS has no passwords
 const PIN_PATTERN = /^\d{4,6}$/;
 
 interface SubmissionSession {
@@ -91,7 +93,7 @@ export function AccountCredentialsDialog({
   const passwordChangePath = endpoints?.passwordChange ?? '/auth/password/change';
   const pinChangePath = endpoints?.pinChange ?? '/auth/pin/change';
 
-  const [activeTab, setActiveTab] = useState<'password' | 'pin'>('password');
+  const [activeTab, setActiveTab] = useState<'password' | 'pin'>(FIRST_TAB);
   const [fetchedHasPin, setFetchedHasPin] = useState<boolean | null>(null);
   const [statusReady, setStatusReady] = useState(false);
   const hasPin = fetchedHasPin ?? Boolean(initialHasPin);
@@ -141,7 +143,7 @@ export function AccountCredentialsDialog({
     }
     if (!nextOpen) {
       resetForms();
-      setActiveTab('password');
+      setActiveTab(FIRST_TAB);
       setStatusReady(false);
       setFetchedHasPin(null);
     }
@@ -396,9 +398,11 @@ export function AccountCredentialsDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <KeyRound className="size-5 text-brand shrink-0" />
-            <span>{tAuth('changePasswordAndPin')}</span>
+            <span>{tAuth(DUNCH_BUILD ? 'changePinTab' : 'changePasswordAndPin')}</span>
           </DialogTitle>
-          <DialogDescription>{tAuth('accountCredentialsSubtitle')}</DialogDescription>
+          <DialogDescription className={DUNCH_BUILD ? 'sr-only' : undefined}>
+            {tAuth(DUNCH_BUILD ? 'pinRequirementsHint' : 'accountCredentialsSubtitle')}
+          </DialogDescription>
         </DialogHeader>
 
         <Tabs
@@ -410,14 +414,16 @@ export function AccountCredentialsDialog({
           }}
           className="w-full"
         >
-          <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="password" data-testid="credentials-tab-password">
-              {tAuth('changePasswordTab')}
-            </TabsTrigger>
-            <TabsTrigger value="pin" data-testid="credentials-tab-pin">
-              {tAuth('changePinTab')}
-            </TabsTrigger>
-          </TabsList>
+          {!DUNCH_BUILD && (
+            <TabsList className="grid w-full grid-cols-2">
+              <TabsTrigger value="password" data-testid="credentials-tab-password">
+                {tAuth('changePasswordTab')}
+              </TabsTrigger>
+              <TabsTrigger value="pin" data-testid="credentials-tab-pin">
+                {tAuth('changePinTab')}
+              </TabsTrigger>
+            </TabsList>
+          )}
 
           <TabsContent value="password" className="mt-4">
             <form onSubmit={handlePasswordSubmit} className="space-y-4">

@@ -2,6 +2,9 @@
 @import "tw-animate-css";
 @import "./shadcn-tailwind.css";
 
+/* Dunch POS screens (dunch/pos/ui) */
+@source "../../../dunch/pos/ui";
+
 @custom-variant dark (&:is(.dark *));
 
 :root {

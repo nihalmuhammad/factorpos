@@ -10704,6 +10704,25 @@ export const FACTORPOS_MIGRATIONS: { id: string; up: () => void }[] = [
     id: '2026-12-08-held-orders-any-order',
     up: () => migrateHeldOrdersAnyOrder(db),
   },
+  {
+    // What a till connected to Dunch still has to send (dunch/pos/server/outbox.ts).
+    // Stays empty in the shop apps.
+    id: '2026-12-30-dunch-outbox',
+    up: () => {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS dunch_outbox (
+          seq INTEGER PRIMARY KEY AUTOINCREMENT,
+          id TEXT NOT NULL UNIQUE,
+          queue TEXT NOT NULL,
+          body TEXT NOT NULL,
+          created_at TEXT NOT NULL,
+          sent_at TEXT,
+          problem TEXT
+        );
+        CREATE INDEX IF NOT EXISTS idx_dunch_outbox_waiting ON dunch_outbox(queue, seq) WHERE sent_at IS NULL;
+      `);
+    },
+  },
 ];
 
 const heldOrdersAnyOrderDdl = (name: string) => `

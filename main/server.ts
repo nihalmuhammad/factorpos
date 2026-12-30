@@ -47,7 +47,6 @@ let stopPromise: Promise<void> | null = null;
 let startReject: ((error: Error) => void) | null = null;
 let stopping = false;
 
-/** JWT verification middleware protecting API routes from unauthenticated LAN access. Exported so tests can assert its path exemptions. */
 /** Dunch POS: error messages the screens show say "Dunch POS" (see shared/edition.ts). */
 function brandErrorsMiddleware(_req: Request, res: Response, next: NextFunction): void {
   const send = res.json.bind(res);
@@ -60,6 +59,7 @@ function brandErrorsMiddleware(_req: Request, res: Response, next: NextFunction)
   next();
 }
 
+/** JWT verification middleware protecting API routes from unauthenticated LAN access. Exported so tests can assert its path exemptions. */
 export function requireAuth(req: Request, res: Response, next: NextFunction): void {
   // Express matches routes case-insensitively by default, so /API/pos-info
   // reaches the same handler as /api/pos-info. Every path decision below must

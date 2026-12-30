@@ -131,7 +131,7 @@ export { getJWTSecret, clearJWTSecretCache } from '../security/jwt-secret';
 export { seedSetupProfile, ENGLISH_IDENTICAL_SEED_LANGUAGES } from '../setup/seed-data';
 
 /** Build synthetic tenant object from local settings for frontend routing. */
-function buildLocalTenant(db: ReturnType<typeof getDatabase>, userId: string, userRole: string) {
+export function buildLocalTenant(db: ReturnType<typeof getDatabase>, userId: string, userRole: string) {
   const rows = db.prepare('SELECT key, value FROM settings').all() as {
     key: string;
     value: string;
@@ -234,7 +234,7 @@ export function isValidEmail(email: string): boolean {
   return email.length <= MAX_EMAIL_LENGTH && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
 
-function upsertSettings(
+export function upsertSettings(
   db: ReturnType<typeof getDatabase>,
   entries: Record<string, unknown>,
 ): void {
@@ -253,7 +253,7 @@ function isLocalSetupRequest(req: Request): boolean {
   return LOCAL_SETUP_HOSTS.has(remoteAddress) || remoteAddress.startsWith('127.');
 }
 
-function requireLocalSetup(req: Request, res: Response): boolean {
+export function requireLocalSetup(req: Request, res: Response): boolean {
   if (isLocalSetupRequest(req)) return true;
   res.status(403).json({ error: 'Initial setup must be completed on the POS computer.' });
   return false;

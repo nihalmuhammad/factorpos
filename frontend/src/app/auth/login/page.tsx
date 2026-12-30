@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, Suspense, useCallback } from 'react';
+import { lazy, useState, useEffect, Suspense, useCallback } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations, type AppConfig } from 'use-intl';
 import { getLandingPage, resolveSafeRedirect } from '@/components/layout/AuthGuard';
@@ -35,6 +35,12 @@ import {
   SupportTicketForm,
   PRE_LOGIN_SUPPORT_ENDPOINTS,
 } from '@/components/support/SupportTicketForm';
+
+// Written out in full so that the shop builds leave Dunch POS's screens out.
+const DunchLogin =
+  process.env.NEXT_PUBLIC_FACTORPOS_EDITION === 'dunch'
+    ? lazy(() => import('@dunch/pos/ui/DunchLogin'))
+    : null;
 
 interface PinPickerUser {
   id: string;
@@ -632,9 +638,5 @@ function LoginContent() {
 }
 
 export default function LoginPage() {
-  return (
-    <Suspense>
-      <LoginContent />
-    </Suspense>
-  );
+  return <Suspense>{DunchLogin ? <DunchLogin /> : <LoginContent />}</Suspense>;
 }

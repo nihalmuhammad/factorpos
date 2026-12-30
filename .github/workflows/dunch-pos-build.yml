@@ -26,6 +26,7 @@ jobs:
     timeout-minutes: 40
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: false
+      DUNCH_TEST_BUILD: 1 # can be set up without a Dunch store
       NEXT_TELEMETRY_DISABLED: 1
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -93,6 +94,23 @@ jobs:
           if (-not $healthy) { throw 'Installed Dunch POS did not start within 120 seconds.' }
           if (-not (Test-Path "$env:APPDATA\Dunch POS")) { throw 'Dunch POS has no data folder of its own.' }
           if (Test-Path "$env:APPDATA\FactorPOS") { throw 'Dunch POS wrote to the FactorPOS data folder.' }
+
+          # Set it up without a store, sign in, restart it, and sign in with the master PIN.
+          $api = 'http://127.0.0.1:3001/api/auth'
+          function Send($path, $body) {
+            Invoke-RestMethod -Method Post -Uri "$api$path" -ContentType 'application/json' -Body ($body | ConvertTo-Json)
+          }
+          $first = Send '/dunch/first-pin' @{ pin = '1234'; masterPin = '9876'; withoutDunch = $true }
+          Send '/pin-login' @{ user_id = $first.user.id; pin = '1234' } | Out-Null
+          Get-Process 'Dunch POS' | Stop-Process -Force
+          Start-Sleep -Seconds 3
+          Start-Process -FilePath $app.FullName | Out-Null
+          for ($attempt = 1; $attempt -le 60; $attempt++) {
+            try { $status = Invoke-RestMethod -Uri "$api/dunch/status" -TimeoutSec 2; break } catch { Start-Sleep -Seconds 2 }
+          }
+          if ($status.needsSetup -or -not $status.masterPinSet) { throw 'The setup was lost after a restart.' }
+          Send '/dunch/owner-pin/master' @{ masterPin = '9876'; pin = '4321' } | Out-Null
+          Send '/pin-login' @{ user_id = $first.user.id; pin = '4321' } | Out-Null
 
           Start-Sleep -Seconds 12
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing

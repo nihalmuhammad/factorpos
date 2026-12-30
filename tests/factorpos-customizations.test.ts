@@ -1006,6 +1006,10 @@ test('Dunch POS code is noncommercial, the rest stays MIT, and no GPL code is pa
   for (const name of ['@whiskeysockets', 'libsignal']) {
     assert.ok(dunch.files.includes(`!node_modules/${name}/**`), `${name} is left out`);
   }
+  const shop = JSON.parse(read('package.json')).build.files;
+  assert.ok(shop.includes('!dist/dunch/**'), 'the shop apps ship without Dunch POS code');
+  assert.ok(!dunch.files.includes('!dist/dunch/**'));
+  assert.equal(dunch.extraMetadata.dunchTestBuild, false, 'released apps have no test setup');
   const shipped = dunch.extraResources.map((entry: { from: string }) => entry.from);
   for (const notice of ['LICENSE', 'dunch/LICENSE.md', 'LICENSING.md']) {
     assert.ok(shipped.includes(notice), `${notice} ships with the app`);

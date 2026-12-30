@@ -1,0 +1,327 @@
+// SPDX-FileCopyrightText: 2026 Factor Spaces LLC
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+
+/**
+ * Before anyone signs in: connecting this till to a Dunch store, the first PINs, and a new
+ * PIN for an owner who forgot it. Mounted at /api/auth/dunch, for the POS computer only.
+ * The key and the connecting secret stay in this process; the screens never see them.
+ */
+import { Router, type NextFunction, type Request, type Response } from 'express';
+import { app } from 'electron';
+import QRCode from 'qrcode';
+import { asyncHandler } from '../../../main/middleware/async-handler';
+import { authRateLimit, withPinVerificationLock } from '../../../main/middleware/security';
+import {
+  buildLocalTenant,
+  requireLocalSetup,
+  signFreshSessionToken,
+  upsertSettings,
+} from '../../../main/routes/auth';
+import { getDatabase, getSettingValue } from '../../../main/db';
+import {
+  isMasterPinAvailable,
+  isMasterPinSet,
+  setMasterPin,
+  verifyMasterPin,
+} from '../../../main/services/master-pin';
+import {
+  createFirstUsers,
+  findOwner,
+  setOwnerPin,
+  standInEmail,
+  storeProblem,
+  unknownPassword,
+  userCount,
+} from './accounts';
+import type { PosUser } from './accounts';
+import { callDunch, DunchDisconnected, DunchUnreachable, type DunchAnswer } from './client';
+import { canKeepLink, readLink, saveLink } from './link';
+import { queueAction } from './outbox';
+import { isTestBuild, TEST_STORE } from './test-build';
+
+const router = Router();
+const POLL_LIMIT = { max: 600 }; // the screens ask every 3 seconds
+
+const problem = (res: Response, status: number, code: string, more: object = {}) =>
+  res.status(status).json({ ok: false, problem: code, error: code, ...more });
+
+router.use((req: Request, res: Response, next: NextFunction) => {
+  if (requireLocalSetup(req, res)) next();
+});
+
+const LANGUAGE = /^[a-z]{2}(-[A-Za-z]{2,4})?$/;
+const isValidPin = (pin: unknown): pin is string =>
+  typeof pin === 'string' && /^\d{4,6}$/.test(pin);
+const isMasterPin = (pin: unknown): pin is string => typeof pin === 'string' && /^\d{4}$/.test(pin);
+
+const qr = (url: string) => QRCode.toString(url, { type: 'svg', margin: 0 });
+
+function session(user: PosUser) {
+  const tenant = buildLocalTenant(getDatabase(), user.id, user.role);
+  const { pin_hash, ...shown } = user;
+  return {
+    ok: true,
+    access_token: signFreshSessionToken(user),
+    user: { ...shown, has_pin: Boolean(pin_hash), category_ids: [] },
+    tenant,
+    tenants: [tenant],
+  };
+}
+
+// ── Where this till stands ──────────────────────────────────────────────────
+
+router.get('/status', authRateLimit(POLL_LIMIT), (_req, res) => {
+  const link = readLink();
+  const owner = findOwner();
+  res.json({
+    ok: true,
+    connected: Boolean(link),
+    needsSetup: userCount() === 0,
+    till: link && { name: link.till.name, manager: link.till.manager },
+    store: link && { name: link.store.name, nameAr: link.store.nameAr ?? null },
+    ownerWithoutPin: owner && !owner.pin_hash ? { id: owner.id, name: owner.name } : null,
+    masterPinSet: isMasterPinSet(),
+    testBuild: isTestBuild(),
+  });
+});
+
+// ── Connecting ──────────────────────────────────────────────────────────────
+
+let connecting: { secret: string } | null = null;
+
+function finishConnecting(res: Response, answer: DunchAnswer) {
+  if (!answer.ok) return problem(res, 409, answer.problem || 'failed');
+  if (answer.waiting) return res.json({ ok: true, waiting: true });
+  const link = {
+    key: answer.key,
+    till: {
+      id: answer.till?.id ?? answer.tillId,
+      name: answer.till?.name ?? 'POS',
+      manager: answer.till?.manager ?? null,
+    },
+    store: answer.store,
+    connectedAt: new Date().toISOString(),
+  };
+  const wrong = storeProblem(link);
+  if (wrong) return problem(res, 409, 'store', { detail: wrong });
+  saveLink(link);
+  connecting = null;
+  return res.json({ ok: true, connected: true });
+}
+
+/** Only a new till connects here. Connecting one that is in use needs a signed-in owner. */
+function mayConnect(res: Response): boolean {
+  if (userCount() > 0) problem(res, 403, 'in_use');
+  else if (!canKeepLink()) problem(res, 503, 'no_safe_storage');
+  else return true;
+  return false;
+}
+
+router.post(
+  '/connect/start',
+  authRateLimit(POLL_LIMIT),
+  asyncHandler(async (_req, res) => {
+    if (!mayConnect(res)) return;
+    const answer = await callDunch('/connect', {
+      body: { tillName: 'POS', version: app.getVersion() },
+    });
+    if (!answer.ok) return problem(res, 409, answer.problem || 'failed');
+    connecting = { secret: answer.secret };
+    res.json({
+      ok: true,
+      code: answer.code,
+      qr: await qr(answer.url),
+      expiresAt: answer.expiresAt,
+    });
+  }),
+);
+
+router.post(
+  '/connect/check',
+  authRateLimit(POLL_LIMIT),
+  asyncHandler(async (_req, res) => {
+    if (readLink()) return res.json({ ok: true, connected: true });
+    if (!mayConnect(res)) return;
+    if (!connecting) return problem(res, 409, 'expired');
+    finishConnecting(
+      res,
+      await callDunch('/connect/finish', { body: { secret: connecting.secret } }),
+    );
+  }),
+);
+
+router.post(
+  '/connect/code',
+  authRateLimit({ max: 30 }),
+  asyncHandler(async (req, res) => {
+    if (!mayConnect(res)) return;
+    const code = String(req.body?.code ?? '').trim();
+    if (!code || code.length > 40) return problem(res, 400, 'code');
+    if (!connecting) return problem(res, 409, 'expired');
+    finishConnecting(
+      res,
+      await callDunch('/connect/code', { body: { secret: connecting.secret, code } }),
+    );
+  }),
+);
+
+/** The first PINs, right after connecting. Signs that person in. */
+router.post('/first-pin', authRateLimit(), (req, res) => {
+  const { pin, masterPin, language, withoutDunch } = req.body ?? {};
+  const link = readLink() ?? (withoutDunch === true && isTestBuild() ? TEST_STORE : null);
+  if (!link) return problem(res, 409, 'not_connected');
+  if (userCount() > 0) return problem(res, 403, 'in_use');
+  if (!isValidPin(pin)) return problem(res, 400, 'pin');
+  if (!link.till.manager) {
+    if (!isMasterPinAvailable()) return problem(res, 503, 'no_safe_storage');
+    if (!isMasterPin(masterPin)) return problem(res, 400, 'master_pin');
+    if (masterPin === pin) return problem(res, 400, 'same_pins');
+    setMasterPin(masterPin); // first, so a storage error leaves the setup to be tried again
+  }
+  const wanted = typeof language === 'string' && LANGUAGE.test(language) ? language : undefined;
+  res.json(session(createFirstUsers(link, pin, wanted)));
+});
+
+// ── A new PIN for the owner ─────────────────────────────────────────────────
+
+let ownerPin: { code: string; approvedUntil: number } | null = null;
+
+const ownerApproved = () => ownerPin !== null && ownerPin.approvedUntil > Date.now();
+
+router.post(
+  '/owner-pin/start',
+  authRateLimit(POLL_LIMIT),
+  asyncHandler(async (_req, res) => {
+    const link = readLink();
+    if (!link) return problem(res, 409, 'not_connected');
+    const answer = await callDunch('/owner-pin', { key: link.key, body: {} });
+    if (!answer.ok) return problem(res, 409, answer.problem || 'failed');
+    ownerPin = { code: answer.code, approvedUntil: 0 };
+    res.json({
+      ok: true,
+      code: answer.code,
+      qr: await qr(answer.url),
+      expiresAt: answer.expiresAt,
+    });
+  }),
+);
+
+router.post(
+  '/owner-pin/check',
+  authRateLimit(POLL_LIMIT),
+  asyncHandler(async (_req, res) => {
+    const link = readLink();
+    const asked = ownerPin;
+    if (!link || !asked) return problem(res, 409, 'expired');
+    const answer = await callDunch('/owner-pin/check', {
+      key: link.key,
+      body: { code: asked.code },
+    });
+    if (!answer.ok) return problem(res, 409, answer.problem || 'failed');
+    if (answer.approved && ownerPin === asked) asked.approvedUntil = Date.now() + 5 * 60_000;
+    res.json({ ok: true, approved: answer.approved === true, masterPinSet: isMasterPinSet() });
+  }),
+);
+
+/** After the owner approved it on their phone. Also makes the master PIN if there is none. */
+router.post('/owner-pin/set', authRateLimit(), (req, res) => {
+  const owner = findOwner();
+  if (!owner) return problem(res, 409, 'no_owner');
+  if (!ownerApproved()) return problem(res, 409, 'expired');
+  const { pin, masterPin } = req.body ?? {};
+  if (!isValidPin(pin)) return problem(res, 400, 'pin');
+  if (masterPin !== undefined || !isMasterPinSet()) {
+    if (!isMasterPinAvailable()) return problem(res, 503, 'no_safe_storage');
+    if (!isMasterPin(masterPin)) return problem(res, 400, 'master_pin');
+    if (masterPin === pin) return problem(res, 400, 'same_pins');
+    setMasterPin(masterPin);
+    clearMasterTries();
+  }
+  ownerPin = null; // once
+  res.json(session(setOwnerPin(owner, pin, 'Dunch', req.ip || '127.0.0.1')));
+});
+
+// Without internet: the master PIN. Five wrong tries lock it for 15 minutes; the count is in
+// the database, so restarting the app doesn't give five more.
+const MASTER_TRIES = 'dunch_master_pin_tries';
+const MAX_TRIES = 5;
+const LOCK_MS = 15 * 60_000;
+
+function masterTries(): { count: number; until: number } {
+  try {
+    const { count, until } = JSON.parse(getSettingValue(MASTER_TRIES) || '');
+    if (Number.isInteger(count) && Number.isFinite(until) && until > Date.now()) {
+      return { count, until: Math.min(until, Date.now() + LOCK_MS) }; // the clock went back
+    }
+  } catch {
+    // none yet
+  }
+  return { count: 0, until: 0 };
+}
+
+const clearMasterTries = () => upsertSettings(getDatabase(), { [MASTER_TRIES]: '' });
+
+router.post(
+  '/owner-pin/master',
+  authRateLimit(),
+  asyncHandler(async (req, res) => {
+    await withPinVerificationLock('dunch-master-pin', async () => {
+      const owner = findOwner();
+      if (!owner) return problem(res, 409, 'no_owner');
+      if (!isMasterPinSet()) return problem(res, 409, 'no_master_pin');
+      const { masterPin, pin } = req.body ?? {};
+      if (!isValidPin(pin)) return problem(res, 400, 'pin');
+      const tries = masterTries();
+      const locked = () =>
+        problem(res, 429, 'locked', { minutes: Math.ceil((tries.until - Date.now()) / 60_000) });
+      if (tries.count >= MAX_TRIES) return locked();
+      if (!isMasterPin(masterPin) || !verifyMasterPin(masterPin)) {
+        tries.count += 1;
+        tries.until = Date.now() + LOCK_MS;
+        upsertSettings(getDatabase(), { [MASTER_TRIES]: JSON.stringify(tries) });
+        if (tries.count >= MAX_TRIES) return locked();
+        return problem(res, 403, 'wrong_master_pin', { left: MAX_TRIES - tries.count });
+      }
+      if (masterPin === pin) return problem(res, 400, 'same_pins');
+      const user = setOwnerPin(owner, pin, 'Master PIN', req.ip || '127.0.0.1');
+      clearMasterTries();
+      if (readLink()) queueAction('owner.pin_reset', ''); // the owner sees it in the dashboard
+      return res.json(session(user));
+    });
+  }),
+);
+
+router.use((error: unknown, _req: Request, res: Response, next: NextFunction) => {
+  if (error instanceof DunchUnreachable) {
+    return problem(res, 503, error.status === 429 ? 'busy' : 'offline');
+  }
+  if (error instanceof DunchDisconnected) return problem(res, 409, 'disconnected');
+  next(error);
+});
+
+/**
+ * FactorPOS's own ways in that Dunch POS doesn't have: passwords, email recovery and a setup
+ * without a store. Closed here too, not only hidden, so they can't get round the PIN locks.
+ */
+const CLOSED =
+  /^\/(login|register|password\/change|recover-password(\/.*)?|setup\/(initialize|seed))\/?$/i;
+
+export function pinOnlySignIn(req: Request, res: Response, next: NextFunction): void {
+  if (!CLOSED.test(req.path)) next();
+  else problem(res, 404, 'not_in_dunch_pos');
+}
+
+/** Staff have a name, a role and a PIN here; FactorPOS's email and password get stand-ins. */
+export function pinOnlyStaff(req: Request, res: Response, next: NextFunction): void {
+  if (req.body && (req.method === 'POST' || req.method === 'PUT')) {
+    delete req.body.email;
+    delete req.body.password;
+  }
+  if (req.method === 'POST' && req.path === '/') {
+    if (!isValidPin(req.body?.pin)) return void problem(res, 400, 'pin');
+    Object.assign(req.body, { email: standInEmail(), password: unknownPassword() });
+  }
+  next();
+}
+
+export default router;

@@ -12,6 +12,7 @@ import { useAuthStore } from '@/store/auth';
 import { PermissionMatrix } from '@/components/settings/PermissionMatrix';
 import { PermissionAuditLog } from '@/components/settings/PermissionAuditLog';
 import { validatePassword } from '@shared/password-policy';
+import { DUNCH_BUILD } from '@/lib/product';
 import { ROLE_ACCESS, ROLE_KEYS, hasRole } from '@shared/role-permissions';
 import { ROLE_LABEL_KEYS } from '@/lib/i18n-enums';
 import { tenantCan } from '@/lib/permissions';
@@ -336,7 +337,7 @@ export default function StaffPage() {
             <div className="flex justify-between items-start mb-3">
               <div>
                 <p className="font-bold text-foreground">{s.name}</p>
-                <p className="text-xs text-muted-foreground">{s.email || '—'}</p>
+                {!DUNCH_BUILD && <p className="text-xs text-muted-foreground">{s.email || '—'}</p>}
                 {Boolean(s.has_pin) && <p className="text-xs text-green-600 mt-1">{t('pinSet')}</p>}
               </div>
               <span
@@ -358,7 +359,7 @@ export default function StaffPage() {
                   >
                     <Edit size={14} className="me-1" /> {tCommon('edit')}
                   </Button>
-                  {canResetCredentials && (
+                  {canResetCredentials && !DUNCH_BUILD && (
                     <Button
                       ref={(el) => {
                         resetPwTriggerRefs.current[s.id] = el;
@@ -432,17 +433,19 @@ export default function StaffPage() {
                 className="w-full px-3 py-2 border rounded-lg outline-none focus:ring-2 focus:ring-brand"
                 required
               />
-              <input
-                type="email"
-                placeholder={tAuth('email')}
-                value={form.email}
-                onChange={(e) => setForm({ ...form, email: e.target.value })}
-                className="w-full px-3 py-2 border rounded-lg outline-none focus:ring-2 focus:ring-brand"
-                autoComplete="email"
-                dir="ltr"
-                required
-              />
-              {(!editingStaff || canResetCredentials) && (
+              {!DUNCH_BUILD && (
+                <input
+                  type="email"
+                  placeholder={tAuth('email')}
+                  value={form.email}
+                  onChange={(e) => setForm({ ...form, email: e.target.value })}
+                  className="w-full px-3 py-2 border rounded-lg outline-none focus:ring-2 focus:ring-brand"
+                  autoComplete="email"
+                  dir="ltr"
+                  required
+                />
+              )}
+              {!DUNCH_BUILD && (!editingStaff || canResetCredentials) && (
                 <>
                   <div className="relative">
                     <input
@@ -544,6 +547,8 @@ export default function StaffPage() {
                     <input
                       type={showPin ? 'text' : 'password'}
                       placeholder={editingStaff ? t('pinPlaceholderEdit') : t('pinPlaceholderAdd')}
+                      required={DUNCH_BUILD && !editingStaff}
+                      minLength={DUNCH_BUILD ? 4 : undefined}
                       value={form.pin}
                       onChange={(e) =>
                         setForm({ ...form, pin: e.target.value.replace(/\D/g, '').slice(0, 6) })

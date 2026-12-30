@@ -1,5 +1,6 @@
 'use client';
 
+import { DUNCH_BUILD } from '@/lib/product';
 import { useCallback, useSyncExternalStore } from 'react';
 import { ChefHat, KeyRound, LogOut, Moon, Sun, Wifi, WifiOff } from 'lucide-react';
 import { useTranslations } from 'use-intl';
@@ -136,8 +137,8 @@ export function KdsHeader({
               data-testid="kds-change-credentials-button"
               onClick={onOpenCredentials}
               className="min-w-11 min-h-11 p-2 hover:bg-muted rounded-lg text-slate-700 dark:text-slate-300 hover:text-foreground ms-1"
-              title={tAuth('changePasswordAndPin')}
-              aria-label={tAuth('changePasswordAndPin')}
+              title={tAuth(DUNCH_BUILD ? 'changePinTab' : 'changePasswordAndPin')}
+              aria-label={tAuth(DUNCH_BUILD ? 'changePinTab' : 'changePasswordAndPin')}
             >
               <KeyRound size={20} />
             </button>

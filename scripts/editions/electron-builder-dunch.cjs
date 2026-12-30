@@ -42,10 +42,16 @@ module.exports = {
     name: 'dunch-pos', // its own folder for downloaded updates, not factorpos-updater
     productName: PRODUCT_NAME,
     factorposEdition: 'dunch',
+    // Test installers can be set up without a Dunch store (dunch/pos/server/test-build.ts).
+    dunchTestBuild: process.env.DUNCH_TEST_BUILD === '1',
   },
   icon: 'dunch/branding/assets/icon-512.png',
   beforePack: checkFrontendEdition.dunch,
-  files: [...base.files, ...WHATSAPP_QR_PACKAGES.map((name) => `!node_modules/${name}/**`)],
+  files: [
+    // The shop apps leave dist/dunch out (package.json); this one is what it's for.
+    ...base.files.filter((pattern) => pattern !== '!dist/dunch/**'),
+    ...WHATSAPP_QR_PACKAGES.map((name) => `!node_modules/${name}/**`),
+  ],
   extraResources: [
     { from: 'dunch/branding/assets', to: 'assets' },
     { from: 'LICENSE', to: 'licenses/LICENSE-MIT.txt' },

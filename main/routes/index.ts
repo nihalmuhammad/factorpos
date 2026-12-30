@@ -53,6 +53,8 @@ import QRCode from 'qrcode';
 import { asyncHandler } from '../middleware/async-handler';
 import expressRateLimit from 'express-rate-limit';
 import { isAllowedPrivateIp } from '../middleware/security';
+import { currentEdition } from '../edition';
+import { editionFeatures } from '../../shared/edition';
 
 // Distinguish unregistered store error from cloud connectivity failure.
 function isUnregisteredCloudError(error: any): boolean {
@@ -109,6 +111,13 @@ export function registerRoutes(app: Express): void {
   });
 
   // Auth routes
+  if (editionFeatures(currentEdition()).dunch) {
+    // Dunch POS only: this code isn't in the shop apps' installers (LICENSING.md).
+    const dunch = require('../../dunch/pos/server/routes');
+    app.use('/api/auth/dunch', dunch.default);
+    app.use('/api/auth', dunch.pinOnlySignIn);
+    app.use(['/api/staff', '/api/users'], dunch.pinOnlyStaff);
+  }
   app.use('/api/auth', authRoutes);
 
   // Resource routes

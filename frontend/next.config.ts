@@ -25,6 +25,15 @@ const nextConfig: NextConfig = {
     unoptimized: isDesktop,
   },
 
+  // dunch/pos/ui sits outside frontend/ and uses its packages.
+  webpack: (config) => {
+    config.resolve.modules = [
+      ...(config.resolve.modules ?? ['node_modules']),
+      path.resolve(process.cwd(), 'node_modules'),
+    ];
+    return config;
+  },
+
   // Silence the "multiple lockfiles / inferred workspace root" warning.
   // Allow imports from /main (countries derivation shared with backend) via alias;
   // root must encompass both frontend/ and main/, so it points at the repo root.

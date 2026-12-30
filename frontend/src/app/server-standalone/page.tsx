@@ -41,6 +41,7 @@ import AddonModal from '@/components/pos/AddonModal';
 import ProductGrid from '@/components/pos/ProductGrid';
 import type { PosCategorySort, PosItemSort } from '@/lib/pos-sort';
 import MoveTableModal from '@/components/tables/MoveTableModal';
+import { DUNCH_BUILD } from '@/lib/product';
 import { AccountCredentialsDialog } from '@/components/auth/AccountCredentialsDialog';
 import { ROLE_LABEL_KEYS } from '@/lib/i18n-enums';
 import { tenantCan } from '@/lib/permissions';
@@ -1802,8 +1803,8 @@ export default function ServerStandalonePage() {
             data-testid="server-app-change-credentials-button"
             disabled={sending}
             onClick={() => setCredentialsOpen(true)}
-            aria-label={tAuth('changePasswordAndPin')}
-            title={tAuth('changePasswordAndPin')}
+            aria-label={tAuth(DUNCH_BUILD ? 'changePinTab' : 'changePasswordAndPin')}
+            title={tAuth(DUNCH_BUILD ? 'changePinTab' : 'changePasswordAndPin')}
             className="flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-border p-2 text-muted-foreground disabled:opacity-50"
           >
             <KeyRound size={17} />

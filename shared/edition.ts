@@ -70,6 +70,8 @@ export interface EditionFeatures {
    * (GPL) are not in that installer at all (scripts/editions/electron-builder-dunch.cjs).
    */
   floExtras: boolean;
+  /** Connecting to a Dunch store, and signing in by PIN only (dunch/pos). */
+  dunch: boolean;
 }
 
 export function editionFeatures(edition: FactorposEdition): EditionFeatures {
@@ -81,6 +83,7 @@ export function editionFeatures(edition: FactorposEdition): EditionFeatures {
         fastCheckout: true,
         kotTill: false,
         floExtras: true,
+        dunch: false,
       };
     case 'dunch':
       return {
@@ -89,6 +92,7 @@ export function editionFeatures(edition: FactorposEdition): EditionFeatures {
         fastCheckout: true,
         kotTill: false,
         floExtras: false,
+        dunch: true,
       };
     default:
       return {
@@ -97,6 +101,7 @@ export function editionFeatures(edition: FactorposEdition): EditionFeatures {
         fastCheckout: true,
         kotTill: true,
         floExtras: true,
+        dunch: false,
       };
   }
 }

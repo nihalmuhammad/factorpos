@@ -395,7 +395,7 @@ export default function AppSidebar() {
                   className="cursor-pointer flex items-center gap-2"
                 >
                   <KeyRound className="size-4 shrink-0" />
-                  <span>{tAuth('changePasswordAndPin')}</span>
+                  <span>{tAuth(DUNCH_BUILD ? 'changePinTab' : 'changePasswordAndPin')}</span>
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   data-testid="sidebar-lock-button"

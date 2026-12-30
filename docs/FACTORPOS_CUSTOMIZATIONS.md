@@ -14,6 +14,10 @@ upstream merges do not silently remove FactorPOS behavior.
 The upstream MIT license and copyright notice remain in `LICENSE`. New Dunch POS code goes
 in `dunch/`, under a noncommercial license: see `LICENSING.md`.
 
+Dunch POS connects to a store and signs in by PIN with its own code: `dunch/pos/server` (mounted in
+`main/routes/index.ts`) and `dunch/pos/ui` (loaded by the setup and login pages). The shop apps are
+built and packed without it.
+
 ## Product identity
 
 - Product and executable name: FactorPOS
