@@ -118,7 +118,10 @@ export function registerRoutes(app: Express): void {
     app.use('/api/auth', dunch.pinOnlySignIn);
     app.use('/api/dunch', dunch.signedInRoutes);
     app.use(['/api/staff', '/api/users'], dunch.pinOnlyStaff);
-    app.use('/api/orders', dunch.placeAtAgreedPrices);
+    app.use('/api/orders', dunch.placeAtAgreedPrices, dunch.driverAtPlacing);
+    app.use('/api/bills', dunch.guardBills);
+    app.use('/api/refunds', dunch.guardRefunds);
+    app.use('/api/payment-methods', dunch.guardMethods);
   }
   app.use('/api/auth', authRoutes);
 

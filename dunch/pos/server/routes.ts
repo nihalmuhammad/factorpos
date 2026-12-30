@@ -42,6 +42,8 @@ import type { PosUser } from './accounts';
 import { callDunch, DunchDisconnected, DunchUnreachable, type DunchAnswer } from './client';
 import { canKeepLink, readLink, saveLink, type DunchLink } from './link';
 import { acceptOrder, linkDish, orderOf, rejectOrder, rowOf, type Outcome } from './orders';
+import { deliveryMethodId } from './delivery-payment';
+import { chooseDriver, listDrivers, reconcile, reconciliation } from './drivers';
 import { queueAction } from './outbox';
 import {
   acceptTableOrder,
@@ -343,6 +345,9 @@ router.use(dunchErrors);
 
 // ── For people who are signed in: /api/dunch ───────────────────────────────
 
+export { driverAtPlacing } from './drivers';
+export { guardBills, guardMethods, guardRefunds } from './delivery-payment';
+
 export const signedInRoutes = Router();
 
 signedInRoutes.get('/state', (_req, res) => {
@@ -437,6 +442,47 @@ signedInRoutes.post('/orders/:reference/printed', (req, res) => {
   res.json({ ok: true });
 });
 signedInRoutes.use('/orders', dunchErrors);
+
+// ── Drivers ─────────────────────────────────────────────────────────────────
+
+signedInRoutes.get('/drivers', requirePermission('orders.create'), (_req, res) => {
+  res.json({ ok: true, drivers: listDrivers(), deliveryPaymentId: deliveryMethodId() });
+});
+
+/** The driver of an order that is placed already. */
+signedInRoutes.post('/deliveries/:orderId', requirePermission('orders.create'), (req, res) => {
+  const driverId = req.body?.driverId ?? null;
+  if (driverId !== null && typeof driverId !== 'string') return void problem(res, 400, 'driver');
+  const why = chooseDriver(Number(req.params.orderId), driverId);
+  if (why) return void problem(res, 409, why);
+  res.json({ ok: true });
+  wakeSync();
+});
+
+signedInRoutes.use('/reconciliation', requirePermission('payments.take'));
+signedInRoutes.get('/reconciliation', (_req, res) => {
+  res.json({ ok: true, ...reconciliation() });
+});
+signedInRoutes.post('/reconciliation', (req, res) => {
+  const { driverId, expectedMinor, cashMinor, cardMinor } = req.body ?? {};
+  const reason = String(req.body?.reason ?? '').trim();
+  const amounts = [expectedMinor, cashMinor, cardMinor];
+  const right = amounts.every((each) => Number.isSafeInteger(each) && each >= 0);
+  if (!right || typeof driverId !== 'string' || reason.length > 200) {
+    return void problem(res, 400, 'invalid');
+  }
+  try {
+    const input = { driverId, expectedMinor, cashMinor, cardMinor, reason };
+    const outcome = reconcile(input, (req as any).user.userId);
+    if (!outcome.ok) return void problem(res, 409, outcome.problem!);
+    res.json({ ok: true });
+    wakeSync();
+  } catch (error) {
+    const code = (error as { code?: string }).code;
+    if (code !== 'cash_session_required' && code !== 'day_closed') throw error;
+    problem(res, 409, code);
+  }
+});
 
 signedInRoutes.use(requireRole('owner'), (req, res, next) => {
   if (requireLocalSetup(req, res)) next();

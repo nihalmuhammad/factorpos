@@ -21,6 +21,7 @@ import { getTenantCurrency } from '../../../main/services/refund';
 import { isCashTender } from '../../../main/services/shift-session-gate';
 import { businessDateForInstant } from '../../../shared/business-date';
 import { isExcludedFromBillReceipt } from '../../../shared/order-item-status';
+import { isDeliveryPayment } from './delivery-payment';
 import { referenceOf } from './orders';
 import { queueLatest } from './outbox';
 
@@ -51,7 +52,8 @@ function uuid(...parts: unknown[]): string {
 
 function methodOf(payment: { method?: unknown; payment_method_id?: unknown }): Method {
   if (isCashTender(getDatabase(), payment)) return 'cash';
-  return payment.method === 'card' ? 'card' : 'other';
+  if (payment.method === 'card') return 'card';
+  return isDeliveryPayment(payment) ? 'delivery' : 'other';
 }
 
 function parsed(raw: unknown): any {

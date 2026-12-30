@@ -10789,6 +10789,44 @@ export const FACTORPOS_MIGRATIONS: { id: string; up: () => void }[] = [
       `);
     },
   },
+  {
+    // Dunch POS: who takes which delivery, and what the driver handed in (dunch/pos/server/drivers.ts).
+    id: '2026-12-30-dunch-drivers',
+    up: () => {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS dunch_drivers (
+          id TEXT PRIMARY KEY,
+          name TEXT NOT NULL,
+          active INTEGER NOT NULL DEFAULT 1,
+          app INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE TABLE IF NOT EXISTS dunch_deliveries (
+          id TEXT PRIMARY KEY,
+          order_id INTEGER NOT NULL UNIQUE,
+          driver_id TEXT,
+          state TEXT NOT NULL DEFAULT 'open',
+          told TEXT,
+          given_at TEXT,
+          news TEXT,
+          details_closed INTEGER NOT NULL DEFAULT 0,
+          reconciliation_id TEXT,
+          created_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_dunch_deliveries_state ON dunch_deliveries(state);
+        CREATE TABLE IF NOT EXISTS dunch_reconciliations (
+          id TEXT PRIMARY KEY,
+          driver_id TEXT NOT NULL,
+          business_date TEXT NOT NULL,
+          expected_minor INTEGER NOT NULL,
+          cash_minor INTEGER NOT NULL,
+          card_minor INTEGER NOT NULL,
+          reason TEXT NOT NULL DEFAULT '',
+          user_id TEXT NOT NULL,
+          created_at TEXT NOT NULL
+        );
+      `);
+    },
+  },
 ];
 
 const heldOrdersAnyOrderDdl = (name: string) => `

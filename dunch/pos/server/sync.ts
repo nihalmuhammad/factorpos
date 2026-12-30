@@ -25,6 +25,7 @@ import {
   type OutboxQueue,
   type Waiting,
 } from './outbox';
+import { keepDrivers, reportDeliveries } from './drivers';
 import { keepOrders, reportOrders } from './orders';
 import { placeTableOrders, reportTables } from './tables';
 import { currentPlan, disconnectedAt, savePlan, setDisconnected } from './plan';
@@ -197,6 +198,7 @@ async function poll(link: DunchLink): Promise<number> {
     };
     // A stopped plan shows no orders; that doesn't mean they are gone.
     if (answer.plan.state !== 'stopped') {
+      keepDrivers(news.drivers, news.deliveries);
       keepOrders(news.orders);
       void placeTableOrders();
     }
@@ -241,6 +243,7 @@ function send(queue: OutboxQueue) {
     const paidOnly = queue !== 'actions';
     if (paidOnly && currentPlan().state === 'stopped') return POLL_MS;
     if (queue === 'actions') {
+      reportDeliveries();
       reportOrders();
       reportTables(news.tables);
     }
