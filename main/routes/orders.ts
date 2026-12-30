@@ -350,7 +350,7 @@ interface EngineChargeOrderRow {
   packaging_charge?: number | null;
 }
 
-function resolveEngineCharges(
+export function resolveEngineCharges(
   order: EngineChargeOrderRow,
   subtotal: number,
   discountAmount: number,
@@ -2491,7 +2491,9 @@ router.post(
           const menuUnitPrice = unitPrice;
           let priceOverride: PriceOverrideInput | null = null;
           if (item.price_override !== undefined && item.price_override !== null) {
-            if (!hasPermission(authenticatedUserId, ITEM_PRICE_OVERRIDE_PERMISSION)) {
+            // Dunch POS: prices the customer saw on WhatsApp need nobody's permission.
+            const agreed = res.locals.agreedPrices === true;
+            if (!agreed && !hasPermission(authenticatedUserId, ITEM_PRICE_OVERRIDE_PERMISSION)) {
               throw Object.assign(new Error('Only the owner can override item prices'), {
                 statusCode: 403,
                 diagnosticCode: 'PRICE_OVERRIDE_FORBIDDEN',
@@ -2748,6 +2750,9 @@ router.post(
           now(),
           orderId,
         );
+
+        // Dunch POS: links a WhatsApp order and takes its coupon off, or refuses it.
+        res.locals.orderPlaced?.(Number(orderId));
 
         if (table_id && type === 'dine_in') {
           db.prepare("UPDATE tables SET status = 'occupied', updated_at = ? WHERE id = ?").run(

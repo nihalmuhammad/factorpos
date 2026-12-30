@@ -10736,6 +10736,33 @@ export const FACTORPOS_MIGRATIONS: { id: string; up: () => void }[] = [
       `);
     },
   },
+  {
+    // MUH-183: WhatsApp orders on the till, and which dish of the till each dish of the store is.
+    id: '2026-12-30-dunch-orders',
+    up: () => {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS dunch_orders (
+          reference TEXT PRIMARY KEY,
+          state TEXT NOT NULL,
+          body TEXT NOT NULL,
+          action_id TEXT,
+          result TEXT,
+          till_order_id INTEGER,
+          told TEXT,
+          told_step TEXT,
+          seen_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_dunch_orders_state ON dunch_orders(state);
+        CREATE INDEX IF NOT EXISTS idx_dunch_orders_seen ON dunch_orders(seen_at);
+        CREATE INDEX IF NOT EXISTS idx_dunch_orders_till ON dunch_orders(till_order_id);
+        CREATE TABLE IF NOT EXISTS dunch_dishes (
+          item_id TEXT PRIMARY KEY,
+          product_id TEXT NOT NULL,
+          variant_id TEXT
+        );
+      `);
+    },
+  },
 ];
 
 const heldOrdersAnyOrderDdl = (name: string) => `

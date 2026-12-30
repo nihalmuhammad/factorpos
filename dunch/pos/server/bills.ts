@@ -21,6 +21,7 @@ import { getTenantCurrency } from '../../../main/services/refund';
 import { isCashTender } from '../../../main/services/shift-session-gate';
 import { businessDateForInstant } from '../../../shared/business-date';
 import { isExcludedFromBillReceipt } from '../../../shared/order-item-status';
+import { referenceOf } from './orders';
 import { queueLatest } from './outbox';
 
 const SEEN = 'dunch_bills_seen';
@@ -93,6 +94,7 @@ function describe(row: any, order: any) {
   const table = db
     .prepare('SELECT number AS name, COALESCE(section, floor) AS area FROM tables WHERE id = ?')
     .get(order.table_id) as { name: string; area: string | null } | undefined;
+  const reference = referenceOf(order.id);
   const issued = parseDbTimestamp(row.paid_at || row.created_at);
 
   return {
@@ -104,6 +106,7 @@ function describe(row: any, order: any) {
     state: SOLD.includes(row.payment_status) && order.status !== 'cancelled' ? 'paid' : 'cancelled',
     type: order.type,
     ...(order.online_platform && { platform: String(order.online_platform) }),
+    ...(reference && { reference }),
     ...(table && { table: { name: String(table.name), area: table.area ?? '' } }),
     lines: (order.items as any[])
       .filter((item) => !isExcludedFromBillReceipt(item.status))

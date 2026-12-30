@@ -22,6 +22,7 @@ import {
   upsertSettings,
 } from '../../../main/routes/auth';
 import { getDatabase, getSettingValue } from '../../../main/db';
+import { requirePermission } from '../../../main/services/authorization';
 import {
   isMasterPinAvailable,
   isMasterPinSet,
@@ -40,9 +41,10 @@ import {
 import type { PosUser } from './accounts';
 import { callDunch, DunchDisconnected, DunchUnreachable, type DunchAnswer } from './client';
 import { canKeepLink, readLink, saveLink, type DunchLink } from './link';
+import { acceptOrder, linkDish, listOrders, rejectOrder, type Outcome } from './orders';
 import { queueAction } from './outbox';
 import { currentPlan, disconnectedAt } from './plan';
-import { restartSync, syncState, wakeSync } from './sync';
+import { currentNews, restartSync, syncState, wakeSync } from './sync';
 import { isTestBuild, TEST_STORE } from './test-build';
 
 const router = Router();
@@ -345,6 +347,59 @@ signedInRoutes.get('/state', (_req, res) => {
   });
 });
 
+signedInRoutes.use('/orders', requirePermission('orders.create'));
+
+/** `from` and `to`: the days to show, as times. What is still open always comes along. */
+signedInRoutes.get('/orders', (req, res) => {
+  const time = (value: unknown, standard: number) =>
+    new Date(Date.parse(String(value)) || standard).toISOString().slice(0, 19).replace('T', ' ');
+  const day = 24 * 3600_000;
+  const orders = listOrders(
+    time(req.query.from, Date.now() - day),
+    time(req.query.to, Date.now() + day),
+  );
+  res.json({ ok: true, orders, whatsapp: currentNews().whatsapp });
+});
+
+const staffName = (req: Request) =>
+  (
+    getDatabase()
+      .prepare('SELECT name FROM users WHERE id = ?')
+      .get((req as any).user.userId) as { name: string } | undefined
+  )?.name ?? '';
+
+const answerWith = (res: Response, outcome: Outcome) => {
+  res.status(outcome.ok ? 200 : 409).json(outcome);
+  wakeSync();
+};
+
+signedInRoutes.post(
+  '/orders/:reference/accept',
+  asyncHandler(async (req, res) =>
+    answerWith(res, await acceptOrder(String(req.params.reference), staffName(req))),
+  ),
+);
+
+signedInRoutes.post(
+  '/orders/:reference/reject',
+  asyncHandler(async (req, res) => {
+    const reason = String(req.body?.reason ?? '').trim();
+    if (!reason || reason.length > 200) return void problem(res, 400, 'reason');
+    answerWith(res, await rejectOrder(String(req.params.reference), staffName(req), reason));
+  }),
+);
+
+/** Which dish of this till a dish of the store is. */
+signedInRoutes.post('/orders/dishes', (req, res) => {
+  const { itemId, productId, variantId } = req.body ?? {};
+  const right = typeof itemId === 'string' && itemId && typeof productId === 'string';
+  if (!right || !linkDish(itemId, { productId, variantId: variantId ?? null })) {
+    return void problem(res, 400, 'dish');
+  }
+  res.json({ ok: true });
+});
+signedInRoutes.use('/orders', dunchErrors);
+
 signedInRoutes.use(requireRole('owner'), (req, res, next) => {
   if (requireLocalSetup(req, res)) next();
 });
@@ -376,4 +431,5 @@ export function pinOnlyStaff(req: Request, res: Response, next: NextFunction): v
   next();
 }
 
+export { placeAtAgreedPrices } from './orders';
 export default router;

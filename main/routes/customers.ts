@@ -84,7 +84,7 @@ function invalidPhonePredicate(alias = ''): string {
   return `${prefix}is_active = 1 AND ${prefix}phone IS NOT NULL AND ${prefix}phone != '' AND ${prefix}phone != '+' || ${prefix}phone_digits`;
 }
 
-function findCustomerByCanonicalOrLegacyPhone(
+export function findCustomerByCanonicalOrLegacyPhone(
   db: ReturnType<typeof getDatabase>,
   finalPhone: string,
   originalPhone: string,
