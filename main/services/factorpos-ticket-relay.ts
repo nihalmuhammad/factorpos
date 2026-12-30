@@ -6,13 +6,19 @@
  *
  * Tickets stay in the existing support_ticket_outbox, so the queue, retries and the status the
  * Support screen shows are unchanged; only the destination differs.
+ *
+ * Dunch POS never uses this relay: its tickets go to Dunch (dunch/pos/server/tickets.ts).
  */
 import { getDatabase, getSettingValue, now } from '../db';
+import { currentEdition } from '../edition';
 import { readBuildSupportTicketSettings } from './build-identity';
 import { isOfflineMode } from './offline-mode';
 
 export const SUPPORT_TICKET_URL_SETTING = 'factorpos_support_ticket_url';
 export const SUPPORT_TICKET_SECRET_SETTING = 'factorpos_support_ticket_secret';
+
+/** `last_error` of a ticket that is never sent again. */
+export const REFUSED_TICKET = 'refused';
 
 const FLUSH_INTERVAL_MS = 60_000;
 const REQUEST_TIMEOUT_MS = 30_000;
@@ -42,6 +48,7 @@ export function parseTicketRelayConfig(url?: string, secret?: string): TicketRel
 
 /** A settings row (for testing a new deployment on one PC) wins over the URL baked into the build. */
 export function readTicketRelayConfig(): TicketRelayConfig | null {
+  if (currentEdition() === 'dunch') return null;
   try {
     const build = readBuildSupportTicketSettings();
     const url = getSettingValue(SUPPORT_TICKET_URL_SETTING)?.trim() || build.url;

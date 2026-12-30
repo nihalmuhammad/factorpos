@@ -6,6 +6,7 @@ import { requirePermission } from '../services/authorization';
 import { asyncHandler } from '../middleware/async-handler';
 import { cloudSync } from '../services/cloud-sync';
 import { googleDrive } from '../services/google-drive';
+import { currentEdition } from '../edition';
 import { factorposTicketRelay } from '../services/factorpos-ticket-relay';
 import { getDatabase } from '../db';
 import { getHttpRequestSignal } from '../shutdown';
@@ -74,7 +75,11 @@ function supportProfile(req: Request) {
   const contact = currentUser || owner || {};
   return {
     contact_name: String(contact.name || owner?.name || '').trim(),
-    contact_email: String(settings.email || owner?.email || contact.email || '').trim(),
+    // Dunch POS gives staff an address nobody can write to; an answer needs a real one.
+    contact_email:
+      [settings.email, owner?.email, contact.email]
+        .map((email) => String(email || '').trim())
+        .find((email) => email && !email.endsWith('@pos.invalid')) || '',
     contact_phone: String(settings.business_phone || settings.phone || '').trim(),
     restaurant_name: String(settings.business_name || '').trim(),
     country: String(settings.country || '').trim(),
@@ -267,7 +272,10 @@ async function submitTicketHandler(req: Request, res: Response) {
     },
     getHttpRequestSignal(req),
   );
-  if (queued.queued) factorposTicketRelay.flushSoon();
+  if (queued.queued) {
+    if (currentEdition() === 'dunch') require('../../dunch/pos/server/sync').wakeSync();
+    else factorposTicketRelay.flushSoon();
+  }
   res.status(queued.queued ? 202 : 503).json({
     ...queued,
     status: queued.queued ? 'queued' : 'unavailable',

@@ -199,7 +199,12 @@ export function SupportTicketForm({
 
   return (
     <div className="space-y-6">
-      {submittedId && (
+      {submittedId && delivery.refused && (
+        <p role="alert" className="rounded-xl bg-red-100 p-4 font-medium text-red-900">
+          {t('submitFailed')}
+        </p>
+      )}
+      {submittedId && !delivery.refused && (
         <div className="flex gap-3 rounded-xl border border-green-200 bg-green-50 p-4 text-green-900">
           <CheckCircle2 className="mt-0.5 size-5 shrink-0" />
           <div>

@@ -453,6 +453,8 @@ show, but connecting fails with "FloCafe cloud is disabled".
   FloCafe's; FloCafe's cloud flush stands down while the relay is configured.
   The release workflow stamps the URL and secret from repository secrets and
   refuses to build without them. Covered by `npm run test:factorpos-ticket-relay`.
+  Dunch POS uses the same screen and queue, but sends to Dunch
+  (`dunch/pos/server/tickets.ts`, `npm run test:dunch-pos-tickets`).
 
 ## Still pending
 

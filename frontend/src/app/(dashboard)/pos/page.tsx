@@ -4403,9 +4403,9 @@ export default function POSPage() {
                     : 'text-red-800'
                 }`}
               >
-                {tSupport('requestQueued')}
+                {tSupport(delivery.refused ? 'submitFailed' : 'requestQueued')}
               </p>
-              {delivery.status === 'delivered' && delivery.supportCode ? (
+              {delivery.refused ? null : delivery.status === 'delivered' && delivery.supportCode ? (
                 <>
                   <p className="mt-1 text-sm font-semibold text-foreground">
                     {tSupport('supportCode')}:{' '}

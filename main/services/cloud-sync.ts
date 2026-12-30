@@ -42,6 +42,7 @@ import { buildDailySalesExportDataset, type DailySalesExportItemRow } from './da
 import { assertOnlineAllowed, isOfflineMode } from './offline-mode';
 import { normalizeSupportedCurrencyCode } from '../../shared/currencies';
 import { isTicketRelayConfigured } from './factorpos-ticket-relay';
+import { currentEdition } from '../edition';
 
 export const DEFAULT_CLOUD_SERVER_URL = 'https://blue.flopos.com/';
 
@@ -2495,7 +2496,8 @@ export class CloudSyncService {
   private flushSupportTicketOutbox(): Promise<void> {
     if (this.cloudDeletionInProgress || this.shutdownRequested) return Promise.resolve();
     // FactorPOS: tickets go to the owner's Apps Script relay, never to FloCafe's cloud.
-    if (isTicketRelayConfigured()) return Promise.resolve();
+    // Dunch POS: they go to Dunch (dunch/pos/server/tickets.ts).
+    if (isTicketRelayConfigured() || currentEdition() === 'dunch') return Promise.resolve();
     if (this.supportFlushPromise) return this.supportFlushPromise;
     const run = this.withDatabaseRequest(async () => {
       if (this.cloudDeletionInProgress || this.shutdownRequested) return;

@@ -29,6 +29,7 @@ import { keepDrivers, reportDeliveries } from './drivers';
 import { keepMenuWritable, menuNews, restartMenu, syncMenu } from './menu';
 import { keepOrders, reportOrders } from './orders';
 import { placeTableOrders, reportTables } from './tables';
+import { sendTicket } from './tickets';
 import { currentPlan, disconnectedAt, savePlan, setDisconnected } from './plan';
 
 const POLL_MS = 10_000;
@@ -290,6 +291,7 @@ export const steps = {
   bills: connected(send('bills')),
   shifts: connected(send('shifts')),
   menu: connected(syncMenu),
+  tickets: connected(sendTicket),
 };
 
 const loops = {
@@ -298,6 +300,7 @@ const loops = {
   bills: new Loop('Sending bills', steps.bills),
   shifts: new Loop('Sending shifts', steps.shifts),
   menu: new Loop('Keeping one menu', steps.menu),
+  tickets: new Loop('Sending support tickets', steps.tickets),
 };
 
 export function startSync(): void {
@@ -314,6 +317,7 @@ export function wakeSync(): void {
   loops.bills.wake();
   loops.shifts.wake();
   loops.menu.wake();
+  loops.tickets.wake();
 }
 
 /** After connecting: forget what the last connection said, and start at once. */
