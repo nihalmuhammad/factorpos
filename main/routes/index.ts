@@ -122,6 +122,7 @@ export function registerRoutes(app: Express): void {
     app.use('/api/bills', dunch.guardBills);
     app.use('/api/refunds', dunch.guardRefunds);
     app.use('/api/payment-methods', dunch.guardMethods);
+    app.use(['/api/products', '/api/menu-csv'], dunch.noteMenu);
   }
   app.use('/api/auth', authRoutes);
 

@@ -10833,6 +10833,35 @@ export const FACTORPOS_MIGRATIONS: { id: string; up: () => void }[] = [
       }
     },
   },
+  {
+    // Dunch POS: one menu for the till and the online store (dunch/pos/server/menu.ts).
+    id: '2026-12-30-dunch-menu',
+    up: () => {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS dunch_menu (
+          product_id TEXT PRIMARY KEY,
+          dish_id TEXT,
+          hidden INTEGER NOT NULL DEFAULT 0,
+          till TEXT,
+          dunch TEXT,
+          staff TEXT NOT NULL DEFAULT '',
+          changed_at TEXT,
+          refused TEXT NOT NULL DEFAULT '[]'
+        );
+        CREATE INDEX IF NOT EXISTS idx_dunch_menu_dish ON dunch_menu(dish_id);
+        CREATE TABLE IF NOT EXISTS dunch_sold_out (
+          product_id TEXT NOT NULL,
+          variant_id TEXT NOT NULL DEFAULT '',
+          PRIMARY KEY (product_id, variant_id)
+        );
+        CREATE TABLE IF NOT EXISTS dunch_categories (
+          category_id TEXT PRIMARY KEY,
+          till_category_id TEXT NOT NULL,
+          name TEXT NOT NULL
+        );
+      `);
+    },
+  },
 ];
 
 const heldOrdersAnyOrderDdl = (name: string) => `

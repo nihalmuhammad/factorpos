@@ -35,6 +35,10 @@ screen, a payment method with `for_delivery` (sent by Dunch POS only) stands on 
 orders and is filled in (`PaymentModal.tsx`, `PrepaidCheckoutModal.tsx`); `RefundModal.tsx` follows
 `refund_only_here`. The cart, held orders and retries keep `driverId`.
 
+Shared menu: `dunch/pos/server/menu.ts`. `noteMenu` in front of products and the menu CSV notes who
+changed what; the sync compares each product with what both sides last agreed on (`dunch_menu`), so
+the product routes know nothing about Dunch. The POS page loads its dishes again on `dunch-menu`.
+
 ## Product identity
 
 - Product and executable name: FactorPOS

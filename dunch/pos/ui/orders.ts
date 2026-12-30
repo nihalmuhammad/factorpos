@@ -108,6 +108,9 @@ interface Orders {
   inCart: () => void;
 }
 
+/** The menu as the open page has it: another number means Dunch changed a dish. */
+let menu: number | null = null;
+
 export const useOrders = create<Orders>((set, get) => ({
   orders: [],
   tables: [],
@@ -126,6 +129,9 @@ export const useOrders = create<Orders>((set, get) => ({
         toPrint: answer.toPrint,
         dropped: answer.whatsapp?.state === 'dropped',
       });
+      // The POS page loads its dishes again.
+      if (menu !== null && answer.menu !== menu) window.dispatchEvent(new Event('dunch-menu'));
+      menu = answer.menu;
     }
   },
   show: (days) => {

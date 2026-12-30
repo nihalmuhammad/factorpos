@@ -1808,6 +1808,21 @@ export default function POSPage() {
     setPrinterArabicShaping,
   ]);
 
+  // Dunch POS: the owner changed a dish or price in the dashboard.
+  useEffect(() => {
+    if (!DUNCH_BUILD) return;
+    const reload = async () => {
+      const [cats, dishes] = await Promise.all([
+        api.get('/categories?active=1'),
+        api.get('/products?active=1'),
+      ]).catch(() => []);
+      if (cats) setCategories((cats.data.categories as Category[]) || []);
+      if (dishes) setProducts((dishes.data.products as Product[]) || []);
+    };
+    window.addEventListener('dunch-menu', reload);
+    return () => window.removeEventListener('dunch-menu', reload);
+  }, []);
+
   const getPreservedAttemptScheduledFor = (
     cartState: Parameters<typeof buildCartFingerprintFromState>[0] = useCartStore.getState(),
     targetStoreId: string | number = useAuthStore.getState().currentTenant?.id ?? currentStoreId,

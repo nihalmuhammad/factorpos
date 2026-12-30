@@ -26,6 +26,7 @@ import {
   type Waiting,
 } from './outbox';
 import { keepDrivers, reportDeliveries } from './drivers';
+import { keepMenuWritable, menuNews, restartMenu, syncMenu } from './menu';
 import { keepOrders, reportOrders } from './orders';
 import { placeTableOrders, reportTables } from './tables';
 import { currentPlan, disconnectedAt, savePlan, setDisconnected } from './plan';
@@ -173,6 +174,7 @@ async function refreshStore(link: DunchLink, version: unknown): Promise<void> {
   const now = readLink();
   if (!answer.ok || now?.key !== link.key || answer.store?.id !== link.store.id) return;
   saveLink({ ...link, store: answer.store, till: { ...link.till, ...answer.till } });
+  keepMenuWritable(answer.menuWritable);
   storeReadAt = Date.now();
   upsertSettings(getDatabase(), { [STORE_VERSION]: String(version) });
 }
@@ -204,6 +206,7 @@ async function poll(link: DunchLink): Promise<number> {
     }
     if (stoppedBefore && answer.plan.state !== 'stopped') wakeSync(); // paid: send what waited
     await refreshStore(link, answer.storeVersion);
+    if (menuNews(answer.menuVersion)) loops.menu.wake();
   }
   return POLL_MS;
 }
@@ -286,6 +289,7 @@ export const steps = {
   actions: connected(send('actions')),
   bills: connected(send('bills')),
   shifts: connected(send('shifts')),
+  menu: connected(syncMenu),
 };
 
 const loops = {
@@ -293,6 +297,7 @@ const loops = {
   actions: new Loop('Sending actions', steps.actions),
   bills: new Loop('Sending bills', steps.bills),
   shifts: new Loop('Sending shifts', steps.shifts),
+  menu: new Loop('Keeping one menu', steps.menu),
 };
 
 export function startSync(): void {
@@ -308,6 +313,7 @@ export function wakeSync(): void {
   loops.actions.wake();
   loops.bills.wake();
   loops.shifts.wake();
+  loops.menu.wake();
 }
 
 /** After connecting: forget what the last connection said, and start at once. */
@@ -315,6 +321,7 @@ export function restartSync(): void {
   news = NO_NEWS;
   etag = null;
   storeReadAt = 0;
+  restartMenu();
   setDisconnected(false);
   for (const loop of Object.values(loops)) {
     loop.reset();

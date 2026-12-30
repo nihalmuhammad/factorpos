@@ -42,6 +42,7 @@ import type { PosUser } from './accounts';
 import { callDunch, DunchDisconnected, DunchUnreachable, type DunchAnswer } from './client';
 import { canKeepLink, readLink, saveLink, type DunchLink } from './link';
 import { acceptOrder, linkDish, orderOf, rejectOrder, rowOf, type Outcome } from './orders';
+import { menuRevision, noteMenuChanges } from './menu';
 import { deliveryMethodId } from './delivery-payment';
 import { chooseDriver, listDrivers, reconcile, reconciliation } from './drivers';
 import { queueAction } from './outbox';
@@ -379,6 +380,7 @@ signedInRoutes.get('/orders', (req, res) => {
     whatsapp: currentNews().whatsapp,
     tables: tablesToChoose(),
     toPrint: toPrint(),
+    menu: menuRevision(),
   });
 });
 
@@ -516,4 +518,5 @@ export function pinOnlyStaff(req: Request, res: Response, next: NextFunction): v
 }
 
 export { placeAtAgreedPrices } from './orders';
+export const noteMenu = noteMenuChanges(wakeSync);
 export default router;
