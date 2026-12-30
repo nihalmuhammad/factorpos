@@ -102,6 +102,16 @@ jobs:
           }
           $first = Send '/dunch/first-pin' @{ pin = '1234'; masterPin = '9876'; withoutDunch = $true }
           Send '/pin-login' @{ user_id = $first.user.id; pin = '1234' } | Out-Null
+          # Windows' key for the master PIN is written to "Local State" about 10 seconds after the
+          # very first start. From then on the app must survive being cut off, as in a power cut.
+          $state = "$env:APPDATA\Dunch POS\Local State"
+          $saved = $false
+          for ($attempt = 1; $attempt -le 30; $attempt++) {
+            if ((Test-Path $state) -and (Select-String -Path $state -Pattern 'encrypted_key' -Quiet)) { $saved = $true; break }
+            Start-Sleep -Seconds 1
+          }
+          Write-Output "Key saved: $saved, after $attempt tries"
+          if (-not $saved) { throw 'The key for the master PIN was never saved.' }
           Get-Process 'Dunch POS' | Stop-Process -Force
           Start-Sleep -Seconds 3
           Start-Process -FilePath $app.FullName | Out-Null
